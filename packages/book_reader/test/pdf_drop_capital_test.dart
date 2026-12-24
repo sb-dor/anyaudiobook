@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'pdf_pages.dart';
 
 /// A chapter's first page: [first] is the line that PDFium gives for the drop capital.
-List<String> opening(List<String> words, {bool apart = false}) {
+List<String> opening(List<String> words, {bool apart = false, String? more}) {
   final [capital, rest] = words;
   return paragraphsOf([
     pageOf([
@@ -17,6 +17,7 @@ List<String> opening(List<String> words, {bool apart = false}) {
       line('one had expected so late in the spring of that year.', 160.4, left: 68, width: 252),
       line('Old Martin was the first to rise. It was in the dark and', 174.4, left: 54, width: 266),
       line('he was all there was to it, as a man of his years is.', 188.4, width: 250),
+      if (more != null) line(more, 216, left: 54, width: 250),
     ]),
   ]);
 }
@@ -70,11 +71,22 @@ void main() {
     ('И', 'тогда все встали и долго молчали, глядя в окно,'),
     ('С', 'утра шёл дождь, и никто не вышел из дома в этот'),
   ]) {
-    test('leaves $capital a word when the book never writes the two as one', () {
+    test('leaves $capital a word when the book writes the next one and never the two as one', () {
+      final said = rest.split(' ').first;
       expect(
-        opening([capital, rest], apart: false)[1],
+        opening([capital, rest], apart: false, more: 'И вот опять $said, и снова $said.')[1],
         startsWith('$capital ${rest.split(' ').first}'),
       );
+    });
+  }
+
+  for (final (capital, rest, word) in [
+    ('В', 'есной снег сошёл рано, и никто не ждал такой поры,', 'Весной'),
+    ('I', 't was in the winter, and nobody had looked for it,', 'It'),
+    ('A', 'lice went down to the river before anyone had risen,', 'Alice'),
+  ]) {
+    test('makes one word of $capital and the rest when neither is known', () {
+      expect(opening([capital, rest], apart: false)[1], startsWith('$word '));
     });
   }
 

@@ -29,20 +29,24 @@ final RegExp _beforeKa = RegExp(r'([йм]|те|^дай|^ну|^на)$');
 /// The ends of the Russian adverbs with "по-": "по-прежнему", "по-русски".
 final RegExp _adverbEnd = RegExp(r'(ому|ему|ски|ки)$');
 
+final RegExp _capital = RegExp(r'^\p{Lu}$', unicode: true);
+
 /// The longest word looked for at the end of a line.
 const int _longestWord = 100;
 
 /// The words the book writes inside its lines, to decide how to join what was cut apart.
 final class PdfWords {
-  /// Counts the words of [pages]. The first word of a line and a word cut at its end may be
-  /// halves, so neither counts.
+  /// Counts the words of [pages]. The first word of a line, the one after a capital that opens a
+  /// line and a word cut at its end may be halves, so none of them counts.
   PdfWords(Iterable<Iterable<PdfLine>> pages) {
     for (final page in pages) {
       for (final line in page) {
         final text = line.text.trim();
         final words = _word.allMatches(text).toList();
         final to = _cutEnd.hasMatch(text) ? words.length - 1 : words.length;
-        for (var i = 1; i < to; i++) {
+        // After a capital that stands alone may come the rest of its word, not a word.
+        final from = words.isNotEmpty && _capital.hasMatch(words.first[0]!) ? 2 : 1;
+        for (var i = from; i < to; i++) {
           final word = words[i][0]!.toLowerCase();
           _counts[word] = (_counts[word] ?? 0) + 1;
         }
@@ -96,14 +100,16 @@ final class PdfWords {
   }
 
   /// The drop capital [capital] and the [rest] of its line: one word cut in two, unless the
-  /// capital may be a word of its own ("I", "И") and the book never writes the two as one.
+  /// capital may be a word of its own ("I", "И"), the rest stands alone elsewhere in the book and
+  /// the two as one do not.
   String withCapital(String capital, String rest) {
     final letter = capital.replaceFirst(_quote, '');
     final first = _firstWord.firstMatch(rest)?[0]?.toLowerCase();
     final apart =
         _oneLetterWords.contains(letter) &&
         first != null &&
-        !_counts.containsKey('${letter.toLowerCase()}$first');
+        !_counts.containsKey('${letter.toLowerCase()}$first') &&
+        _counts.containsKey(first);
     return apart ? '$capital $rest' : '$capital$rest';
   }
 }
