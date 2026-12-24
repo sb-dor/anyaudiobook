@@ -712,6 +712,240 @@ abstract class GeneratedLocalization {
   /// In en, this message translates to:
   /// **'of'**
   String get ofSeparator;
+
+  /// No description provided for @libraryAddBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a book'**
+  String get libraryAddBook;
+
+  /// No description provided for @libraryEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a book from this phone'**
+  String get libraryEmptyTitle;
+
+  /// No description provided for @libraryEmptyText.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF, EPUB, FB2, DOCX or TXT. The book stays on this phone, and so do your notes and your place in it.'**
+  String get libraryEmptyText;
+
+  /// No description provided for @libraryChooseFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a file'**
+  String get libraryChooseFile;
+
+  /// No description provided for @libraryAllBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'All books'**
+  String get libraryAllBooks;
+
+  /// No description provided for @libraryOtherBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Other books'**
+  String get libraryOtherBooks;
+
+  /// No description provided for @libraryChapterOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapter {chapter} of {count}'**
+  String libraryChapterOf(int chapter, int count);
+
+  /// No description provided for @libraryNotStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Not started'**
+  String get libraryNotStarted;
+
+  /// No description provided for @libraryFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished'**
+  String get libraryFinished;
+
+  /// No description provided for @tryAgainButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get tryAgainButton;
+
+  /// No description provided for @bookReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading the book'**
+  String get bookReading;
+
+  /// No description provided for @bookReadingPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {done} of {total}'**
+  String bookReadingPage(int done, int total);
+
+  /// No description provided for @closeButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get closeButton;
+
+  /// No description provided for @bookAlreadyAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'This book is already in your library'**
+  String get bookAlreadyAdded;
+
+  /// No description provided for @bookLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get bookLanguage;
+
+  /// No description provided for @bookChapters.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapters'**
+  String get bookChapters;
+
+  /// No description provided for @bookVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice'**
+  String get bookVoice;
+
+  /// No description provided for @bookChaptersFound.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} found'**
+  String bookChaptersFound(int count);
+
+  /// No description provided for @bookCheckHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Something wrong? Tap it to change it before you start.'**
+  String get bookCheckHint;
+
+  /// No description provided for @bookStartListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Start listening'**
+  String get bookStartListening;
+
+  /// No description provided for @bookAddToLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to library'**
+  String get bookAddToLibrary;
+
+  /// No description provided for @bookTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get bookTitle;
+
+  /// No description provided for @bookAuthor.
+  ///
+  /// In en, this message translates to:
+  /// **'Author'**
+  String get bookAuthor;
+
+  /// No description provided for @bookAddAuthor.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an author'**
+  String get bookAddAuthor;
+
+  /// No description provided for @languageAutomatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get languageAutomatic;
+
+  /// No description provided for @voiceDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get voiceDefault;
+
+  /// No description provided for @problemPhotosTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This PDF is photos of pages'**
+  String get problemPhotosTitle;
+
+  /// No description provided for @problemPhotosText.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no text inside it for a voice to read. Look for the same book as an EPUB, or as a PDF where you can select the words.'**
+  String get problemPhotosText;
+
+  /// No description provided for @problemLockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This book is locked'**
+  String get problemLockedTitle;
+
+  /// No description provided for @problemLockedText.
+  ///
+  /// In en, this message translates to:
+  /// **'It is protected against copying or needs a password, so a voice can’t read it. Look for a copy without protection.'**
+  String get problemLockedText;
+
+  /// No description provided for @problemUnknownTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This kind of file can’t be read yet'**
+  String get problemUnknownTitle;
+
+  /// No description provided for @problemUnknownText.
+  ///
+  /// In en, this message translates to:
+  /// **'Books in PDF, EPUB, FB2, DOCX and TXT can be read. Look for the same book in one of these.'**
+  String get problemUnknownText;
+
+  /// No description provided for @problemDamagedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is damaged'**
+  String get problemDamagedTitle;
+
+  /// No description provided for @problemDamagedText.
+  ///
+  /// In en, this message translates to:
+  /// **'It can’t be opened. Get the file again and try once more.'**
+  String get problemDamagedText;
+
+  /// No description provided for @problemNoTextTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no text in this book'**
+  String get problemNoTextTitle;
+
+  /// No description provided for @problemNoTextText.
+  ///
+  /// In en, this message translates to:
+  /// **'There is nothing in it for a voice to read. Look for another copy of the book.'**
+  String get problemNoTextText;
+
+  /// No description provided for @problemGeneralText.
+  ///
+  /// In en, this message translates to:
+  /// **'The book could not be added.'**
+  String get problemGeneralText;
+
+  /// No description provided for @chooseAnotherFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another file'**
+  String get chooseAnotherFile;
+
+  /// No description provided for @listeningNotReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening is not ready yet.'**
+  String get listeningNotReady;
 }
 
 class _GeneratedLocalizationDelegate extends LocalizationsDelegate<GeneratedLocalization> {

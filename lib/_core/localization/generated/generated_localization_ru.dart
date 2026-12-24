@@ -320,4 +320,132 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
 
   @override
   String get ofSeparator => 'из';
+
+  @override
+  String get libraryAddBook => 'Добавить книгу';
+
+  @override
+  String get libraryEmptyTitle => 'Откройте книгу с этого телефона';
+
+  @override
+  String get libraryEmptyText =>
+      'PDF, EPUB, FB2, DOCX или TXT. Книга остаётся на этом телефоне, как и ваши заметки и место, где вы остановились.';
+
+  @override
+  String get libraryChooseFile => 'Выбрать файл';
+
+  @override
+  String get libraryAllBooks => 'Все книги';
+
+  @override
+  String get libraryOtherBooks => 'Другие книги';
+
+  @override
+  String libraryChapterOf(int chapter, int count) {
+    return 'Глава $chapter из $count';
+  }
+
+  @override
+  String get libraryNotStarted => 'Ещё не начата';
+
+  @override
+  String get libraryFinished => 'Прочитана';
+
+  @override
+  String get tryAgainButton => 'Повторить';
+
+  @override
+  String get bookReading => 'Читаем книгу';
+
+  @override
+  String bookReadingPage(int done, int total) {
+    return 'Страница $done из $total';
+  }
+
+  @override
+  String get closeButton => 'Закрыть';
+
+  @override
+  String get bookAlreadyAdded => 'Эта книга уже есть в библиотеке';
+
+  @override
+  String get bookLanguage => 'Язык';
+
+  @override
+  String get bookChapters => 'Главы';
+
+  @override
+  String get bookVoice => 'Голос';
+
+  @override
+  String bookChaptersFound(int count) {
+    return 'Найдено: $count';
+  }
+
+  @override
+  String get bookCheckHint => 'Что-то не так? Нажмите и исправьте, прежде чем начать.';
+
+  @override
+  String get bookStartListening => 'Начать слушать';
+
+  @override
+  String get bookAddToLibrary => 'Добавить в библиотеку';
+
+  @override
+  String get bookTitle => 'Название';
+
+  @override
+  String get bookAuthor => 'Автор';
+
+  @override
+  String get bookAddAuthor => 'Указать автора';
+
+  @override
+  String get languageAutomatic => 'Определять автоматически';
+
+  @override
+  String get voiceDefault => 'По умолчанию';
+
+  @override
+  String get problemPhotosTitle => 'В этом PDF — снимки страниц';
+
+  @override
+  String get problemPhotosText =>
+      'В нём нет текста, который голос мог бы прочитать. Найдите эту книгу в EPUB или в PDF, где слова можно выделить.';
+
+  @override
+  String get problemLockedTitle => 'Эта книга защищена';
+
+  @override
+  String get problemLockedText =>
+      'Она защищена от копирования или паролем, поэтому голос не может её прочитать. Найдите копию без защиты.';
+
+  @override
+  String get problemUnknownTitle => 'Такие файлы пока не читаются';
+
+  @override
+  String get problemUnknownText =>
+      'Читаются книги в PDF, EPUB, FB2, DOCX и TXT. Найдите эту книгу в одном из этих форматов.';
+
+  @override
+  String get problemDamagedTitle => 'Файл повреждён';
+
+  @override
+  String get problemDamagedText =>
+      'Его не удаётся открыть. Скачайте файл заново и попробуйте ещё раз.';
+
+  @override
+  String get problemNoTextTitle => 'В этой книге нет текста';
+
+  @override
+  String get problemNoTextText => 'Голосу здесь нечего читать. Найдите другую копию книги.';
+
+  @override
+  String get problemGeneralText => 'Не удалось добавить книгу.';
+
+  @override
+  String get chooseAnotherFile => 'Выбрать другой файл';
+
+  @override
+  String get listeningNotReady => 'Прослушивание пока не готово.';
 }

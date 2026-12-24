@@ -321,4 +321,132 @@ class GeneratedLocalizationEn extends GeneratedLocalization {
 
   @override
   String get ofSeparator => 'of';
+
+  @override
+  String get libraryAddBook => 'Add a book';
+
+  @override
+  String get libraryEmptyTitle => 'Open a book from this phone';
+
+  @override
+  String get libraryEmptyText =>
+      'PDF, EPUB, FB2, DOCX or TXT. The book stays on this phone, and so do your notes and your place in it.';
+
+  @override
+  String get libraryChooseFile => 'Choose a file';
+
+  @override
+  String get libraryAllBooks => 'All books';
+
+  @override
+  String get libraryOtherBooks => 'Other books';
+
+  @override
+  String libraryChapterOf(int chapter, int count) {
+    return 'Chapter $chapter of $count';
+  }
+
+  @override
+  String get libraryNotStarted => 'Not started';
+
+  @override
+  String get libraryFinished => 'Finished';
+
+  @override
+  String get tryAgainButton => 'Try again';
+
+  @override
+  String get bookReading => 'Reading the book';
+
+  @override
+  String bookReadingPage(int done, int total) {
+    return 'Page $done of $total';
+  }
+
+  @override
+  String get closeButton => 'Close';
+
+  @override
+  String get bookAlreadyAdded => 'This book is already in your library';
+
+  @override
+  String get bookLanguage => 'Language';
+
+  @override
+  String get bookChapters => 'Chapters';
+
+  @override
+  String get bookVoice => 'Voice';
+
+  @override
+  String bookChaptersFound(int count) {
+    return '$count found';
+  }
+
+  @override
+  String get bookCheckHint => 'Something wrong? Tap it to change it before you start.';
+
+  @override
+  String get bookStartListening => 'Start listening';
+
+  @override
+  String get bookAddToLibrary => 'Add to library';
+
+  @override
+  String get bookTitle => 'Title';
+
+  @override
+  String get bookAuthor => 'Author';
+
+  @override
+  String get bookAddAuthor => 'Add an author';
+
+  @override
+  String get languageAutomatic => 'Automatic';
+
+  @override
+  String get voiceDefault => 'Default';
+
+  @override
+  String get problemPhotosTitle => 'This PDF is photos of pages';
+
+  @override
+  String get problemPhotosText =>
+      'There is no text inside it for a voice to read. Look for the same book as an EPUB, or as a PDF where you can select the words.';
+
+  @override
+  String get problemLockedTitle => 'This book is locked';
+
+  @override
+  String get problemLockedText =>
+      'It is protected against copying or needs a password, so a voice can’t read it. Look for a copy without protection.';
+
+  @override
+  String get problemUnknownTitle => 'This kind of file can’t be read yet';
+
+  @override
+  String get problemUnknownText =>
+      'Books in PDF, EPUB, FB2, DOCX and TXT can be read. Look for the same book in one of these.';
+
+  @override
+  String get problemDamagedTitle => 'This file is damaged';
+
+  @override
+  String get problemDamagedText => 'It can’t be opened. Get the file again and try once more.';
+
+  @override
+  String get problemNoTextTitle => 'There is no text in this book';
+
+  @override
+  String get problemNoTextText =>
+      'There is nothing in it for a voice to read. Look for another copy of the book.';
+
+  @override
+  String get problemGeneralText => 'The book could not be added.';
+
+  @override
+  String get chooseAnotherFile => 'Choose another file';
+
+  @override
+  String get listeningNotReady => 'Listening is not ready yet.';
 }
