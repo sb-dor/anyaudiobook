@@ -13,29 +13,69 @@ import 'package:ui/ui.dart' show AppColorsContext, UiButton;
 
 /// The title, author, language and voice of a book in the library, to change and save, and its
 /// chapters, to look at.
-class BookDetailsScreen extends StatefulWidget {
+class BookDetailsScreen extends StatelessWidget {
   const BookDetailsScreen({super.key});
 
   @override
-  State<BookDetailsScreen> createState() => _BookDetailsScreenState();
+  Widget build(BuildContext context) => BlocConsumer<BookDetailsBloc, BookDetailsState>(
+    listenWhen: (previous, state) => !previous.data.saved && state.data.saved,
+    listener: (context, state) => _leave(context),
+    builder: (context, state) {
+      final localization = Localization.of(context);
+      final data = state.data;
+      if (data.gone) return _Notice(text: localization.bookGone);
+      if (data.book case final BookDetails book) {
+        return _Book(
+          book: book,
+          saving: state is BookDetails$ProcessingState || data.saved,
+          failed: data.error != null,
+        );
+      }
+      return data.error == null
+          // The book comes within a frame or two: nothing to wait for on screen.
+          ? const _Notice()
+          : _Notice(
+              text: localization.somethingWentWrong,
+              retry: () => context.read<BookDetailsBloc>().add(const BookDetailsEvent.load()),
+            );
+    },
+  );
 }
 
-class _BookDetailsScreenState extends State<BookDetailsScreen> {
-  /// What the user settled on, and the book as it was read; made when the book has come.
-  ValueNotifier<BookDraft>? _draft;
-  BookDraft? _original;
+void _leave(BuildContext context) =>
+    AppNavigator.change(context, (pages) => [...pages.where((page) => page is! BookDetailsPage)]);
+
+/// The fields of a book that has been read, and the way to save them.
+class _Book extends StatefulWidget {
+  const _Book({required this.book, required this.saving, required this.failed});
+
+  final BookDetails book;
+
+  /// The changes are being stored: nothing can be changed, and the page cannot be left.
+  final bool saving;
+
+  /// The last save failed.
+  final bool failed;
+
+  @override
+  State<_Book> createState() => _BookState();
+}
+
+class _BookState extends State<_Book> {
+  /// The book as it was read, and what the user has settled on.
+  late final BookDraft _original = BookDraft(
+    title: widget.book.title,
+    author: widget.book.author,
+    language: widget.book.language,
+    voice: widget.book.voice,
+  );
+  late final ValueNotifier<BookDraft> _draft = ValueNotifier<BookDraft>(_original);
 
   @override
   void dispose() {
-    _draft?.dispose();
+    _draft.dispose();
     super.dispose();
   }
-
-  /// Whether leaving now would lose something.
-  bool _changed(BookDetailsData data) => !data.gone && _draft != null && _draft!.value != _original;
-
-  void _leave() =>
-      AppNavigator.change(context, (pages) => [...pages.where((page) => page is! BookDetailsPage)]);
 
   Future<void> _askToDiscard() async {
     final localization = Localization.of(context);
@@ -56,57 +96,32 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
         ],
       ),
     );
-    if ((discard ?? false) && mounted) _leave();
+    if ((discard ?? false) && mounted) _leave(context);
   }
 
-  void _save(BookDraft draft) => context.read<BookDetailsBloc>().add(
-    BookDetailsEvent.save(
-      title: draft.title,
-      author: draft.author,
-      language: draft.language,
-      voice: draft.voice,
-    ),
-  );
+  void _save() {
+    final draft = _draft.value;
+    context.read<BookDetailsBloc>().add(
+      BookDetailsEvent.save(
+        title: draft.title,
+        author: draft.author,
+        language: draft.language,
+        voice: draft.voice,
+      ),
+    );
+  }
 
   @override
-  Widget build(BuildContext context) => BlocConsumer<BookDetailsBloc, BookDetailsState>(
-    listenWhen: (previous, state) => !previous.data.saved && state.data.saved,
-    listener: (context, state) => _leave(),
-    builder: (context, state) {
-      final localization = Localization.of(context);
-      final data = state.data;
-      final book = data.book;
-      if (data.gone) {
-        return _Notice(text: localization.bookGone);
-      }
-      if (book == null) {
-        return data.error == null
-            // The book comes within a frame or two: nothing to wait for on screen.
-            ? const _Notice()
-            : _Notice(
-                text: localization.somethingWentWrong,
-                retry: () => context.read<BookDetailsBloc>().add(const BookDetailsEvent.load()),
-              );
-      }
-      return _book(context, state, book);
-    },
-  );
-
-  Widget _book(BuildContext context, BookDetailsState state, BookDetails book) {
+  Widget build(BuildContext context) {
     final localization = Localization.of(context);
-    final original = _original ??= BookDraft(
-      title: book.title,
-      author: book.author,
-      language: book.language,
-      voice: book.voice,
-    );
-    final draft = _draft ??= ValueNotifier<BookDraft>(original);
-    final saving = state is BookDetails$ProcessingState || state.data.saved;
+    final book = widget.book;
+    final saving = widget.saving;
     final settings = DependenciesScope.of(context).settingsBloc;
     return ListenableBuilder(
-      listenable: draft,
+      listenable: _draft,
       builder: (context, _) {
-        final changed = _changed(state.data);
+        // Whether leaving now would lose something.
+        final changed = _draft.value != _original;
         return PopScope(
           canPop: !saving && !changed,
           onPopInvokedWithResult: (didPop, _) {
@@ -117,18 +132,11 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
             // Through the PopScope, as the system back goes.
             onClose: saving ? null : () => Navigator.maybePop(context),
             actions: <Widget>[
-              // Over the button, where it is in sight and it is at hand.
-              if (state.data.error != null)
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    localization.bookChangesNotSaved,
-                    style: TextStyle(fontSize: 15, height: 1.5, color: context.colors.ink),
-                  ),
-                ),
+              // Over the button, where it is at hand.
+              if (widget.failed) _SaveFailed(localization.bookChangesNotSaved),
               UiButton.primary(
                 label: localization.saveButton,
-                onPressed: saving || !changed ? null : () => _save(draft.value),
+                onPressed: saving || !changed ? null : _save,
               ),
             ],
             children: <Widget>[
@@ -141,8 +149,8 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
               ),
               const SizedBox(height: 16),
               BookFields(
-                draft: draft,
-                fallbackTitle: original.title,
+                draft: _draft,
+                fallbackTitle: _original.title,
                 chapters: book.chapters,
                 colorIndex: book.colorIndex,
                 progress: book.progress,
@@ -155,6 +163,40 @@ class _BookDetailsScreenState extends State<BookDetailsScreen> {
       },
     );
   }
+}
+
+/// Says that the save failed, and scrolls itself into sight when it comes: it makes the page
+/// taller, and in a low window would end up below its edge.
+class _SaveFailed extends StatefulWidget {
+  const _SaveFailed(this.text);
+
+  final String text;
+
+  @override
+  State<_SaveFailed> createState() => _SaveFailedState();
+}
+
+class _SaveFailedState extends State<_SaveFailed> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Scrollable.ensureVisible(
+        context,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      ).ignore();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Text(
+      widget.text,
+      style: TextStyle(fontSize: 15, height: 1.5, color: context.colors.ink),
+    ),
+  );
 }
 
 /// A page with no book to show: it is being read, could not be, or is gone.

@@ -10,6 +10,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../helpers/fake_book_details.dart';
 import '../helpers/fake_library.dart';
+import '../helpers/fonts.dart';
+import '../helpers/in_view.dart';
 import '../helpers/pump_app.dart';
 import '../helpers/sizes.dart';
 
@@ -216,27 +218,36 @@ void main() {
     semantics.dispose();
   });
 
-  for (final size in const [Size(360, 640), Size(466, 678), Size(951, 669), Size(1280, 800)]) {
-    for (final locale in languages) {
-      testWidgets('fits ${size.width}x${size.height} in $locale with large text', (tester) async {
-        final russian = locale.languageCode == 'ru';
-        setLargeText(tester, size, locale);
-        repository
-          ..book = bookDetails(
-            title:
-                'Donaudampfschifffahrtsgesellschaftskapitän and the very long way home, told in '
-                'more words than a title should ever have',
-            author: null,
-          )
-          ..saveFailure = Exception('full');
-        await open(tester);
+  group('with a long title', () {
+    setUpAll(loadAppFonts);
 
-        await chooseRussian(tester, label: russian ? 'Язык' : 'Language');
-        await tap(tester, find.text(russian ? 'Сохранить' : 'Save'));
-        await tap(tester, find.byTooltip(russian ? 'Закрыть' : 'Close'));
+    for (final size in const [Size(360, 640), Size(466, 678), Size(951, 669), Size(1280, 800)]) {
+      for (final locale in languages) {
+        testWidgets('fits ${size.width}x${size.height} in $locale with large text', (tester) async {
+          final russian = locale.languageCode == 'ru';
+          setLargeText(tester, size, locale);
+          repository
+            ..book = bookDetails(
+              title:
+                  'Donaudampfschifffahrtsgesellschaftskapitän and the very long way home, told in '
+                  'more words than a title should ever have',
+              author: null,
+            )
+            ..saveFailure = Exception('full');
+          await open(tester);
 
-        expect(find.byType(AlertDialog), findsOneWidget);
-      });
+          await chooseRussian(tester, label: russian ? 'Язык' : 'Language');
+          await tap(tester, find.text(russian ? 'Сохранить' : 'Save'));
+
+          expectInView(
+            tester,
+            find.textContaining(russian ? 'Изменения не сохранены' : 'The changes were not saved'),
+          );
+          await tap(tester, find.byTooltip(russian ? 'Закрыть' : 'Close'));
+
+          expect(find.byType(AlertDialog), findsOneWidget);
+        });
+      }
     }
-  }
+  });
 }
