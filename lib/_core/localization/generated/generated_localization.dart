@@ -1186,6 +1186,12 @@ abstract class GeneratedLocalization {
   /// In en, this message translates to:
   /// **'A part of them came through wrong twice. Try again: only that part is downloaded anew.'**
   String get voicesDamagedText;
+
+  /// No description provided for @voicesFailedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Try again. What has already arrived is kept.'**
+  String get voicesFailedText;
 }
 
 class _GeneratedLocalizationDelegate extends LocalizationsDelegate<GeneratedLocalization> {

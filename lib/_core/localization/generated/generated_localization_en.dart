@@ -614,4 +614,8 @@ class GeneratedLocalizationEn extends GeneratedLocalization {
   @override
   String get voicesDamagedText =>
       'A part of them came through wrong twice. Try again: only that part is downloaded anew.';
+
+  @override
+  String get voicesFailedText =>
+      'Something went wrong. Try again. What has already arrived is kept.';
 }

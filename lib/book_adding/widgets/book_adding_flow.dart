@@ -42,7 +42,11 @@ final class BookAddingFlow {
       } else {
         return;
       }
-      if (!navigator.mounted) return;
+      if (!navigator.mounted) {
+        // No page will take it over.
+        unawaited(bloc.close());
+        return;
+      }
       navigator.change(
         (pages) => [
           ...pages.where((page) => page is! BookAddingPage && page is! BookProblemPage),
@@ -53,9 +57,23 @@ final class BookAddingFlow {
     bloc.add(const BookAddingEvent.pick());
   }
 
-  /// Ends the wait; a bloc that a page has taken over stays with its page.
+  /// Ends the wait; a bloc that a page has taken over stays with its page. While the picker is up
+  /// the wait goes on: the screen under it may close by itself, and the file chosen then still gets
+  /// its page.
   void dispose() {
+    final bloc = _bloc;
+    if (bloc?.pickAnswer case final Future<void> answer) {
+      unawaited(
+        answer.then((_) async {
+          // A chosen file is told by now, and its page takes the bloc over.
+          if (bloc?.state is BookAdding$ProcessingState) return;
+          await bloc?.close();
+          await _states?.cancel();
+        }),
+      );
+      return;
+    }
     unawaited(_states?.cancel());
-    unawaited(_bloc?.close());
+    unawaited(bloc?.close());
   }
 }

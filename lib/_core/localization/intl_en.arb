@@ -194,5 +194,6 @@
   "voicesStoppedTitle": "The download has stopped",
   "voicesStoppedText": "Check the internet connection, then try again. What has already arrived is kept.",
   "voicesDamagedTitle": "The voices arrived damaged",
-  "voicesDamagedText": "A part of them came through wrong twice. Try again: only that part is downloaded anew."
+  "voicesDamagedText": "A part of them came through wrong twice. Try again: only that part is downloaded anew.",
+  "voicesFailedText": "Something went wrong. Try again. What has already arrived is kept."
 }

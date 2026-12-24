@@ -213,6 +213,11 @@ class _Problem extends StatelessWidget {
         localization.voicesDamagedTitle,
         localization.voicesDamagedText,
       ),
+      VoiceDownloadProblem.other => (
+        Icons.error_outline,
+        localization.voicesStoppedTitle,
+        localization.voicesFailedText,
+      ),
     };
     return PageFrame(
       closeLabel: localization.closeButton,

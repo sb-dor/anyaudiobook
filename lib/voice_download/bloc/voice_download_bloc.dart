@@ -272,8 +272,8 @@ final class VoiceDownloadBloc extends Bloc<VoiceDownloadEvent, VoiceDownloadStat
     final data = VoicesOnDevice.failed(
       problem: switch (error) {
         VoiceDownloadException(:final problem) => problem,
-        // A refusal of the server among them: all that can be done is to try again.
-        _ => VoiceDownloadProblem.noConnection,
+        // Not the user's connection: a refusal of the server, a file that cannot be written.
+        _ => VoiceDownloadProblem.other,
       },
     );
     emit(VoiceDownloadState.error(data: data, error: error));

@@ -21,11 +21,21 @@ VoiceFile _file(String name, List<int> bytes) =>
 final class _Run {
   _Run(Stream<int> stream) {
     subscription = stream.listen(
-      done.add,
+      (count) {
+        done.add(count);
+        _waiting.remove(count)?.complete();
+      },
       onError: (Object error) => this.error = error,
       onDone: ended.complete,
     );
   }
+
+  final Map<int, Completer<void>> _waiting = <int, Completer<void>>{};
+
+  /// Waits until the count is [count].
+  Future<void> at(int count) => done.lastOrNull == count
+      ? Future<void>.value()
+      : _waiting.putIfAbsent(count, Completer<void>.new).future;
 
   // Cancelled by the tests that leave a download.
   // ignore: cancel_subscriptions
@@ -42,12 +52,16 @@ void main() {
 
   final files = <VoiceFile>[_file('small.bin', _small), _file('large.onnx', _large)];
 
+  /// The hash of the app, on its own isolate, unless a test gives another.
+  late Future<String> Function(String path) hash;
+
   VoiceDownloadRepositoryImpl repository() => VoiceDownloadRepositoryImpl(
     downloader: downloader,
     preferences: preferences,
     supportDirectory: support.path,
     baseUrl: 'https://voices.test/pinned',
     files: files,
+    hash: hash,
   );
 
   File stored(String name) => File('${support.path}/voices/supertonic-3/$name');
@@ -56,37 +70,29 @@ void main() {
     ..createSync(recursive: true)
     ..writeAsBytesSync(bytes);
 
-  /// Hashing runs on another isolate, so a test waits for what it brings about.
-  Future<void> until(bool Function() condition) async {
-    final watch = Stopwatch()..start();
-    while (!condition()) {
-      if (watch.elapsed > const Duration(seconds: 10)) fail('It never came about');
-      await Future<void>.delayed(const Duration(milliseconds: 2));
-    }
-  }
-
   setUp(() {
     support = Directory.systemTemp.createTempSync('voice_download_test');
     downloader = FakeFileDownloader(support.path);
     preferences = FakePreferences();
+    hash = hashOfFile;
   });
 
   tearDown(() => support.deleteSync(recursive: true));
 
   test('the progress adds up over the files', () async {
     final run = _Run(repository().download());
-    await until(() => downloader.arriving.length == 2);
+    await downloader.asked(2);
     expect(downloader.addresses, <Uri>[
       Uri.parse('https://voices.test/pinned/small.bin'),
       Uri.parse('https://voices.test/pinned/large.onnx'),
     ]);
 
     downloader.progress('large.onnx', .5);
-    await until(() => run.done.last == 450);
+    await run.at(450);
     downloader.progress('small.bin', .5);
-    await until(() => run.done.last == 500);
+    await run.at(500);
     downloader.finish('small.bin', _small);
-    await until(() => run.done.last == 550);
+    await run.at(550);
     downloader.finish('large.onnx', _large);
     await run.ended.future;
 
@@ -98,14 +104,14 @@ void main() {
 
   test('a file already checked is not fetched again after a restart', () async {
     final first = _Run(repository().download());
-    await until(() => downloader.arriving.length == 2);
+    await downloader.asked(2);
     downloader.finish('small.bin', _small);
-    await until(() => first.done.last == 100);
+    await first.at(100);
     await first.subscription.cancel();
 
     downloader = FakeFileDownloader(support.path);
     final second = _Run(repository().download());
-    await until(() => downloader.arriving.isNotEmpty);
+    await downloader.asked(1);
 
     expect(downloader.requested, <String>['large.onnx']);
     expect(second.done.first, 100);
@@ -125,12 +131,34 @@ void main() {
     expect(run.done.last, 1000);
   });
 
+  test('a file the system finishes while others are hashed is kept', () async {
+    final (hashing, gate) = (Completer<void>(), Completer<void>());
+    hash = (path) async {
+      if (!hashing.isCompleted) hashing.complete();
+      await gate.future;
+      return hashOfFile(path);
+    };
+    place('large.onnx', _large);
+
+    final run = _Run(repository().download());
+    // The small one was missing when its turn came.
+    await hashing.future;
+    place('small.bin', _small);
+    gate.complete();
+    await Future.any(<Future<void>>[run.ended.future, downloader.asked(1)]);
+
+    expect(downloader.requested, isEmpty);
+    expect(stored('small.bin').existsSync(), isTrue);
+    await run.ended.future;
+    expect(run.done.last, 1000);
+  });
+
   test('a wrong file is fetched once more', () async {
     place('small.bin', _small);
     final run = _Run(repository().download());
-    await until(() => downloader.arriving.isNotEmpty);
+    await downloader.asked(1);
     downloader.finish('large.onnx', List<int>.filled(_large.length, 7));
-    await until(() => downloader.requested.length == 2);
+    await downloader.asked(2);
     expect(downloader.requested, <String>['large.onnx', 'large.onnx']);
     expect(stored('large.onnx').existsSync(), isFalse);
 
@@ -143,9 +171,9 @@ void main() {
   test('a file that is wrong twice is a damaged download', () async {
     place('small.bin', _small);
     final run = _Run(repository().download());
-    await until(() => downloader.arriving.isNotEmpty);
+    await downloader.asked(1);
     downloader.finish('large.onnx', List<int>.filled(_large.length, 7));
-    await until(() => downloader.requested.length == 2);
+    await downloader.asked(2);
     // Too short this time: the size alone tells.
     downloader.finish('large.onnx', <int>[1, 2, 3]);
     await run.ended.future;
@@ -165,9 +193,9 @@ void main() {
 
   test('a full storage is told, and a new start skips what is there', () async {
     final first = _Run(repository().download());
-    await until(() => downloader.arriving.length == 2);
+    await downloader.asked(2);
     downloader.finish('small.bin', _small);
-    await until(() => first.done.last == 100);
+    await first.at(100);
     downloader.fail('large.onnx', const FileDownloadNoSpaceException());
     await first.ended.future;
 
@@ -182,7 +210,7 @@ void main() {
     expect(downloader.pauses, 1, reason: 'the rest waits for the new start');
 
     final second = _Run(repository().download());
-    await until(() => downloader.requested.length == 3);
+    await downloader.asked(3);
     expect(downloader.requested.last, 'large.onnx');
     downloader.finish('large.onnx', _large);
     await second.ended.future;
@@ -191,7 +219,7 @@ void main() {
 
   test('a lost connection is told as such, a refusal of the server as it is', () async {
     final lost = _Run(repository().download());
-    await until(() => downloader.arriving.length == 2);
+    await downloader.asked(2);
     downloader.fail('small.bin', const FileDownloadConnectionException());
     await lost.ended.future;
     expect(
@@ -204,7 +232,7 @@ void main() {
     );
 
     final refused = _Run(repository().download());
-    await until(() => downloader.arriving.length == 2);
+    await downloader.asked(4);
     downloader.fail('small.bin', const FileDownloadRefusedException(500));
     await refused.ended.future;
     expect(refused.error, isA<FileDownloadRefusedException>());
@@ -212,11 +240,11 @@ void main() {
 
   test('a pause and a resume keep the count', () async {
     final run = _Run(repository().download());
-    await until(() => downloader.arriving.length == 2);
+    await downloader.asked(2);
     downloader
       ..progress('large.onnx', .5)
       ..progress('small.bin', 0);
-    await until(() => run.done.last == 450);
+    await run.at(450);
 
     await repository().pause();
     expect(downloader.pauses, 1);
@@ -224,14 +252,15 @@ void main() {
       await repository().unfinished(),
       isA<UnfinishedDownload>().having((it) => it.paused, 'paused', isTrue),
     );
+    final resumes = downloader.resumes;
     await repository().resume();
-    expect(downloader.resumes, 1);
+    expect(downloader.resumes, resumes + 1);
     expect(
       await repository().unfinished(),
       isA<UnfinishedDownload>().having((it) => it.paused, 'paused', isFalse),
     );
     downloader.progress('large.onnx', .6);
-    await until(() => run.done.last == 540);
+    await run.at(540);
 
     expect(run.done, orderedEquals(<int>[...run.done]..sort()));
     await run.subscription.cancel();
@@ -239,23 +268,23 @@ void main() {
 
   test('after a restart the count goes on from the last one', () async {
     final first = _Run(repository().download());
-    await until(() => downloader.arriving.length == 2);
+    await downloader.asked(2);
     downloader.progress('large.onnx', .5);
-    await until(() => first.done.last == 450);
+    await first.at(450);
     await repository().pause();
     await first.subscription.cancel();
 
     expect((await repository().unfinished())?.done, 450);
     downloader = FakeFileDownloader(support.path);
     final second = _Run(repository().download());
-    await until(() => downloader.arriving.length == 2);
+    await downloader.asked(2);
     expect(second.done, <int>[450]);
     // One of the two has not said yet how far it is.
     downloader.progress('small.bin', .1);
-    await Future<void>.delayed(Duration.zero);
+    await pumpEventQueue();
     expect(second.done.last, 450);
     downloader.progress('large.onnx', .5);
-    await until(() => second.done.last == 460);
+    await second.at(460);
     await second.subscription.cancel();
   });
 
@@ -284,7 +313,7 @@ void main() {
     expect(await repository().readyDirectory(), isNull);
 
     final run = _Run(repository().download());
-    await until(() => downloader.arriving.isNotEmpty);
+    await downloader.asked(1);
     expect(downloader.requested, <String>['large.onnx']);
     expect(run.done.first, 100);
     await run.subscription.cancel();
@@ -309,7 +338,7 @@ void main() {
 
   test('what a failure of the storage tells has no path in it', () async {
     final run = _Run(repository().download());
-    await until(() => downloader.arriving.length == 2);
+    await downloader.asked(2);
     downloader.fail('small.bin', FileSystemException('Cannot open', support.path));
     await run.ended.future;
     expect(run.error, isA<VoiceStorageException>());

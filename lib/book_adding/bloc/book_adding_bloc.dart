@@ -153,6 +153,11 @@ final class BookAddingBloc extends Bloc<BookAddingEvent, BookAddingState> {
   /// The number of the pick whose answer has not been taken yet.
   int? _pick;
 
+  Completer<void>? _pickAnswer;
+
+  /// Completes once the picker that is up has been answered; `null` while none is up.
+  Future<void>? get pickAnswer => _pickAnswer?.future;
+
   /// Whether that pick has told that it copies.
   bool _copying = false;
 
@@ -160,6 +165,7 @@ final class BookAddingBloc extends Bloc<BookAddingEvent, BookAddingState> {
   void _bookAdding$PickEvent(_BookAdding$PickEvent event, Emitter<BookAddingState> emit) {
     if (_pick != null || _reading != null) return;
     final number = _pick = ++_number;
+    _pickAnswer = Completer<void>();
     unawaited(_openPicker(number));
   }
 
@@ -203,6 +209,8 @@ final class BookAddingBloc extends Bloc<BookAddingEvent, BookAddingState> {
     if (_pick != number) return;
     _pick = null;
     _copying = false;
+    _pickAnswer?.complete();
+    _pickAnswer = null;
   }
 
   /// Starts to read the chosen file; a closed picker changes nothing.
@@ -342,6 +350,8 @@ final class BookAddingBloc extends Bloc<BookAddingEvent, BookAddingState> {
     if (copying) {
       _copying = false;
       _pick = null;
+      _pickAnswer?.complete();
+      _pickAnswer = null;
     }
     final reading = _reading;
     final file = _file;

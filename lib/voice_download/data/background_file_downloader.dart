@@ -43,7 +43,8 @@ final class BackgroundFileDownloader implements IFileDownloader {
 
   late final Future<void> _ready = _prepare();
 
-  /// The files that are listened to, by the id of their task.
+  /// The files on their way, by the id of their task, whether or not anyone listens: a file nobody
+  /// listens to must still be held or stopped with the others.
   final Map<String, _Arrival> _arrivals = <String, _Arrival>{};
 
   /// Whether the files are to be held.
@@ -70,36 +71,40 @@ final class BackgroundFileDownloader implements IFileDownloader {
 
   @override
   Stream<FileProgress> download(Uri from, {required String to}) {
-    _held = false;
-    final slash = to.lastIndexOf('/');
-    final arrival = _Arrival(
-      bd.DownloadTask(
-        // The same after a restart of the app, so that the file is found again.
-        taskId: to,
-        url: '$from',
-        filename: to.substring(slash + 1),
-        directory: slash < 0 ? '' : to.substring(0, slash),
-        // Never the full path: iOS moves the folder of the app with an update.
-        baseDirectory: bd.BaseDirectory.applicationSupport,
-        group: _group,
-        updates: bd.Updates.statusAndProgress,
-        retries: _retries,
-        // Also what lets Android's nine minutes for work in the background pass: the package
-        // pauses the file and goes on with it in new work. (Android 17 also gave an app behind
-        // others only 20 minutes of work an hour; the rest arrives once the app is opened.)
-        allowPause: true,
-        options: bd.TaskOptions(retryConfig: _retryConfig),
-      ),
-    );
-    arrival.controller
+    // Closed in _end and in cancel, or left by who listened.
+    // ignore: close_sinks
+    final listener = StreamController<FileProgress>();
+    listener
       ..onListen = () {
-        _arrivals[to] = arrival;
+        final arrival = (_arrivals[to] ??= _Arrival(_taskOf(from, to)))..listener = listener;
         unawaited(_settle(arrival));
       }
       ..onCancel = () {
-        if (_arrivals[to] == arrival) _arrivals.remove(to);
+        final arrival = _arrivals[to];
+        if (arrival?.listener == listener) arrival?.listener = null;
       };
-    return arrival.controller.stream;
+    return listener.stream;
+  }
+
+  bd.DownloadTask _taskOf(Uri from, String to) {
+    final slash = to.lastIndexOf('/');
+    return bd.DownloadTask(
+      // The same after a restart of the app, so that the file is found again.
+      taskId: to,
+      url: '$from',
+      filename: to.substring(slash + 1),
+      directory: slash < 0 ? '' : to.substring(0, slash),
+      // Never the full path: iOS moves the folder of the app with an update.
+      baseDirectory: bd.BaseDirectory.applicationSupport,
+      group: _group,
+      updates: bd.Updates.statusAndProgress,
+      retries: _retries,
+      // Also what lets Android's nine minutes for work in the background pass: the package
+      // pauses the file and goes on with it in new work. (Android 17 also gave an app behind
+      // others only 20 minutes of work an hour; the rest arrives once the app is opened.)
+      allowPause: true,
+      options: bd.TaskOptions(retryConfig: _retryConfig),
+    );
   }
 
   @override
@@ -122,7 +127,7 @@ final class BackgroundFileDownloader implements IFileDownloader {
     await Future.wait(<Future<void>>[for (final arrival in arrivals) arrival.turn]);
     await _downloads.reset(group: _group);
     for (final arrival in arrivals) {
-      unawaited(arrival.controller.close());
+      unawaited(arrival.listener?.close());
     }
   }
 
@@ -164,7 +169,11 @@ final class BackgroundFileDownloader implements IFileDownloader {
     // Below 0 stands for a status. 0 is told as every run starts, also one that goes on from the
     // middle.
     if (update.progress <= 0 || update.progress >= 1) return;
-    _arrivals[update.task.taskId]?.controller.add(FileProgress(update.progress));
+    final arrival = _arrivals[update.task.taskId];
+    if (arrival == null) return;
+    // The new address was good: the next one may be over again after another long pause.
+    arrival.startedOver = false;
+    arrival.listener?.add(FileProgress(update.progress));
   }
 
   void _onStatus(bd.TaskStatusUpdate update) {
@@ -239,23 +248,25 @@ final class BackgroundFileDownloader implements IFileDownloader {
   void _end(_Arrival arrival, [Object? error, StackTrace? stackTrace]) {
     if (!_isWanted(arrival)) return;
     _arrivals.remove(arrival.task.taskId);
-    if (error != null) arrival.controller.addError(error, stackTrace);
-    unawaited(arrival.controller.close());
+    final listener = arrival.listener;
+    if (error != null) listener?.addError(error, stackTrace);
+    unawaited(listener?.close());
   }
 }
 
 /// How the package and the systems speak of a full storage.
 const List<String> _noSpaceWords = <String>['insufficient space', 'no space left', 'enospc'];
 
-/// A file that is listened to.
+/// A file on its way.
 final class _Arrival {
   _Arrival(this.task);
 
   final bd.DownloadTask task;
 
+  /// Who is told of it, if anyone.
   // Closed in _end and in cancel.
   // ignore: close_sinks
-  final StreamController<FileProgress> controller = StreamController<FileProgress>();
+  StreamController<FileProgress>? listener;
 
   /// What was asked of the package for this file, one after the other.
   Future<void> turn = Future<void>.value();
@@ -263,6 +274,6 @@ final class _Arrival {
   /// Whether a pause was asked for that the package has not told of yet.
   bool pauseAsked = false;
 
-  /// Whether the part that was here has been given up once.
+  /// Whether the part that was here has been given up, and nothing has arrived since.
   bool startedOver = false;
 }
