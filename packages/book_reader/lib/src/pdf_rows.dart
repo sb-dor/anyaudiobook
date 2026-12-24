@@ -1,23 +1,43 @@
 import 'package:book_reader/src/pdf_book.dart';
 
-/// [lines] from the top, those side by side together from the left.
+/// The height under which a piece is a mark, a dash or a star, that fits any row it is in.
+const double _markHeight = 5;
+
+/// [lines] in rows from the top, the pieces side by side of each from the left. Pieces make a row
+/// when they stand beside one another, not over one another, and are of a like height or stand on
+/// one baseline.
 List<List<PdfLine>> rowsOf(List<PdfLine> lines) {
-  final sorted = <PdfLine>[...lines]..sort((a, b) => a.middle.compareTo(b.middle));
+  final sorted = <PdfLine>[...lines]..sort((a, b) => a.top.compareTo(b.top));
   final rows = <List<PdfLine>>[];
   for (final line in sorted) {
-    final first = rows.lastOrNull?.first;
-    if (first != null &&
-        (line.middle - first.middle).abs() <
-            (line.height > first.height ? line.height : first.height) / 2) {
-      rows.last.add(line);
-    } else {
-      rows.add(<PdfLine>[line]);
+    // A mark stands lower than the letters of its row, so the next row may have started first.
+    var found = false;
+    for (var back = rows.length - 1; !found && back >= 0 && back >= rows.length - 2; back--) {
+      if (_fits(line, rows[back])) {
+        rows[back].add(line);
+        found = true;
+      }
     }
+    if (!found) rows.add(<PdfLine>[line]);
   }
   for (final row in rows) {
     row.sort((a, b) => a.left.compareTo(b.left));
   }
   return rows;
+}
+
+bool _fits(PdfLine line, List<PdfLine> row) {
+  var tallest = row.first;
+  for (final piece in row) {
+    if (line.left < piece.right - 1 && piece.left < line.right - 1) return false;
+    if (piece.height > tallest.height) tallest = piece;
+  }
+  final (small, tall) = line.height < tallest.height ? (line, tallest) : (tallest, line);
+  if (small.middle < tall.top - 1 || small.middle > tall.top + tall.height + 1) return false;
+  final baselines = (small.top + small.height - tall.top - tall.height).abs();
+  return small.height < _markHeight ||
+      tall.height < small.height * 2 ||
+      baselines <= tall.height * 0.15;
 }
 
 /// The pieces of one row as one line.

@@ -2,9 +2,11 @@ import 'package:book_reader/src/book_problem.dart';
 import 'package:book_reader/src/book_text.dart';
 import 'package:book_reader/src/pdf_chapters.dart';
 import 'package:book_reader/src/pdf_columns.dart';
+import 'package:book_reader/src/pdf_drop_capitals.dart';
 import 'package:book_reader/src/pdf_paragraphs.dart';
 import 'package:book_reader/src/pdf_rows.dart';
 import 'package:book_reader/src/pdf_running_rows.dart';
+import 'package:book_reader/src/pdf_words.dart';
 import 'package:book_reader/src/raw_book.dart';
 
 /// One line of text on a PDF page, in page coordinates: points from the top left corner of the page
@@ -90,12 +92,20 @@ typedef Block = ({int page, int column, List<PdfLine> lines});
 
 /// The pages as blocks of lines, in the order they are read, the running lines left out.
 List<Block> _readingOrder(List<PdfPageLines> pages) {
-  final rows = <List<List<PdfLine>>>[
+  final lines = <List<PdfLine>>[
     for (final page in pages)
-      rowsOf(<PdfLine>[
+      <PdfLine>[
         for (final line in page.lines)
           if (line.text.trim().isNotEmpty) line,
-      ]),
+      ],
+  ];
+  final body = median(<double>[
+    for (final page in lines)
+      for (final line in page) line.height,
+  ]);
+  final words = PdfWords(lines);
+  final rows = <List<List<PdfLine>>>[
+    for (final page in lines) rowsOf(withDropCapitals(page, body, words)),
   ];
   dropRunningRows(pages, rows);
   return <Block>[

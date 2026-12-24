@@ -1,4 +1,5 @@
 import 'package:book_reader/src/pdf_book.dart';
+import 'package:book_reader/src/pdf_drop_capitals.dart';
 import 'package:book_reader/src/pdf_rows.dart';
 
 final RegExp _word = RegExp(r'[\p{L}\p{N}]+', unicode: true);
@@ -57,6 +58,8 @@ final class Paragraphs {
     var lastIsFull = false;
     var lastIsHeading = false;
     var startPage = 0;
+    // Where the drop capital ends that the lines now read stand beside.
+    var capitalBottom = 0.0;
 
     void end() {
       if (text.isEmpty) return;
@@ -77,10 +80,13 @@ final class Paragraphs {
         var starts = before == null || lineBefore == null;
         if (!starts) {
           final endsSentence = sentenceEnd.hasMatch(before);
+          final beside = page == lastPage && index > 0 && line.top < capitalBottom - height / 2;
           final indented =
+              !beside &&
               line.left - margin > height * 0.8 &&
               !(lastIsFull && (line.left - lineBefore.left).abs() < height / 2);
-          final taller = line.height > height * 1.4 || lineBefore.height > height * 1.4;
+          final taller =
+              !beside && (line.height > height * 1.4 || lineBefore.height > height * 1.4);
           final newBlock = index == 0;
           starts =
               isHeading ||
@@ -111,6 +117,11 @@ final class Paragraphs {
             ..add(current);
         }
 
+        if (line.height > height * dropCapitalHeight) {
+          capitalBottom = line.top + line.height;
+        } else if (page != lastPage || index == 0) {
+          capitalBottom = 0;
+        }
         previous = current;
         last = line;
         lastPage = page;
