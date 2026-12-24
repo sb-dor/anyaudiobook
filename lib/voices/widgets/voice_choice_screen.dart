@@ -37,25 +37,20 @@ class VoiceChoiceScreen extends StatelessWidget {
         child: VoiceSampleConfigWidget(
           child: SafeArea(
             bottom: false,
-            child: LayoutBuilder(
-              builder: (context, constraints) => BlocSelector<SettingsBloc, SettingsState, int>(
-                bloc: settings,
-                selector: (state) => state.data.defaultVoice,
-                builder: (context, voice) => VoicesLayout(
-                  title: Localization.of(context).voiceChoiceTitle,
-                  titleStyle: const TextStyle(
-                    fontSize: 32,
-                    height: 1.12,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -.48,
-                  ),
-                  selected: voice,
-                  onSelected: (voice) => settings.add(SettingsEvent.defaultVoiceChanged(voice)),
-                  footer: VoiceDownloadOffer(onDownload: () => _download(context)),
-                  halves: isLowAndWide(constraints.biggest)
-                      ? (left: constraints.maxWidth / 2, gap: 0)
-                      : null,
+            child: BlocSelector<SettingsBloc, SettingsState, int>(
+              bloc: settings,
+              selector: (state) => state.data.defaultVoice,
+              builder: (context, voice) => VoicesLayout(
+                title: Localization.of(context).voiceChoiceTitle,
+                titleStyle: const TextStyle(
+                  fontSize: 32,
+                  height: 1.12,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -.48,
                 ),
+                selected: voice,
+                onSelected: (voice) => settings.add(SettingsEvent.defaultVoiceChanged(voice)),
+                footer: VoiceDownloadOffer(onDownload: () => _download(context)),
               ),
             ),
           ),

@@ -2,9 +2,11 @@ import 'package:anyaudiobook/_core/layout/listening_layout.dart';
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/_core/navigation/app_navigator.dart';
 import 'package:anyaudiobook/_core/navigation/app_pages.dart';
+import 'package:anyaudiobook/_core/widget/link_line.dart';
 import 'package:anyaudiobook/initialization/widget/dependencies_scope.dart';
 import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
 import 'package:anyaudiobook/voice_download/bloc/voice_download_bloc.dart';
+import 'package:anyaudiobook/voice_download/models/voice_files.dart';
 import 'package:anyaudiobook/voices/widgets/voice_download_offer.dart';
 import 'package:anyaudiobook/voices/widgets/voice_sample_config_widget.dart';
 import 'package:anyaudiobook/voices/widgets/voices_layout.dart';
@@ -23,14 +25,13 @@ class VoicesScreen extends StatelessWidget {
     final layout = context.listeningLayout;
     final fold = layout.fold;
     final halves = switch (layout.panes) {
-      ListeningPanes.foldAcross => false,
+      ListeningPanes.foldAcross || ListeningPanes.textOnly => false,
       ListeningPanes.textAndPane || ListeningPanes.chaptersTextNotes => true,
-      ListeningPanes.textOnly => isLowAndWide(MediaQuery.sizeOf(context)),
     };
     return Scaffold(
       body: VoiceSampleConfigWidget(
         child: SafeArea(
-          bottom: halves,
+          bottom: false,
           child: BlocSelector<SettingsBloc, SettingsState, int>(
             bloc: settings,
             selector: (state) => state.data.defaultVoice,
@@ -45,6 +46,7 @@ class VoicesScreen extends StatelessWidget {
               selected: voice,
               onSelected: (voice) => settings.add(SettingsEvent.defaultVoiceChanged(voice)),
               footer: const _OnDevice(),
+              listEnd: const _Terms(),
               halves: halves ? (left: leftHalfWidthOf(context), gap: fold?.width ?? 0) : null,
             ),
           ),
@@ -52,6 +54,26 @@ class VoicesScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The terms of the voices, where the offer to download them, which has its own, is not shown.
+class _Terms extends StatelessWidget {
+  const _Terms();
+
+  @override
+  Widget build(BuildContext context) => BlocSelector<VoiceDownloadBloc, VoiceDownloadState, bool>(
+    bloc: DependenciesScope.of(context).voiceDownloadBloc,
+    selector: (state) => state.data is VoicesMissing,
+    builder: (context, missing) => missing
+        ? const SizedBox.shrink()
+        : Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: LinkLine(
+              Localization.of(context).voicesTermsAgain,
+              onTap: () => showVoiceTerms(context),
+            ),
+          ),
+  );
 }
 
 /// What there is of the voices on this device, and what can be done about it.
@@ -99,10 +121,13 @@ class _OnDevice extends StatelessWidget {
         final data => _StatusRow(
           text: switch (data) {
             VoicesDownloading(:final done) => localization.voicesDownloading(
-              done ~/ 1000000,
+              megabytesOf(done),
               voiceMegabytes,
             ),
-            VoicesPaused(:final done) => localization.voicesPaused(done ~/ 1000000, voiceMegabytes),
+            VoicesPaused(:final done) => localization.voicesPaused(
+              megabytesOf(done),
+              voiceMegabytes,
+            ),
             _ => localization.voicesStoppedTitle,
           },
           action: UiButton.secondary(

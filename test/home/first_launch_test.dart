@@ -3,9 +3,11 @@ import 'package:anyaudiobook/settings/models/app_settings.dart';
 import 'package:anyaudiobook/voice_download/data/voice_download_repository.dart';
 import 'package:anyaudiobook/voice_download/widgets/voice_download_screen.dart';
 import 'package:anyaudiobook/voices/widgets/voice_choice_screen.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../helpers/fake_preferences.dart';
 import '../helpers/fake_sample_player.dart';
 import '../helpers/fake_voice_download.dart';
 import '../helpers/fonts.dart';
@@ -18,8 +20,10 @@ const Size _phone = Size(390, 844);
 void main() {
   late FakeVoiceDownloadRepository voices;
   late FakeSamplePlayer samples;
+  late FakePreferences preferences;
 
   setUp(() {
+    preferences = FakePreferences();
     voices = FakeVoiceDownloadRepository();
     samples = FakeSamplePlayer();
   });
@@ -31,12 +35,8 @@ void main() {
     await settle(tester);
   }
 
-  /// A launch of the app that has never been through the choice, or one [after] that.
-  Future<AppSettings Function()> launch(
-    WidgetTester tester, {
-    Size? size = _phone,
-    AppSettings settings = const AppSettings.defaults(),
-  }) async {
+  /// A launch of the app: the first one, and each later one over what the earlier ones stored.
+  Future<AppSettings Function()> launch(WidgetTester tester, {Size? size = _phone}) async {
     if (size != null) setWindow(tester, size);
     // Another start, not a rebuild of the same app.
     await tester.pumpWidget(const SizedBox.shrink());
@@ -44,8 +44,7 @@ void main() {
       tester,
       voices: voices,
       samples: samples,
-      settings: settings,
-      firstLaunch: !settings.voiceChosen,
+      preferences: preferences,
     );
     return () => dependencies.settingsBloc.state.data;
   }
@@ -59,7 +58,8 @@ void main() {
     expect(find.text('Who should read to you?'), findsOneWidget);
     expect(find.text('Free. All ten come together, so you can switch later.'), findsOneWidget);
 
-    await launch(tester, settings: const AppSettings.defaults().copyWith(voiceChosen: true));
+    await tap(tester, find.text('Download voices, 145 MB'));
+    await launch(tester);
     expect(find.byType(VoiceChoiceScreen), findsNothing);
     expect(find.byType(LibraryScreen), findsOneWidget);
   });
@@ -94,18 +94,18 @@ void main() {
   });
 
   testWidgets('leaving the app in the middle loses nothing and asks nothing twice', (tester) async {
-    var settings = await launch(tester);
+    await launch(tester);
     await tap(tester, find.text('Oscar'));
 
     // Closed before the download was asked for: the choice is still to be made, from Oscar.
-    settings = await launch(tester, settings: settings());
+    await launch(tester);
     expect(find.byType(VoiceChoiceScreen), findsOneWidget);
     await tap(tester, find.text('Download voices, 145 MB'));
     expect(find.text('Oscar is on the way'), findsOneWidget);
 
     // Closed during the download.
     voices.left = const UnfinishedDownload(done: 58000000, paused: false);
-    settings = await launch(tester, settings: settings());
+    final settings = await launch(tester);
     expect(find.byType(VoiceChoiceScreen), findsNothing);
     expect(find.byType(LibraryScreen), findsOneWidget);
     expect(settings().defaultVoice, 5);
@@ -140,6 +140,34 @@ void main() {
     await tap(tester, find.byTooltip('Close'));
     expect(find.byType(VoiceChoiceScreen), findsOneWidget);
     expect(find.textContaining('BigScience'), findsNothing);
+  });
+
+  testWidgets('from the terms to the licences of all the app uses, and back', (tester) async {
+    LicenseRegistry.reset();
+    addTearDown(LicenseRegistry.reset);
+    LicenseRegistry.addLicense(
+      () => Stream<LicenseEntry>.value(
+        const LicenseEntryWithLineBreaks(<String>['Supertonic 3'], 'Kept with the voices.'),
+      ),
+    );
+    await launch(tester);
+    await tap(tester, find.textContaining('their terms of use'));
+    await tap(tester, find.text('All licences in this app'));
+    await settle(tester);
+    expect(find.byType(LicensePage), findsOneWidget);
+
+    await tap(tester, find.text('Supertonic 3'));
+    expect(find.text('Kept with the voices.'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(find.text('Supertonic 3'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(find.byType(LicensePage), findsNothing);
+    expect(find.text('Terms of use'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(find.byType(VoiceChoiceScreen), findsOneWidget);
   });
 
   testWidgets('a sample stops when the download is asked for', (tester) async {
@@ -209,6 +237,22 @@ void main() {
           await tester.ensureVisible(terms);
           await tester.pump();
           expect(tester.takeException(), isNull);
+        });
+      }
+    }
+
+    for (final size in lowWindows) {
+      for (final scale in const [1.0, 1.5]) {
+        testWidgets('no Russian word is broken at $size with text $scale', (tester) async {
+          setLargeText(tester, size, const Locale('ru'), scale: scale);
+          await launch(tester, size: null);
+          expect(tester.takeException(), isNull);
+          expectWholeWords(tester);
+          for (final text in ['Русский', 'Нора', 'Лео', 'Скачать голоса, 145 МБ']) {
+            await tester.ensureVisible(find.text(text));
+            await tester.pump();
+            expectInView(tester, find.text(text));
+          }
         });
       }
     }

@@ -30,6 +30,8 @@ changed for them, not which files changed. See `docs/rules/configuration.md`, "C
   Russian to hear before anything is downloaded. The terms of the voices can be read there too.
 - The Voices tab: hear the voices, change the default one, see the space they take and remove them.
   Your books and notes stay. A book's own voice is chosen from the same list, with the samples.
+- The terms of the voices can also be read in the Voices tab, and lead to the licences of all the app
+  uses.
 - The voices are downloaded in the background: the download goes on after a lost connection, can be
   paused, and says what to do when something is in its way.
 

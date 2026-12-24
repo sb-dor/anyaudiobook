@@ -37,11 +37,12 @@ void setWindow(WidgetTester tester, Size size) {
 void _closeAfterTest(BlocBase<Object?> bloc) => addTearDown(() => unawaited(bloc.close()));
 
 /// Starts the whole app over in-memory preferences that hold [settings], past the choice of a voice
-/// unless it is the [firstLaunch].
+/// unless it is the [firstLaunch]; or over [preferences], with what an earlier start left in them.
 Future<Dependencies> pumpApp(
   WidgetTester tester, {
   AppSettings settings = const AppSettings.defaults(),
   bool firstLaunch = false,
+  FakePreferences? preferences,
   FakeLibraryRepository? library,
   FakeBookAddingRepository? adding,
   FakeBookFilePicker? picker,
@@ -54,9 +55,14 @@ Future<Dependencies> pumpApp(
   final transformer = Bloc.transformer;
   Bloc.transformer = sequential<Object?>();
   addTearDown(() => Bloc.transformer = transformer);
+  final repository = SettingsRepositoryImpl(preferences: preferences ?? FakePreferences());
   final bloc = SettingsBloc(
-    repository: SettingsRepositoryImpl(preferences: FakePreferences()),
-    initialState: SettingsState.idle(data: settings.copyWith(voiceChosen: !firstLaunch)),
+    repository: repository,
+    initialState: SettingsState.idle(
+      data: preferences == null
+          ? settings.copyWith(voiceChosen: !firstLaunch)
+          : await repository.load(),
+    ),
   );
   _closeAfterTest(bloc);
   final voiceDownloadBloc = VoiceDownloadBloc(repository: voices ?? FakeVoiceDownloadRepository())

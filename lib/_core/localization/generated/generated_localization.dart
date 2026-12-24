@@ -443,12 +443,6 @@ abstract class GeneratedLocalization {
   /// **'Upload'**
   String get uploadButton;
 
-  /// No description provided for @downloadButton.
-  ///
-  /// In en, this message translates to:
-  /// **'Download'**
-  String get downloadButton;
-
   /// No description provided for @shareButton.
   ///
   /// In en, this message translates to:
@@ -1316,14 +1310,26 @@ abstract class GeneratedLocalization {
   /// No description provided for @voicesTerms.
   ///
   /// In en, this message translates to:
-  /// **'Computer-made voices. By downloading you accept <terms>their terms of use</terms>'**
+  /// **'Computer-made voices. By downloading you accept <link>their terms of use</link>'**
   String get voicesTerms;
+
+  /// No description provided for @voicesTermsAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer-made voices. <link>Their terms of use</link>'**
+  String get voicesTermsAgain;
 
   /// No description provided for @voicesTermsTitle.
   ///
   /// In en, this message translates to:
   /// **'Terms of use'**
   String get voicesTermsTitle;
+
+  /// No description provided for @allLicences.
+  ///
+  /// In en, this message translates to:
+  /// **'<link>All licences in this app</link>'**
+  String get allLicences;
 
   /// No description provided for @voicesUse.
   ///

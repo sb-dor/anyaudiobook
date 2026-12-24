@@ -1,5 +1,7 @@
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/_core/navigation/app_navigator.dart';
+import 'package:anyaudiobook/_core/navigation/app_pages.dart';
+import 'package:anyaudiobook/_core/widget/link_line.dart';
 import 'package:anyaudiobook/_core/widget/page_frame.dart';
 import 'package:anyaudiobook/voices/data/voice_licence.dart';
 import 'package:flutter/foundation.dart';
@@ -31,7 +33,11 @@ class _VoiceTermsScreenState extends State<VoiceTermsScreen> {
             style: const TextStyle(fontSize: 28, height: 1.18, fontWeight: FontWeight.w700),
           ),
         ),
-        const SizedBox(height: 20),
+        LinkLine(
+          localization.allLicences,
+          onTap: () => AppNavigator.push(context, const LicencesPage()),
+        ),
+        const SizedBox(height: 8),
         FutureBuilder<LicenseEntry>(
           future: _licence,
           builder: (context, snapshot) => switch (snapshot) {

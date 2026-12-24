@@ -110,10 +110,38 @@ void main() {
     expect(find.text('Voices use 145 MB'), findsOneWidget);
   });
 
+  testWidgets('the terms can be read here also when the voices are there', (tester) async {
+    await open(tester);
+    expect(find.textContaining('By downloading'), findsNothing);
+    final line = find.text('Computer-made voices. Their terms of use');
+    expect(
+      tester.getTopLeft(line).dy,
+      greaterThan(tester.getBottomLeft(find.text('Leo')).dy),
+      reason: 'at the end of the list',
+    );
+    expect(
+      tester.getSize(find.ancestor(of: line, matching: find.byType(InkWell)).first).height,
+      48,
+    );
+    await tap(tester, line);
+    expect(find.text('Terms of use'), findsOneWidget);
+
+    await tap(tester, find.text('All licences in this app'));
+    expect(find.byType(LicensePage), findsOneWidget);
+  });
+
+  testWidgets('a sample that fails says so', (tester) async {
+    samples.failure = Exception('broken');
+    await open(tester);
+    await tap(tester, find.byTooltip('Hear June'));
+    expect(find.widgetWithText(SnackBar, 'This sample could not be played.'), findsOneWidget);
+  });
+
   testWidgets('missing voices are offered here, with their terms', (tester) async {
     voices.directory = null;
     await open(tester);
-    expect(find.textContaining('their terms of use'), findsOneWidget);
+    expect(find.textContaining('By downloading you accept their terms of use'), findsOneWidget);
+    expect(find.textContaining('Their terms of use'), findsNothing);
     expect(find.text('Remove'), findsNothing);
 
     await tap(tester, find.text('Download voices, 145 MB'));
@@ -239,6 +267,28 @@ void main() {
           await tap(tester, find.text(russian ? 'Удалить' : 'Remove').last);
           await settleDownload(tester);
           await reach(russian ? 'Скачать голоса, 145 МБ' : 'Download voices, 145 MB');
+        });
+      }
+    }
+
+    for (final size in lowWindows) {
+      for (final scale in const [1.0, 1.5]) {
+        testWidgets('no Russian word is broken at $size with text $scale', (tester) async {
+          setLargeText(tester, size, const Locale('ru'), scale: scale);
+          await open(tester, size: null, russian: true);
+          expect(tester.takeException(), isNull);
+          expectWholeWords(tester);
+          for (final text in [
+            'Русский',
+            'Нора',
+            'Лео',
+            'Голоса созданы компьютером. Условия использования',
+            'Удалить',
+          ]) {
+            await tester.ensureVisible(find.text(text));
+            await tester.pump();
+            expectInView(tester, find.text(text));
+          }
         });
       }
     }

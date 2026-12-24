@@ -1,11 +1,12 @@
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/initialization/widget/dependencies_scope.dart';
 import 'package:anyaudiobook/voices/bloc/voice_sample_bloc.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:material_ui/material_ui.dart';
 
 /// Owns the samples that are heard below it: around every `VoiceList`. They stop when it goes, when
-/// it is covered by a page or another tab, and when the app goes to the background.
+/// it is covered by a page or another tab, and when the app goes to the background. What is below
+/// also tells of a sample that failed.
 class VoiceSampleConfigWidget extends StatefulWidget {
   const VoiceSampleConfigWidget({required this.child, super.key});
 
@@ -46,14 +47,6 @@ class _VoiceSampleConfigWidgetState extends State<VoiceSampleConfigWidget> {
   void _stop() => _bloc.add(const VoiceSampleEvent.stop());
 
   @override
-  Widget build(BuildContext context) => BlocProvider<VoiceSampleBloc>.value(
-    value: _bloc,
-    child: BlocListener<VoiceSampleBloc, VoiceSampleState>(
-      listenWhen: (_, state) => state is VoiceSample$ErrorState,
-      listener: (context, _) =>
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(Localization.of(context).voiceSampleFailed))),
-      child: widget.child,
-    ),
-  );
+  Widget build(BuildContext context) =>
+      BlocProvider<VoiceSampleBloc>.value(value: _bloc, child: widget.child);
 }

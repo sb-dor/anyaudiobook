@@ -1,5 +1,8 @@
+import 'package:anyaudiobook/_core/localization/localization.dart';
+import 'package:anyaudiobook/voices/bloc/voice_sample_bloc.dart';
 import 'package:anyaudiobook/voices/widgets/voice_list.dart';
 import 'package:anyaudiobook/voices/widgets/voice_sample.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/ui.dart' show AppColorsContext;
 
@@ -10,16 +13,15 @@ const double _maxWidth = 952;
 /// the voices scroll below them.
 const double _pinnedMinHeight = 640;
 
-/// A lower window has no room for the voices below the rest.
+/// A lower page has no room for the voices below the rest: they stand beside it, where each half has
+/// [_halfMinWidth] and [_halfMinTextWidth] more for text of the usual size. That is what the row of
+/// the chosen voice and the switch of the languages need for their longest Russian words.
 const double _lowHeight = 480;
-const double _halvesMinWidth = 600;
-
-/// Whether a page of [size] is too low for one column and wide enough for two halves, as a phone
-/// sideways is.
-bool isLowAndWide(Size size) => size.height < _lowHeight && size.width >= _halvesMinWidth;
+const double _halfMinWidth = 150;
+const double _halfMinTextWidth = 120;
 
 /// A page of voices: a title, the sample, the voices, and below them the [footer]. In two halves
-/// the voices stand at the right and all the rest at the left.
+/// the voices stand at the right and all the rest at the left; a low and wide page has them too.
 class VoicesLayout extends StatelessWidget {
   const VoicesLayout({
     required this.title,
@@ -27,6 +29,7 @@ class VoicesLayout extends StatelessWidget {
     required this.selected,
     required this.onSelected,
     required this.footer,
+    this.listEnd,
     this.halves,
     super.key,
   });
@@ -40,16 +43,43 @@ class VoicesLayout extends StatelessWidget {
   final ValueChanged<int> onSelected;
   final Widget footer;
 
-  /// The width of the left half and of the gap beside it; `null` for one column.
+  /// Stands under the last voice.
+  final Widget? listEnd;
+
+  /// The width of the left half and of the gap beside it, where the window asks for halves.
   final ({double left, double gap})? halves;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final height = constraints.maxHeight;
-      final list = VoiceList(selected: selected, onSelected: onSelected);
-      if (halves case (:final left, :final gap)) {
-        return Row(
+  Widget build(BuildContext context) => BlocListener<VoiceSampleBloc, VoiceSampleState>(
+    listenWhen: (_, state) => state is VoiceSample$ErrorState,
+    listener: (context, _) =>
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(Localization.of(context).voiceSampleFailed))),
+    child: LayoutBuilder(builder: _build),
+  );
+
+  /// The halves of a low page, where they are wide enough for the text.
+  ({double left, double gap})? _lowHalves(BuildContext context, BoxConstraints constraints) {
+    final half = constraints.maxWidth / 2;
+    final needed = _halfMinWidth + MediaQuery.textScalerOf(context).scale(_halfMinTextWidth);
+    return constraints.maxHeight < _lowHeight && half >= needed ? (left: half, gap: 0) : null;
+  }
+
+  Widget _build(BuildContext context, BoxConstraints constraints) {
+    final height = constraints.maxHeight;
+    final list = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        VoiceList(selected: selected, onSelected: onSelected),
+        ?listEnd,
+      ],
+    );
+    if (halves ?? _lowHalves(context, constraints) case (:final left, :final gap)) {
+      return SafeArea(
+        top: false,
+        left: false,
+        right: false,
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             SizedBox(
@@ -71,61 +101,55 @@ class VoicesLayout extends StatelessWidget {
               child: SingleChildScrollView(padding: const EdgeInsets.all(24), child: list),
             ),
           ],
-        );
-      }
-      final header = _Centered(
-        padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
-        child: _Header(
-          title: title,
-          titleStyle: titleStyle,
-          selected: selected,
-          sampleSize: 21,
-          spacing: 16,
         ),
       );
-      final centeredList = _Centered(
-        padding: const EdgeInsets.fromLTRB(24, 4, 24, 20),
-        child: list,
-      );
-      final pinned = height >= _pinnedMinHeight * MediaQuery.textScalerOf(context).scale(1);
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          if (pinned) header,
-          Expanded(
-            child: SingleChildScrollView(
-              child: pinned
-                  ? centeredList
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[header, centeredList],
-                    ),
-            ),
-          ),
-          // Large text in a small window: the footer leaves half to the voices, and scrolls.
-          ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: height / 2),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: context.colors.surface,
-                border: Border(top: BorderSide(color: context.colors.line)),
-              ),
-              child: SingleChildScrollView(
-                child: SafeArea(
-                  top: false,
-                  minimum: const EdgeInsets.only(bottom: 14),
-                  child: _Centered(
-                    padding: const EdgeInsets.fromLTRB(24, 14, 24, 0),
-                    child: footer,
+    }
+    final header = _Centered(
+      padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+      child: _Header(
+        title: title,
+        titleStyle: titleStyle,
+        selected: selected,
+        sampleSize: 21,
+        spacing: 16,
+      ),
+    );
+    final centeredList = _Centered(padding: const EdgeInsets.fromLTRB(24, 4, 24, 20), child: list);
+    final pinned = height >= _pinnedMinHeight * MediaQuery.textScalerOf(context).scale(1);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        if (pinned) header,
+        Expanded(
+          child: SingleChildScrollView(
+            child: pinned
+                ? centeredList
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[header, centeredList],
                   ),
-                ),
+          ),
+        ),
+        // Large text in a small window: the footer leaves half to the voices, and scrolls.
+        ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: height / 2),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: context.colors.surface,
+              border: Border(top: BorderSide(color: context.colors.line)),
+            ),
+            child: SingleChildScrollView(
+              child: SafeArea(
+                top: false,
+                minimum: const EdgeInsets.only(bottom: 14),
+                child: _Centered(padding: const EdgeInsets.fromLTRB(24, 14, 24, 0), child: footer),
               ),
             ),
           ),
-        ],
-      );
-    },
-  );
+        ),
+      ],
+    );
+  }
 }
 
 /// [child] in the middle of a window wider than it needs.

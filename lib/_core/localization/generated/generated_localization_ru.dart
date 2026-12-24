@@ -187,9 +187,6 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
   String get uploadButton => 'Загрузить';
 
   @override
-  String get downloadButton => 'Скачать';
-
-  @override
   String get shareButton => 'Поделиться';
 
   @override
@@ -692,10 +689,16 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
 
   @override
   String get voicesTerms =>
-      'Голоса созданы компьютером. Скачивая их, вы принимаете <terms>условия использования</terms>';
+      'Голоса созданы компьютером. Скачивая их, вы принимаете <link>условия использования</link>';
+
+  @override
+  String get voicesTermsAgain => 'Голоса созданы компьютером. <link>Условия использования</link>';
 
   @override
   String get voicesTermsTitle => 'Условия использования';
+
+  @override
+  String get allLicences => '<link>Все лицензии приложения</link>';
 
   @override
   String voicesUse(int size) {

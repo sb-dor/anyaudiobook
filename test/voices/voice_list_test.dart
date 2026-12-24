@@ -132,11 +132,10 @@ void main() {
     expect(dot(tester, 'Hear Oscar'), AppColors.light.background);
   });
 
-  testWidgets('a sample that fails says so and is not marked', (tester) async {
+  testWidgets('a sample that fails is not marked', (tester) async {
     samples.failure = Exception('broken');
     await pumpList(tester);
     await tap(tester, find.byTooltip('Hear June'));
-    expect(find.text('This sample could not be played.'), findsOneWidget);
     expect(find.byTooltip('Hear June'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

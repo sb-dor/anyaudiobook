@@ -2,9 +2,7 @@ import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/_core/widget/language_names.dart';
 import 'package:anyaudiobook/book_adding/models/book_draft.dart';
 import 'package:anyaudiobook/voices/models/voice.dart';
-import 'package:anyaudiobook/voices/widgets/voice_list.dart';
-import 'package:anyaudiobook/voices/widgets/voice_sample.dart';
-import 'package:anyaudiobook/voices/widgets/voice_sample_config_widget.dart';
+import 'package:anyaudiobook/voices/widgets/voice_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/ui.dart' show AppColorsContext, BookCover;
 
@@ -88,22 +86,10 @@ class BookFields extends StatelessWidget {
       isScrollControlled: true,
       builder: (context) => _Sheet(
         title: Localization.of(context).bookVoice,
-        child: VoiceSampleConfigWidget(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 12,
-              children: <Widget>[
-                const Align(alignment: Alignment.centerLeft, child: VoiceSampleLanguage()),
-                VoiceList(
-                  selected: draft.value.voice ?? defaultVoice,
-                  defaultVoice: defaultVoice,
-                  onSelected: (voice) => Navigator.pop(context, voice),
-                ),
-              ],
-            ),
-          ),
+        child: VoicePicker(
+          selected: draft.value.voice ?? defaultVoice,
+          defaultVoice: defaultVoice,
+          onSelected: (voice) => Navigator.pop(context, voice),
         ),
       ),
     );

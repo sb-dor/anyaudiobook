@@ -1,3 +1,4 @@
+import 'package:anyaudiobook/_core/widget/licences_screen.dart';
 import 'package:anyaudiobook/book_adding/bloc/book_adding_bloc.dart';
 import 'package:anyaudiobook/book_adding/widgets/book_adding_config_widget.dart';
 import 'package:anyaudiobook/book_adding/widgets/book_problem_screen.dart';
@@ -57,6 +58,17 @@ final class VoiceTermsPage extends AppPage {
         arguments: null,
         child: const VoiceTermsScreen(),
         key: const ValueKey<String>('voiceTerms'),
+      );
+}
+
+/// Flutter's list of the licences of all the app uses.
+final class LicencesPage extends AppPage {
+  const LicencesPage()
+    : super(
+        name: 'licences',
+        arguments: null,
+        child: const LicencesScreen(),
+        key: const ValueKey<String>('licences'),
       );
 }
 
