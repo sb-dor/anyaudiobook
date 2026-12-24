@@ -56,13 +56,15 @@ extension BookAddingEventPatterns on BookAddingEvent {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( _BookAdding$PickEvent value)?  pick,TResult Function( _BookAdding$CancelEvent value)?  cancel,TResult Function( _BookAdding$SaveEvent value)?  save,TResult Function( _BookAdding$ProgressedEvent value)?  progressed,TResult Function( _BookAdding$FailedEvent value)?  failed,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( _BookAdding$PickEvent value)?  pick,TResult Function( _BookAdding$CancelEvent value)?  cancel,TResult Function( _BookAdding$SaveEvent value)?  save,TResult Function( _BookAdding$PickedEvent value)?  picked,TResult Function( _BookAdding$PickFailedEvent value)?  pickFailed,TResult Function( _BookAdding$ProgressedEvent value)?  progressed,TResult Function( _BookAdding$FailedEvent value)?  failed,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case _BookAdding$PickEvent() when pick != null:
 return pick(_that);case _BookAdding$CancelEvent() when cancel != null:
 return cancel(_that);case _BookAdding$SaveEvent() when save != null:
-return save(_that);case _BookAdding$ProgressedEvent() when progressed != null:
+return save(_that);case _BookAdding$PickedEvent() when picked != null:
+return picked(_that);case _BookAdding$PickFailedEvent() when pickFailed != null:
+return pickFailed(_that);case _BookAdding$ProgressedEvent() when progressed != null:
 return progressed(_that);case _BookAdding$FailedEvent() when failed != null:
 return failed(_that);case _:
   return orElse();
@@ -82,13 +84,15 @@ return failed(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( _BookAdding$PickEvent value)  pick,required TResult Function( _BookAdding$CancelEvent value)  cancel,required TResult Function( _BookAdding$SaveEvent value)  save,required TResult Function( _BookAdding$ProgressedEvent value)  progressed,required TResult Function( _BookAdding$FailedEvent value)  failed,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( _BookAdding$PickEvent value)  pick,required TResult Function( _BookAdding$CancelEvent value)  cancel,required TResult Function( _BookAdding$SaveEvent value)  save,required TResult Function( _BookAdding$PickedEvent value)  picked,required TResult Function( _BookAdding$PickFailedEvent value)  pickFailed,required TResult Function( _BookAdding$ProgressedEvent value)  progressed,required TResult Function( _BookAdding$FailedEvent value)  failed,}){
 final _that = this;
 switch (_that) {
 case _BookAdding$PickEvent():
 return pick(_that);case _BookAdding$CancelEvent():
 return cancel(_that);case _BookAdding$SaveEvent():
-return save(_that);case _BookAdding$ProgressedEvent():
+return save(_that);case _BookAdding$PickedEvent():
+return picked(_that);case _BookAdding$PickFailedEvent():
+return pickFailed(_that);case _BookAdding$ProgressedEvent():
 return progressed(_that);case _BookAdding$FailedEvent():
 return failed(_that);}
 }
@@ -104,13 +108,15 @@ return failed(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( _BookAdding$PickEvent value)?  pick,TResult? Function( _BookAdding$CancelEvent value)?  cancel,TResult? Function( _BookAdding$SaveEvent value)?  save,TResult? Function( _BookAdding$ProgressedEvent value)?  progressed,TResult? Function( _BookAdding$FailedEvent value)?  failed,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( _BookAdding$PickEvent value)?  pick,TResult? Function( _BookAdding$CancelEvent value)?  cancel,TResult? Function( _BookAdding$SaveEvent value)?  save,TResult? Function( _BookAdding$PickedEvent value)?  picked,TResult? Function( _BookAdding$PickFailedEvent value)?  pickFailed,TResult? Function( _BookAdding$ProgressedEvent value)?  progressed,TResult? Function( _BookAdding$FailedEvent value)?  failed,}){
 final _that = this;
 switch (_that) {
 case _BookAdding$PickEvent() when pick != null:
 return pick(_that);case _BookAdding$CancelEvent() when cancel != null:
 return cancel(_that);case _BookAdding$SaveEvent() when save != null:
-return save(_that);case _BookAdding$ProgressedEvent() when progressed != null:
+return save(_that);case _BookAdding$PickedEvent() when picked != null:
+return picked(_that);case _BookAdding$PickFailedEvent() when pickFailed != null:
+return pickFailed(_that);case _BookAdding$ProgressedEvent() when progressed != null:
 return progressed(_that);case _BookAdding$FailedEvent() when failed != null:
 return failed(_that);case _:
   return null;
@@ -129,12 +135,14 @@ return failed(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  pick,TResult Function()?  cancel,TResult Function( String title,  String? author,  String language,  int? voice)?  save,TResult Function( int reading,  BookAddingProgress progress)?  progressed,TResult Function( int reading,  Object error,  StackTrace stackTrace)?  failed,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  pick,TResult Function()?  cancel,TResult Function( String title,  String? author,  String language,  int? voice)?  save,TResult Function( int reading,  PickedBook? file)?  picked,TResult Function( int reading,  Object error,  StackTrace stackTrace)?  pickFailed,TResult Function( int reading,  BookAddingProgress progress)?  progressed,TResult Function( int reading,  Object error,  StackTrace stackTrace)?  failed,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _BookAdding$PickEvent() when pick != null:
 return pick();case _BookAdding$CancelEvent() when cancel != null:
 return cancel();case _BookAdding$SaveEvent() when save != null:
-return save(_that.title,_that.author,_that.language,_that.voice);case _BookAdding$ProgressedEvent() when progressed != null:
+return save(_that.title,_that.author,_that.language,_that.voice);case _BookAdding$PickedEvent() when picked != null:
+return picked(_that.reading,_that.file);case _BookAdding$PickFailedEvent() when pickFailed != null:
+return pickFailed(_that.reading,_that.error,_that.stackTrace);case _BookAdding$ProgressedEvent() when progressed != null:
 return progressed(_that.reading,_that.progress);case _BookAdding$FailedEvent() when failed != null:
 return failed(_that.reading,_that.error,_that.stackTrace);case _:
   return orElse();
@@ -154,12 +162,14 @@ return failed(_that.reading,_that.error,_that.stackTrace);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  pick,required TResult Function()  cancel,required TResult Function( String title,  String? author,  String language,  int? voice)  save,required TResult Function( int reading,  BookAddingProgress progress)  progressed,required TResult Function( int reading,  Object error,  StackTrace stackTrace)  failed,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  pick,required TResult Function()  cancel,required TResult Function( String title,  String? author,  String language,  int? voice)  save,required TResult Function( int reading,  PickedBook? file)  picked,required TResult Function( int reading,  Object error,  StackTrace stackTrace)  pickFailed,required TResult Function( int reading,  BookAddingProgress progress)  progressed,required TResult Function( int reading,  Object error,  StackTrace stackTrace)  failed,}) {final _that = this;
 switch (_that) {
 case _BookAdding$PickEvent():
 return pick();case _BookAdding$CancelEvent():
 return cancel();case _BookAdding$SaveEvent():
-return save(_that.title,_that.author,_that.language,_that.voice);case _BookAdding$ProgressedEvent():
+return save(_that.title,_that.author,_that.language,_that.voice);case _BookAdding$PickedEvent():
+return picked(_that.reading,_that.file);case _BookAdding$PickFailedEvent():
+return pickFailed(_that.reading,_that.error,_that.stackTrace);case _BookAdding$ProgressedEvent():
 return progressed(_that.reading,_that.progress);case _BookAdding$FailedEvent():
 return failed(_that.reading,_that.error,_that.stackTrace);}
 }
@@ -175,12 +185,14 @@ return failed(_that.reading,_that.error,_that.stackTrace);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  pick,TResult? Function()?  cancel,TResult? Function( String title,  String? author,  String language,  int? voice)?  save,TResult? Function( int reading,  BookAddingProgress progress)?  progressed,TResult? Function( int reading,  Object error,  StackTrace stackTrace)?  failed,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  pick,TResult? Function()?  cancel,TResult? Function( String title,  String? author,  String language,  int? voice)?  save,TResult? Function( int reading,  PickedBook? file)?  picked,TResult? Function( int reading,  Object error,  StackTrace stackTrace)?  pickFailed,TResult? Function( int reading,  BookAddingProgress progress)?  progressed,TResult? Function( int reading,  Object error,  StackTrace stackTrace)?  failed,}) {final _that = this;
 switch (_that) {
 case _BookAdding$PickEvent() when pick != null:
 return pick();case _BookAdding$CancelEvent() when cancel != null:
 return cancel();case _BookAdding$SaveEvent() when save != null:
-return save(_that.title,_that.author,_that.language,_that.voice);case _BookAdding$ProgressedEvent() when progressed != null:
+return save(_that.title,_that.author,_that.language,_that.voice);case _BookAdding$PickedEvent() when picked != null:
+return picked(_that.reading,_that.file);case _BookAdding$PickFailedEvent() when pickFailed != null:
+return pickFailed(_that.reading,_that.error,_that.stackTrace);case _BookAdding$ProgressedEvent() when progressed != null:
 return progressed(_that.reading,_that.progress);case _BookAdding$FailedEvent() when failed != null:
 return failed(_that.reading,_that.error,_that.stackTrace);case _:
   return null;
@@ -322,6 +334,147 @@ as String,author: freezed == author ? _self.author : author // ignore: cast_null
 as String?,language: null == language ? _self.language : language // ignore: cast_nullable_to_non_nullable
 as String,voice: freezed == voice ? _self.voice : voice // ignore: cast_nullable_to_non_nullable
 as int?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class _BookAdding$PickedEvent implements BookAddingEvent {
+  const _BookAdding$PickedEvent(this.reading, this.file);
+  
+
+ final  int reading;
+ final  PickedBook? file;
+
+/// Create a copy of BookAddingEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$BookAdding$PickedEventCopyWith<_BookAdding$PickedEvent> get copyWith => __$BookAdding$PickedEventCopyWithImpl<_BookAdding$PickedEvent>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BookAdding$PickedEvent&&(identical(other.reading, reading) || other.reading == reading)&&(identical(other.file, file) || other.file == file));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,reading,file);
+}
+
+@override
+String toString() {
+    return 'BookAddingEvent.picked(reading: $reading, file: $file)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$BookAdding$PickedEventCopyWith<$Res> implements $BookAddingEventCopyWith<$Res> {
+  factory _$BookAdding$PickedEventCopyWith(_BookAdding$PickedEvent value, $Res Function(_BookAdding$PickedEvent) _then) = __$BookAdding$PickedEventCopyWithImpl;
+@useResult
+$Res call({
+ int reading, PickedBook? file
+});
+
+
+
+
+}
+/// @nodoc
+class __$BookAdding$PickedEventCopyWithImpl<$Res>
+    implements _$BookAdding$PickedEventCopyWith<$Res> {
+  __$BookAdding$PickedEventCopyWithImpl(this._self, this._then);
+
+  final _BookAdding$PickedEvent _self;
+  final $Res Function(_BookAdding$PickedEvent) _then;
+
+/// Create a copy of BookAddingEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? reading = null,Object? file = freezed,}) {
+  return _then(_BookAdding$PickedEvent(
+null == reading ? _self.reading : reading // ignore: cast_nullable_to_non_nullable
+as int,freezed == file ? _self.file : file // ignore: cast_nullable_to_non_nullable
+as PickedBook?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class _BookAdding$PickFailedEvent implements BookAddingEvent {
+  const _BookAdding$PickFailedEvent(this.reading, this.error, this.stackTrace);
+  
+
+ final  int reading;
+ final  Object error;
+ final  StackTrace stackTrace;
+
+/// Create a copy of BookAddingEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$BookAdding$PickFailedEventCopyWith<_BookAdding$PickFailedEvent> get copyWith => __$BookAdding$PickFailedEventCopyWithImpl<_BookAdding$PickFailedEvent>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BookAdding$PickFailedEvent&&(identical(other.reading, reading) || other.reading == reading)&&const DeepCollectionEquality().equals(other.error, error)&&(identical(other.stackTrace, stackTrace) || other.stackTrace == stackTrace));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,reading,const DeepCollectionEquality().hash(error),stackTrace);
+}
+
+@override
+String toString() {
+    return 'BookAddingEvent.pickFailed(reading: $reading, error: $error, stackTrace: $stackTrace)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$BookAdding$PickFailedEventCopyWith<$Res> implements $BookAddingEventCopyWith<$Res> {
+  factory _$BookAdding$PickFailedEventCopyWith(_BookAdding$PickFailedEvent value, $Res Function(_BookAdding$PickFailedEvent) _then) = __$BookAdding$PickFailedEventCopyWithImpl;
+@useResult
+$Res call({
+ int reading, Object error, StackTrace stackTrace
+});
+
+
+
+
+}
+/// @nodoc
+class __$BookAdding$PickFailedEventCopyWithImpl<$Res>
+    implements _$BookAdding$PickFailedEventCopyWith<$Res> {
+  __$BookAdding$PickFailedEventCopyWithImpl(this._self, this._then);
+
+  final _BookAdding$PickFailedEvent _self;
+  final $Res Function(_BookAdding$PickFailedEvent) _then;
+
+/// Create a copy of BookAddingEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? reading = null,Object? error = null,Object? stackTrace = null,}) {
+  return _then(_BookAdding$PickFailedEvent(
+null == reading ? _self.reading : reading // ignore: cast_nullable_to_non_nullable
+as int,null == error ? _self.error : error ,null == stackTrace ? _self.stackTrace : stackTrace // ignore: cast_nullable_to_non_nullable
+as StackTrace,
   ));
 }
 

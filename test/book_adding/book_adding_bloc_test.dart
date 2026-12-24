@@ -179,6 +179,40 @@ void main() {
     expect(repository.readings, 1);
   });
 
+  for (final (how, fails) in const [('closed', false), ('failed', true)]) {
+    test('a pick asked for while the picker is up is ignored, also when it $how', () async {
+      picker
+        ..file = null
+        ..failure = fails ? const BookPickException('PlatformException') : null
+        ..gate = Completer<void>();
+      bloc
+        ..add(const BookAddingEvent.pick())
+        ..add(const BookAddingEvent.pick());
+      await pumpEventQueue();
+      picker.gate!.complete();
+      await pumpEventQueue();
+
+      expect(picker.picks, 1);
+
+      // The picker is free again once it has answered.
+      await add(const BookAddingEvent.pick());
+      expect(picker.picks, 2);
+    });
+
+    test('two taps at once open the picker once, also when it $how at once', () async {
+      picker
+        ..file = null
+        ..failure = fails ? const BookPickException('PlatformException') : null;
+
+      bloc
+        ..add(const BookAddingEvent.pick())
+        ..add(const BookAddingEvent.pick());
+      await pumpEventQueue();
+
+      expect(picker.picks, 1);
+    });
+  }
+
   test('closing the bloc stops the reading and removes the copy', () async {
     await add(const BookAddingEvent.pick());
 

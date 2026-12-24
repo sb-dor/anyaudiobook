@@ -28,6 +28,14 @@ sealed class BookAddingEvent with _$BookAddingEvent {
     required int? voice,
   }) = _BookAdding$SaveEvent;
 
+  /// The picker asked for the reading numbered [reading] has answered with the chosen file;
+  /// `null` when it was closed.
+  const factory BookAddingEvent.picked(int reading, PickedBook? file) = _BookAdding$PickedEvent;
+
+  /// That picker failed instead.
+  const factory BookAddingEvent.pickFailed(int reading, Object error, StackTrace stackTrace) =
+      _BookAdding$PickFailedEvent;
+
   /// The reading numbered [reading] has something to tell.
   const factory BookAddingEvent.progressed(int reading, BookAddingProgress progress) =
       _BookAdding$ProgressedEvent;
@@ -95,15 +103,17 @@ sealed class BookAddingState with _$BookAddingState {
 
 /// One book on its way from a file to the library.
 ///
-/// The queue of the app runs one event at a time, so the handler that starts a reading does not
-/// wait for it: what the reading tells comes back as events, and a cancel gets its turn between
-/// them.
+/// The queue of the app runs one event at a time, so no handler waits for the picker or for a
+/// reading: what they tell comes back as events, and a cancel, or a second tap that has to be
+/// ignored, gets its turn between them.
 final class BookAddingBloc extends Bloc<BookAddingEvent, BookAddingState> {
   BookAddingBloc({required this._repository, required this._picker})
     : super(const BookAddingState.idle(data: BookAddingData.empty)) {
     on<BookAddingEvent>(
       (event, emit) => switch (event) {
         final _BookAdding$PickEvent event => _bookAdding$PickEvent(event, emit),
+        final _BookAdding$PickedEvent event => _bookAdding$PickedEvent(event, emit),
+        final _BookAdding$PickFailedEvent event => _bookAdding$PickFailedEvent(event, emit),
         final _BookAdding$CancelEvent event => _bookAdding$CancelEvent(event, emit),
         final _BookAdding$SaveEvent event => _bookAdding$SaveEvent(event, emit),
         final _BookAdding$ProgressedEvent event => _bookAdding$ProgressedEvent(event, emit),
@@ -124,20 +134,47 @@ final class BookAddingBloc extends Bloc<BookAddingEvent, BookAddingState> {
 
   PickedBook? _file;
 
-  /// Nothing happens while a file is being read, or when the picker is closed.
-  Future<void> _bookAdding$PickEvent(
-    _BookAdding$PickEvent event,
+  /// Whether the picker was opened and its answer not yet taken.
+  bool _picking = false;
+
+  /// Opens the picker, once: nothing happens while it is up or while a file is being read.
+  void _bookAdding$PickEvent(_BookAdding$PickEvent event, Emitter<BookAddingState> emit) {
+    if (_picking || _reading != null) return;
+    _picking = true;
+    unawaited(_openPicker(++_number));
+  }
+
+  /// Brings the answer of the picker back as an event.
+  Future<void> _openPicker(int number) async {
+    final PickedBook? file;
+    try {
+      file = await _picker.pick();
+    } on Object catch (error, stackTrace) {
+      if (!isClosed) add(BookAddingEvent.pickFailed(number, error, stackTrace));
+      return;
+    }
+    // The page was left, or the adding cancelled, while the picker was up: not wanted.
+    if (isClosed || (file != null && number != _number)) {
+      if (file != null) await _picker.discard(file);
+      if (!isClosed) add(BookAddingEvent.picked(number, null));
+      return;
+    }
+    // Kept from now on, so that a cancel or a close before the event removes the copy.
+    _file = file;
+    add(BookAddingEvent.picked(number, file));
+  }
+
+  /// Starts to read the chosen file; a closed picker changes nothing.
+  Future<void> _bookAdding$PickedEvent(
+    _BookAdding$PickedEvent event,
     Emitter<BookAddingState> emit,
   ) async {
-    if (_reading != null) return;
+    _picking = false;
+    final file = event.file;
+    if (file == null || event.reading != _number) return;
     try {
-      final file = await _picker.pick();
-      if (file == null) return;
-      // The page was left while the picker was up: the file is not wanted.
-      if (isClosed) return await _picker.discard(file);
-      _file = file;
       emit(BookAddingState.processing(data: BookAddingData(fileName: file.name)));
-      final number = ++_number;
+      final number = event.reading;
       _reading = _repository
           .prepare(file.path, fileName: file.name)
           .listen(
@@ -147,15 +184,29 @@ final class BookAddingBloc extends Bloc<BookAddingEvent, BookAddingState> {
           );
     } on Object catch (error, stackTrace) {
       await _stopReading();
-      addError(error, stackTrace);
-      emit(
-        BookAddingState.error(
-          data: BookAddingData(error: error),
-          error: error,
-        ),
-      );
-      emit(BookAddingState.idle(data: state.data));
+      _fail(error, stackTrace, emit);
     }
+  }
+
+  void _bookAdding$PickFailedEvent(
+    _BookAdding$PickFailedEvent event,
+    Emitter<BookAddingState> emit,
+  ) {
+    _picking = false;
+    if (event.reading != _number) return;
+    _fail(event.error, event.stackTrace, emit);
+  }
+
+  /// The file could not be had or read: nothing is kept of it.
+  void _fail(Object error, StackTrace stackTrace, Emitter<BookAddingState> emit) {
+    addError(error, stackTrace);
+    emit(
+      BookAddingState.error(
+        data: BookAddingData(fileName: state.data.fileName, error: error),
+        error: error,
+      ),
+    );
+    emit(BookAddingState.idle(data: state.data));
   }
 
   /// Stops the reading and forgets the file.
@@ -163,6 +214,7 @@ final class BookAddingBloc extends Bloc<BookAddingEvent, BookAddingState> {
     _BookAdding$CancelEvent event,
     Emitter<BookAddingState> emit,
   ) async {
+    _number++;
     await _stopReading();
     emit(const BookAddingState.idle(data: BookAddingData.empty));
   }
@@ -202,14 +254,7 @@ final class BookAddingBloc extends Bloc<BookAddingEvent, BookAddingState> {
   ) async {
     if (event.reading != _number || _reading == null) return;
     await _stopReading();
-    addError(event.error, event.stackTrace);
-    emit(
-      BookAddingState.error(
-        data: state.data.copyWith(error: event.error),
-        error: event.error,
-      ),
-    );
-    emit(BookAddingState.idle(data: state.data));
+    _fail(event.error, event.stackTrace, emit);
   }
 
   /// Saves the book once.
