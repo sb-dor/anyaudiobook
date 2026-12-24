@@ -357,6 +357,57 @@ void main() {
       ]);
     });
 
+    for (final (name, last, height, size) in [
+      // The sizes that Helvetica's ink gives: 9 points of low letters, then of tall ones.
+      ('few and tall letters', 'к ним.', 9.0, 11.4),
+      ('only a year', '1914.', 6.5, 9.7),
+    ]) {
+      test('is found though its last line has $name', () {
+        final paragraphs = paragraphsOf([
+          pageOf([
+            line('They walked to the river together, past the mill, and', 410, size: 12),
+            line('the stranger waited there with a letter for the whole', 424, size: 12),
+            line('1 Никто из них не знал об этом, и письмо так и', 456, height: 8.6, size: 10.3),
+            line('лежало в ящике стола, пока снова не пришли', 467, height: 8.6, size: 10.3),
+            line(last, 478, width: 30, height: height, size: size),
+          ]),
+          pageOf([line('village to hear. Martin turned it over.', 62, size: 12)]),
+        ]);
+        expect(paragraphs, [
+          'They walked to the river together, past the mill, and the stranger waited there with a letter for the whole village to hear. Martin turned it over.',
+          '1 Никто из них не знал об этом, и письмо так и лежало в ящике стола, пока снова не пришли $last',
+        ]);
+      });
+    }
+
+    test('is found though the second of its two lines has few and tall letters', () {
+      final paragraphs = paragraphsOf([
+        pageOf([
+          line('They walked to the river together, past the mill, and', 410, size: 12),
+          line('the stranger waited there with a letter for the whole', 424, size: 12),
+          line('1 Никто из них не знал об этом и не искал у', 456, height: 8.6, size: 10.3),
+          line('реки.', 467, width: 24, height: 7, size: 10.9),
+        ]),
+        pageOf([line('village to hear. Martin turned it over.', 62, size: 12)]),
+      ]);
+      expect(paragraphs.last, '1 Никто из них не знал об этом и не искал у реки.');
+    });
+
+    test('is found above a number as large as the text', () {
+      final paragraphs = paragraphsOf([
+        pageOf([
+          line('It was the first warm day of the year, so in the end', 382),
+          line('nobody stayed at home.', 396, width: 120),
+          line('They walked to the river together, past the mill, and', 410, left: 54, width: 266),
+          line('the stranger waited there with a letter for the whole', 424),
+          line('1 A kind of letter.', 456, width: 100, height: 8.6, size: 9),
+          line('77', 504, left: 178, width: 12, height: 7.4, size: 11),
+        ]),
+        pageOf([line('village to hear. Martin turned it over.', 62)]),
+      ]);
+      expect(paragraphs[1], endsWith('for the whole village to hear. Martin turned it over.'));
+    });
+
     test('is not a letter in small type that starts low and runs over', () {
       final paragraphs = paragraphsOf([
         pageOf([

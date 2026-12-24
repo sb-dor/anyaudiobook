@@ -1,8 +1,11 @@
 import 'package:book_reader/src/pdf_book.dart';
+import 'package:book_reader/src/pdf_rows.dart';
 import 'package:book_reader/src/pdf_words.dart';
 
 /// Type under this share of that of the text is smaller: 9 points in 10.5 are.
 const double smallType = 0.9;
+
+final RegExp _letter = RegExp(r'\p{L}', unicode: true);
 
 /// A footnote starts with its number or mark.
 final RegExp _mark = RegExp(
@@ -30,23 +33,34 @@ int footnoteStart(
   required double pitch,
   required double pageHeight,
 }) {
-  bool isSmall(double? size) => size != null && size < body * smallType;
+  // By the middle size of their characters, so that a long line counts for more than a short one;
+  // lines without letters say nothing.
+  bool? isSmall(Iterable<PdfLine> lines) {
+    final sizes = <double>[
+      for (final line in lines)
+        if (line.size case final size? when _letter.hasMatch(line.text))
+          ...List<double>.filled(line.text.length, size),
+    ];
+    return sizes.isEmpty ? null : median(sizes) < body * smallType;
+  }
 
-  // The run of small type at the bottom; a line without letters does not end it.
-  var from = lines.length;
-  while (from > 1 && (lines[from - 1].size == null || isSmall(lines[from - 1].size))) {
-    from--;
-  }
-  final goesOn = isSmall(next.where((line) => line.size != null).firstOrNull?.size);
-  for (var i = from; i < lines.length; i++) {
+  // Up from the bottom, a gap at a time. The lines from one gap to the next are judged together:
+  // the size of a line with few letters is not sure.
+  var start = lines.length;
+  var end = lines.length;
+  final goesOn = isSmall(next.where((line) => _letter.hasMatch(line.text)).take(1)) ?? false;
+  for (var i = lines.length - 1; i > 0 && lines[i].top >= pageHeight / 2; i--) {
     final line = lines[i];
+    if (line.top - lines[i - 1].top <= pitch * 1.3) continue;
+    final small = isSmall(lines.sublist(i, end));
+    if (small == false) break;
+    end = i;
     final text = line.text.trim();
-    if (line.top < pageHeight / 2 || line.top - lines[i - 1].top <= pitch * 1.3) continue;
-    if (_mark.hasMatch(text) && !_date.hasMatch(text)) return i;
     final close = i + 1 < lines.length && lines[i + 1].top - line.top < pitch * smallType;
-    if (isSmall(line.size) && close && !goesOn) return i;
+    if ((_mark.hasMatch(text) && !_date.hasMatch(text)) || (small == true && close && !goesOn))
+      start = i;
   }
-  return lines.length;
+  return start;
 }
 
 /// The footnotes that [lines] make, one for each mark.
