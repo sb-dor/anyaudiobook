@@ -83,8 +83,6 @@ final Matcher failsWithoutValues = throwsA(
 void main() {
   late AppDatabase database;
 
-  // The test of the isolate opens a second one on purpose.
-  setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
   setUp(() => database = AppDatabase(NativeDatabase.memory()));
   tearDown(() => database.close());
 
@@ -145,18 +143,102 @@ void main() {
     expect(await database.select(database.books).get(), isEmpty);
   });
 
-  test('an error from the database isolate does not carry the values', () async {
+  /// Puts a database in [file], on its own isolate, in the place of the one in memory.
+  Future<void> openInBackground(File file) async {
+    // Closed first: drift counts the open ones.
+    await database.close();
+    database = AppDatabase(NativeDatabase.createBackgroundConnection(file));
+  }
+
+  Future<Directory> temporaryDirectory() async {
     final directory = await Directory.systemTemp.createTemp('database_test');
     addTearDown(() => directory.delete(recursive: true));
-    final background = AppDatabase(
-      NativeDatabase.createBackgroundConnection(File('${directory.path}/books.sqlite')),
-    );
-    addTearDown(background.close);
-    await background.into(background.books).insert(book());
+    return directory;
+  }
+
+  test('an error from the database isolate does not carry the values', () async {
+    final directory = await temporaryDirectory();
+    await openInBackground(File('${directory.path}/books.sqlite'));
+    await database.into(database.books).insert(book());
 
     await expectLater(
-      background.into(background.books).insert(book(title: secret)),
+      database.into(database.books).insert(book(title: secret)),
       failsWithoutValues,
     );
+  });
+
+  test('a folder that cannot be made is not named in the error', () async {
+    final directory = await temporaryDirectory();
+    // A file where a folder is needed.
+    File('${directory.path}/taken').writeAsStringSync('');
+    await openInBackground(File('${directory.path}/taken/inner/books.sqlite'));
+
+    await expectLater(
+      database.select(database.books).get(),
+      throwsA(
+        isA<DatabaseException>().having(
+          (error) => '$error',
+          'text',
+          allOf(contains('FileSystemException'), isNot(contains(directory.path))),
+        ),
+      ),
+    );
+  });
+
+  test('a corrupt file fails without the statement that met it', () async {
+    final directory = await temporaryDirectory();
+    final file = File('${directory.path}/books.sqlite')..writeAsStringSync('not a database ' * 100);
+    await openInBackground(file);
+
+    await expectLater(
+      database.select(database.books).get(),
+      throwsA(
+        isA<DatabaseException>()
+            .having((error) => error.resultCode, 'code', 26)
+            .having(
+              (error) => '$error',
+              'text',
+              allOf(isNot(contains('Causing statement')), isNot(contains(directory.path))),
+            ),
+      ),
+    );
+  });
+
+  test('a full disk arrives as SQLite names it, and the database works on', () async {
+    final directory = await temporaryDirectory();
+    await openInBackground(File('${directory.path}/books.sqlite'));
+    final id = await database.into(database.books).insert(book());
+    final pages = await database.customSelect('PRAGMA page_count').getSingle();
+    // No room to grow by more than a little.
+    await database.customStatement(
+      'PRAGMA max_page_count = ${(pages.data.values.single as int) + 8}',
+    );
+
+    await expectLater(
+      database.transaction(() async {
+        for (var i = 0; i < 100; i++) {
+          await database.batch(
+            (batch) => batch.insertAll(database.sentences, <SentencesCompanion>[
+              for (var j = i * 10; j < i * 10 + 10; j++)
+                SentencesCompanion.insert(
+                  bookId: id,
+                  position: j,
+                  chapter: 0,
+                  paragraph: 0,
+                  content: secret * 20,
+                ),
+            ]),
+          );
+        }
+      }),
+      throwsA(
+        isA<DatabaseException>()
+            .having((error) => error.resultCode, 'code', 13)
+            .having((error) => '$error', 'text', isNot(contains(secret))),
+      ),
+    );
+
+    expect(await database.select(database.sentences).get(), isEmpty);
+    await database.into(database.books).insert(book(hash: 'another'));
   });
 }

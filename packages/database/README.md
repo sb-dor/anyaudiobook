@@ -22,8 +22,9 @@ support directory, which the user and other apps do not see (the system's backup
 ## No values in errors or logs
 
 The text of books and notes is bound to statements, and the error of SQLite repeats those values.
-`AppDatabase` replaces every error of a statement with a `DatabaseException`, which keeps only
-SQLite's code and message. Keep statement logging off (`logStatements`, `isolateDebugLog`), and do
+`AppDatabase` replaces every error of opening the database and of a statement with a
+`DatabaseException`, which keeps only SQLite's code and message, and for any other error its type
+(the error of a folder that cannot be made holds its path). Keep statement logging off (`logStatements`, `isolateDebugLog`), and do
 not write values into SQL text.
 
 ## Commands
