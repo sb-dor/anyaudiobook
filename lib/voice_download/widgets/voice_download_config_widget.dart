@@ -1,4 +1,5 @@
 import 'package:anyaudiobook/_core/navigation/app_navigator.dart';
+import 'package:anyaudiobook/_core/navigation/app_pages.dart';
 import 'package:anyaudiobook/book_adding/widgets/book_adding_flow.dart';
 import 'package:anyaudiobook/initialization/widget/dependencies_scope.dart';
 import 'package:anyaudiobook/library/bloc/library_bloc.dart';
@@ -45,9 +46,14 @@ class _VoiceDownloadConfigWidgetState extends State<VoiceDownloadConfigWidget> {
     final dependencies = DependenciesScope.of(context);
     return BlocListener<VoiceDownloadBloc, VoiceDownloadState>(
       bloc: dependencies.voiceDownloadBloc,
+      // However they came to be there: a download, or a look at the files that ended late.
       listenWhen: (previous, current) =>
-          current is VoiceDownload$SuccessfulState && current.data is VoicesReady,
-      listener: (context, _) => AppNavigator.pop(context),
+          previous.data is! VoicesReady && current.data is VoicesReady,
+      // Only this page: a book may be on its way in above it.
+      listener: (context, _) => AppNavigator.change(
+        context,
+        (pages) => pages..removeWhere((page) => page is VoiceDownloadPage),
+      ),
       child: VoiceDownloadScreen(
         bloc: dependencies.voiceDownloadBloc,
         voice: dependencies.settingsBloc.state.data.defaultVoice,

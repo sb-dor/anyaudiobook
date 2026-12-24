@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:anyaudiobook/book_adding/data/book_file_picker.dart';
 import 'package:anyaudiobook/book_adding/widgets/book_adding_screen.dart';
 import 'package:anyaudiobook/settings/models/app_settings.dart';
 import 'package:anyaudiobook/voice_download/data/voice_download_repository.dart';
@@ -104,6 +107,63 @@ void main() {
     expect(find.text('Download'), findsNothing);
   });
 
+  testWidgets('the end of the download leaves the book that is being added', (tester) async {
+    await open(tester);
+    await tap(tester, find.text('Add a book'));
+    voices.finish();
+    await settleDownload(tester);
+    expect(find.byType(BookAddingScreen), findsOneWidget);
+
+    await tap(tester, find.text('Cancel'));
+    expect(find.byType(BookAddingScreen), findsNothing);
+    expect(find.byType(VoiceDownloadScreen), findsNothing);
+  });
+
+  for (final chosen in <bool>[true, false]) {
+    testWidgets('the end of the download while the picker is up, ${chosen ? 'then a' : 'and no'} '
+        'file is chosen', (tester) async {
+      picker.gate = Completer<void>();
+      if (!chosen) picker.file = null;
+      await open(tester);
+      await tap(tester, find.text('Add a book'));
+      voices.finish();
+      await settleDownload(tester);
+      expect(find.byType(VoiceDownloadScreen), findsNothing);
+
+      picker.gate!.complete();
+      await settle(tester);
+      expect(find.byType(BookAddingScreen), chosen ? findsOneWidget : findsNothing);
+      expect(picker.discarded, isEmpty);
+    });
+  }
+
+  testWidgets('a picker that fails after the end of the download is still told', (tester) async {
+    picker
+      ..gate = Completer<void>()
+      ..failure = const BookPickException('no_space');
+    await open(tester);
+    await tap(tester, find.text('Add a book'));
+    voices.finish();
+    await settleDownload(tester);
+
+    picker.gate!.complete();
+    await settle(tester);
+    expect(find.text('Not enough space'), findsOneWidget);
+  });
+
+  testWidgets('a start-up check that finds the voices closes the screen too', (tester) async {
+    voices
+      ..directory = '/support/voices/supertonic-3'
+      ..checkGate = Completer<void>();
+    await open(tester);
+    expect(find.byType(VoiceDownloadScreen), findsOneWidget);
+
+    voices.checkGate!.complete();
+    await settle(tester);
+    expect(find.byType(VoiceDownloadScreen), findsNothing);
+    expect(voices.downloads, 0);
+  });
+
   testWidgets('leaving the screen does not stop the download, and the tab leads back to it', (
     tester,
   ) async {
@@ -141,6 +201,11 @@ void main() {
       VoiceDownloadProblem.damaged,
       'The voices arrived damaged',
       'A part of them came through wrong twice. Try again: only that part is downloaded anew.',
+    ),
+    (
+      VoiceDownloadProblem.other,
+      'The download has stopped',
+      'Something went wrong. Try again. What has already arrived is kept.',
     ),
   ]) {
     testWidgets('$problem is told in words and can be tried again', (tester) async {

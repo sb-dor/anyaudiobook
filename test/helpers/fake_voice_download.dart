@@ -30,8 +30,14 @@ class FakeVoiceDownloadRepository implements IVoiceDownloadRepository {
   /// Fails every pause, resume and removal while set.
   Exception? failure;
 
+  /// Holds every look for the voices until completed.
+  Completer<void>? checkGate;
+
   @override
-  Future<String?> readyDirectory() async => directory;
+  Future<String?> readyDirectory() async {
+    await checkGate?.future;
+    return directory;
+  }
 
   @override
   Future<UnfinishedDownload?> unfinished() async => left;
