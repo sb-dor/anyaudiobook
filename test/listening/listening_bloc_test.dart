@@ -562,6 +562,8 @@ void main() {
         ..playBook()
         ..add(const ListeningEvent.voiceChanged(8));
       expect((rig.data.book?.voice, rig.narrator.voice), (8, 8));
+      expect(rig.at, (0, NarrationStatus.preparing));
+      expect(rig.controls.shown?.playing, isTrue);
       expect(rig.repository.saved.last, '1: voice 8');
       rig.add(const ListeningEvent.defaultVoiceChanged(3));
       expect((rig.data.book?.voice, rig.narrator.voice), (8, 8));

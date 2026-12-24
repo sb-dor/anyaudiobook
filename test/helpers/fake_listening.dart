@@ -37,13 +37,14 @@ ListeningBloc fakeListeningBloc({
   FakeListeningRepository? repository,
   FakeNarrator? narrator,
   FakeMediaControls? controls,
+  ISoundSession? sound,
   double speed = 1,
 }) => ListeningBloc(
   repository:
       repository ?? FakeListeningRepository([for (var id = 1; id < 10; id++) listeningBook(id)]),
   narrator: narrator ?? FakeNarrator(),
   controls: controls ?? FakeMediaControls(),
-  sound: FakeSoundSession(),
+  sound: sound ?? FakeSoundSession(),
   speed: speed,
 );
 
@@ -94,8 +95,15 @@ class FakeNarrator implements IBookNarrator {
 
   @override
   void useVoices(String? directory) {
+    if (directory == voices) return;
     voices = directory;
     if (directory == null && _isWanted) show(state.sentence, NarrationStatus.paused);
+    _startOver();
+  }
+
+  /// What was made is of no use any more: the sentence is made again.
+  void _startOver() {
+    if (_isWanted) show(state.sentence, NarrationStatus.preparing);
   }
 
   @override
@@ -140,10 +148,18 @@ class FakeNarrator implements IBookNarrator {
   }
 
   @override
-  void setVoice(int voice) => this.voice = voice;
+  void setVoice(int voice) {
+    if (voice == this.voice) return;
+    this.voice = voice;
+    _startOver();
+  }
 
   @override
-  void setLanguage(String language) => this.language = language;
+  void setLanguage(String language) {
+    if (language == this.language) return;
+    this.language = language;
+    _startOver();
+  }
 
   @override
   void setSpeed(double speed) => this.speed = speed;
