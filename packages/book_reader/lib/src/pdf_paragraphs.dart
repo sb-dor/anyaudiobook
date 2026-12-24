@@ -19,6 +19,10 @@ const double _inset = 24;
 /// Type over this share of that of the text is large: a heading.
 const double _largeType = 1.25;
 
+/// A first line stands this far in, in sizes of type: many books indent by less than one, and the
+/// ink of a wide face says a larger size than its type has.
+const double _firstIndent = 0.6;
+
 /// How a line stands to the margins of the text it is part of: [indent] from the left one, [short]
 /// of the right one. [inset] tells the quotations apart, 0 for the text around them.
 typedef _Place = ({double indent, double short, int inset});
@@ -242,7 +246,7 @@ final class Paragraphs {
           (size - lastSize).abs() > body * 0.2;
       final indented =
           !beside &&
-          place.indent > body * 0.8 &&
+          place.indent > body * _firstIndent &&
           !(_lastIsFull &&
               !lastBeside &&
               sizes.sameIndent(line, last) &&

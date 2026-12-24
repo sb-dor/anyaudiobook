@@ -146,6 +146,27 @@ void main() {
     });
   });
 
+  for (final (name, size) in [('a serif', 10.7), ('a wide sans', 12.9)]) {
+    test('a first line indented by less than the size of its type starts a paragraph, $name', () {
+      // 10.5-point type; the size is what its ink says.
+      final paragraphs = paragraphsOf([
+        pageOf([
+          for (var i = 0; i < 4; i++) ...[
+            line(
+              'Now it was the ${'abcd'[i]} of all of the days',
+              100 + i * 28,
+              left: 48.2,
+              width: 271.8,
+              size: size,
+            ),
+            line('and nobody knew of it.', 114 + i * 28, width: 120, size: size),
+          ],
+        ]),
+      ]);
+      expect(paragraphs, hasLength(4));
+    });
+  }
+
   group('text inset on both sides', () {
     const before = 'She took the letter from the drawer and read it aloud:';
     const after = 'He did not answer her for a long while after that.';
