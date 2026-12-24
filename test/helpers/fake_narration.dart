@@ -65,7 +65,8 @@ class FakeAudioOutput implements IAudioOutput {
   int clears = 0;
   int pauses = 0;
 
-  /// What [add] fails with.
+  /// What [add] fails with. A [SpeechException] is a refused file: with nothing else to sound, the
+  /// output has run dry too.
   Exception? addError;
 
   /// The sentences whose files the player does not take when their turn comes: they never start.
@@ -85,7 +86,10 @@ class FakeAudioOutput implements IAudioOutput {
 
   @override
   Future<void> add(int sentence, SpokenAudio audio) async {
-    if (addError case final error?) throw error;
+    if (addError case final error?) {
+      if (error is SpeechException && queue.isEmpty) _ranDry.add(null);
+      throw error;
+    }
     queue.add(sentence);
     scheduleMicrotask(_sound);
   }

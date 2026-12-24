@@ -1009,6 +1009,19 @@ void main() {
         ..expectState(0, NarrationStatus.playing);
     });
 
+    narration('another failure than a refused file: failed at that sentence, not one further', (
+      rig,
+    ) {
+      rig
+        ..open(_short(20), at: 4)
+        ..play();
+      rig.output.addError = const FileSystemException('interrupted');
+      rig
+        ..finish()
+        ..expectState(4, NarrationStatus.failed);
+      expect(rig.states.map((state) => state.sentence), everyElement(4));
+    });
+
     narration('one refused as soon as it is given: the next one is heard', (rig) {
       rig
         ..open(_short(20))
