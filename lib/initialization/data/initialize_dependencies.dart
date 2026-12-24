@@ -8,7 +8,9 @@ import 'package:anyaudiobook/_core/telemetry/telemetry_setup.dart';
 import 'package:anyaudiobook/initialization/models/dependencies.dart';
 import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
 import 'package:anyaudiobook/settings/data/settings_repository.dart';
+import 'package:database/database.dart';
 import 'package:l/l.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Initializes the app and returns a [Dependencies] object.
@@ -82,4 +84,10 @@ final Map<String, _InitializationStep> _initializationSteps = <String, _Initiali
       initialState: SettingsState.idle(data: await repository.load()),
     );
   },
+  // Last, so that no later step can fail and leave it open. The file is opened on its own isolate,
+  // in the folder only the app sees.
+  'Database': (dependencies) => dependencies.database = AppDatabase.defaults(
+    name: 'anyaudiobook',
+    directory: getApplicationSupportDirectory,
+  ),
 };

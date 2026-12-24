@@ -2,6 +2,7 @@ import 'package:analytics/analytics.dart';
 import 'package:anyaudiobook/_core/telemetry/telemetry_setup.dart';
 import 'package:anyaudiobook/initialization/widget/dependencies_scope.dart';
 import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
+import 'package:database/database.dart';
 import 'package:flutter/widgets.dart';
 import 'package:l/l.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -27,6 +28,9 @@ class Dependencies {
 
   /// The theme, reading size, speed and voice the user chose.
   late final SettingsBloc settingsBloc;
+
+  /// The books, their text, notes and saved places.
+  late final AppDatabase database;
 
   /// Sends analytics: Firebase Analytics or the log, as the project was created
   /// (`packages/analytics`, docs/rules/analytics.md). Controllers get it in their constructor.
