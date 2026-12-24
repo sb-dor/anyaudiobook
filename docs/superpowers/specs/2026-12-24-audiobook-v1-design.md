@@ -251,7 +251,8 @@ or physically separates the screen; a flat, seamless one is ignored:
 Separately: controls stand in a strip at the right edge when height < 700 and width ≥ 440 (Duo
 closed and open, phone sideways), otherwise at the bottom. No text or button crosses a
 fold that counts. Tabs: right edge when controls would be there; a left rail
-when width ≥ 600; otherwise a bottom bar.
+when width ≥ 600; otherwise a bottom bar. With a fold that runs across and counts,
+the tabs are a bottom bar at every size, since a rail or a side strip would cross it.
 
 The iPhone Duo half-folded gets the plain tall layout, which already puts controls on the lower
 half, and picks up the fold layout by itself once Flutter reports the fold. **(call)**

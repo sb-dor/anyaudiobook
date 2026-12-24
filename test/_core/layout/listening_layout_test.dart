@@ -74,13 +74,16 @@ void main() {
       expect(layout.fold, flipFold);
     });
 
-    test('a half-open fold across keeps the controls below in a short wide window', () {
-      final layout = ListeningLayout.of(
-        const Size(678, 466),
-        features: [feature(const Rect.fromLTWH(0, 233, 678, 0))],
-      );
-      expect((layout.controls, layout.tabs), (_bottom, TabsPlace.leftRail));
-    });
+    for (final size in const [Size(678, 466), Size(844, 390), Size(832, 750), Size(1440, 900)]) {
+      test('a fold across keeps the controls and the tabs at the bottom at $size', () {
+        final layout = ListeningLayout.of(
+          size,
+          features: [feature(Rect.fromLTWH(0, size.height / 2, size.width, 0))],
+        );
+        expect(layout.panes, ListeningPanes.foldAcross);
+        expect((layout.controls, layout.tabs), (_bottom, TabsPlace.bottom));
+      });
+    }
 
     test('a flat fold across is ignored', () {
       final layout = ListeningLayout.of(
