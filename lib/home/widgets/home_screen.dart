@@ -56,28 +56,32 @@ class _HomeScreenState extends State<HomeScreen> {
                 if (place == TabsPlace.leftRail) bar,
                 Expanded(
                   key: const ValueKey<String>('content'),
-                  // The bar already keeps clear of the screen's edge on its side.
-                  child: MediaQuery.removePadding(
-                    context: context,
-                    removeLeft: place == TabsPlace.leftRail,
-                    removeRight: place == TabsPlace.rightEdge,
-                    removeBottom: place == TabsPlace.bottom,
-                    child: IndexedStack(
-                      index: selected.index,
-                      sizing: StackFit.expand,
-                      children: <Widget>[
-                        for (final tab in HomeTab.values)
-                          AppNavigator(
-                            pages: <AppPage>[
-                              switch (tab) {
-                                HomeTab.library => const LibraryPage(),
-                                HomeTab.notes => const NotesPage(),
-                                HomeTab.voices => const VoicesPage(),
-                              },
-                            ],
-                            observers: _observers[tab]!,
-                          ),
-                      ],
+                  // Below the Scaffold, whose data has the keyboard taken off already: a context
+                  // above it would give the keyboard back, and a tab would subtract it twice.
+                  child: Builder(
+                    // The bar already keeps clear of the screen's edge on its side.
+                    builder: (context) => MediaQuery.removePadding(
+                      context: context,
+                      removeLeft: place == TabsPlace.leftRail,
+                      removeRight: place == TabsPlace.rightEdge,
+                      removeBottom: place == TabsPlace.bottom,
+                      child: IndexedStack(
+                        index: selected.index,
+                        sizing: StackFit.expand,
+                        children: <Widget>[
+                          for (final tab in HomeTab.values)
+                            AppNavigator(
+                              pages: <AppPage>[
+                                switch (tab) {
+                                  HomeTab.library => const LibraryPage(),
+                                  HomeTab.notes => const NotesPage(),
+                                  HomeTab.voices => const VoicesPage(),
+                                },
+                              ],
+                              observers: _observers[tab]!,
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

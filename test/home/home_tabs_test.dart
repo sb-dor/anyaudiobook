@@ -217,6 +217,26 @@ void main() {
     });
   });
 
+  group('the keyboard', () {
+    for (final size in [_phone, _tablet]) {
+      testWidgets('is taken off a tab once at ${size.width}x${size.height}', (tester) async {
+        setWindow(tester, size);
+        await pumpApp(tester);
+        final content = find.descendant(
+          of: find.byType(TitledScreen),
+          matching: find.byType(SafeArea),
+        );
+        final bar = size == _phone ? tester.getSize(_bar).height : 0;
+
+        tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+        await tester.pumpAndSettle();
+
+        expect(tester.getSize(content).height, size.height - 300 - bar);
+        expect(MediaQuery.viewInsetsOf(_insideTab(tester, 'Library')).bottom, 0);
+      });
+    }
+  });
+
   group('the system back', () {
     testWidgets('leaves the app from the root of Library', (tester) async {
       setWindow(tester, _phone);
