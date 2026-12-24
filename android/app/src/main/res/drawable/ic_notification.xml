@@ -1,0 +1,13 @@
+<!-- An open book, for the status bar: Android shows only its shape. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M2,5C5.5,3.8 8.5,4.2 11,6V19.5C8.5,17.8 5.5,17.4 2,18.5Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M22,5C18.5,3.8 15.5,4.2 13,6V19.5C15.5,17.8 18.5,17.4 22,18.5Z" />
+</vector>

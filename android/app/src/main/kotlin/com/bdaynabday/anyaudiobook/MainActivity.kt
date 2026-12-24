@@ -3,10 +3,11 @@ package com.bdaynabday.anyaudiobook
 import android.os.Build
 import android.os.Bundle
 import android.view.View
-import io.flutter.embedding.android.FlutterActivity
+import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 
-class MainActivity : FlutterActivity() {
+/** Shows the engine that audio_service keeps: the book goes on when this activity is gone. */
+class MainActivity : AudioServiceActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Before Android 8 the navigation buttons are always white: a veil keeps them in sight
@@ -30,6 +31,9 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        flutterEngine.plugins.add(BookPickerPlugin())
+        // The engine may be the one an earlier activity had.
+        if (!flutterEngine.plugins.has(BookPickerPlugin::class.java)) {
+            flutterEngine.plugins.add(BookPickerPlugin())
+        }
     }
 }
