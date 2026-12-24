@@ -1,3 +1,4 @@
+import 'package:book_reader/book_reader.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'pdf_pages.dart';
@@ -18,6 +19,66 @@ List<String> opening(List<String> words, {bool apart = false, String? more}) {
       line('Old Martin was the first to rise. It was in the dark and', 174.4, left: 54, width: 266),
       line('he was all there was to it, as a man of his years is.', 188.4, width: 250),
       if (more != null) line(more, 216, left: 54, width: 250),
+    ]),
+  ]);
+}
+
+/// The ink of a face in shares of the size of its type, and what the app takes the size for.
+typedef Face = ({double capital, double tail, double size});
+
+const Face serif = (capital: 0.66, tail: 0.22, size: 1.02);
+const Face sans = (capital: 0.72, tail: 0.21, size: 1.19);
+
+/// How wide the ink of a capital is, in shares of its size.
+const Map<String, double> capitalWidths = {
+  'I': 0.2, 'J': 0.4, 'M': 0.82, 'W': 0.93, 'Ж': 0.9, 'Ш': 0.95, 'І': 0.2, //
+};
+
+/// A paragraph in 10.5-point type, [spacing] points from line to line, then another one. Its
+/// capital reaches from the top of the first line down to the base of the line [foot], 0 for the
+/// first, or is [raised] points large and stands on the first. [apart] gives it as a line of its
+/// own, as PDFium does with narrow ones.
+List<String> withCapital(
+  String capital,
+  List<String> texts, {
+  required Face face,
+  double spacing = 12.6,
+  int foot = 1,
+  double? raised,
+  bool apart = false,
+}) {
+  const type = 10.5;
+  final ink = raised == null ? foot * spacing + type * face.capital : raised * face.capital;
+  final width = ink / face.capital * capitalWidths[capital]!;
+  final beside = margin + width + 4;
+  PdfLine row(int index, String text, {double left = margin, double right = margin + fullWidth}) =>
+      line(
+        text,
+        200 + index * spacing - type * face.capital,
+        left: left,
+        width: right - left,
+        height: type * (face.capital + face.tail),
+        size: type * face.size,
+      );
+
+  final first = row(0, texts.first, left: beside);
+  final top = 200 + foot * spacing - ink;
+  return paragraphsOf([
+    pageOf([
+      if (apart) ...[
+        line(capital, top, width: width, height: ink, size: ink / 0.672),
+        first,
+      ] else
+        line(
+          '$capital ${texts.first}',
+          top,
+          height: foot == 0 ? ink + type * face.tail : ink,
+          size: type * face.size,
+        ),
+      for (final (index, text) in texts.indexed.skip(1))
+        row(index, text, left: index <= foot ? beside : margin),
+      row(texts.length, 'Then another day began for all of them there', left: margin + 14),
+      row(texts.length + 1, 'and nobody knew of it.', right: 160),
     ]),
   ]);
 }
@@ -134,4 +195,115 @@ void main() {
       });
     });
   }
+
+  const lines = {
+    'I': [
+      't rained all night, and nobody in the house',
+      'slept until the morning came',
+      'at last.',
+    ],
+    'J': [
+      'ohn went down to the river, where the old',
+      'ferry waited for the people',
+      'of the town.',
+    ],
+    'M': ['artin was the first to rise, as he was on', 'every day of that long', 'winter.'],
+    'W': ['hen the snow had gone, they opened all the', 'windows of the house and', 'sang.'],
+    'Ж': ['изнь шла своим чередом, и никто не ждал', 'перемен до самой поздней', 'осени.'],
+    'Ш': ['ёл мелкий дождь, и на улице не было ни', 'души, только ветер гнал', 'листья.'],
+    'І': ['ван пришёл домой поздно, когда все уже', 'давно спали, и сел у самого', 'окна.'],
+  };
+
+  for (final (name, face) in [('a serif', serif), ('a wide sans', sans)]) {
+    group('in $name face, the capital', () {
+      for (final MapEntry(key: capital, value: texts) in lines.entries) {
+        final whole = [
+          '$capital${texts.join(' ')}',
+          'Then another day began for all of them there and nobody knew of it.',
+        ];
+
+        for (final (given, apart) in [('with its line', false), ('apart', true)]) {
+          for (final (percent, spacing) in [(114, 12.0), (120, 12.6), (129, 13.5)]) {
+            test('$capital two lines high at $percent % spacing, given $given', () {
+              expect(
+                withCapital(capital, texts, face: face, spacing: spacing, apart: apart),
+                whole,
+              );
+            });
+          }
+
+          test('$capital three lines high, given $given', () {
+            final [first, second, last] = texts;
+            final paragraphs = withCapital(
+              capital,
+              [first, second, 'and so it went on for them', last],
+              face: face,
+              foot: 2,
+              apart: apart,
+            );
+            expect(paragraphs, [
+              '$capital$first $second and so it went on for them $last',
+              whole.last,
+            ]);
+          });
+
+          for (final size in [20.0, 24.0, 30.0]) {
+            test('$capital raised in $size points, given $given', () {
+              expect(
+                withCapital(capital, texts, face: face, foot: 0, raised: size, apart: apart),
+                whole,
+              );
+            });
+          }
+        }
+      }
+    });
+  }
+
+  test('a paragraph that ends beside its drop capital is parted from one indented as far', () {
+    final paragraphs = withCapital(
+      'I',
+      [
+        't rained all night, and nobody in the house slept',
+        'until the morning came, for the wind blew from the',
+        'sea and the old roof sang with it like a great harp.',
+      ],
+      face: serif,
+      foot: 2,
+    );
+    expect(paragraphs, [
+      'It rained all night, and nobody in the house slept until the morning came, for the wind blew from the sea and the old roof sang with it like a great harp.',
+      'Then another day began for all of them there and nobody knew of it.',
+    ]);
+  });
+
+  test('a capital raised a little makes no pause after its line', () {
+    // The first line has no low letters, the second no tall ones: 18 points in 10.5, a wide face.
+    final paragraphs = paragraphsOf([
+      pageOf([
+        line('Martin rose at last when all the others had', 186.9, height: 13.1, size: 12.9),
+        line('gone away, as was usual,', 206.8, width: 140, height: 8, size: 12.9),
+        for (final (index, text) in [
+          'Then another day began for all of them there',
+          'who had waited for it all the winter through',
+          'and nobody knew of it as they knew of others',
+          'that came before.',
+        ].indexed)
+          line(text, 217.6 + index * 12.6, height: 10, size: 12.9),
+      ]),
+    ]);
+    expect(paragraphs.first, startsWith('Martin rose at last when all the others had gone away'));
+  });
+
+  test('a word at the start of a line is none, whatever stands in the other column', () {
+    final paragraphs = paragraphsOf([
+      pageOf([
+        for (var i = 0; i < 6; i++) ...[
+          line('A ferry${'abcdef'[i]} went over the', 100 + i * pitch, width: 130),
+          line('and the other column goes on', 104 + i * pitch, left: 190, width: 130),
+        ],
+      ]),
+    ]);
+    expect(paragraphs.first, startsWith('A ferrya went'));
+  });
 }

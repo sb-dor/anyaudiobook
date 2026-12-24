@@ -231,6 +231,7 @@ final class Paragraphs {
       final newBlock = index == 0;
       // A line that starts above the foot of a drop capital stands beside it.
       final beside = !newBlock && line.top < _capitalBottom - 1;
+      final lastBeside = !newBlock && last.top < _capitalBottom - 1;
       final size = line.size;
       final lastSize = last.size;
       final taller =
@@ -243,6 +244,7 @@ final class Paragraphs {
           !beside &&
           place.indent > body * 0.8 &&
           !(_lastIsFull &&
+              !lastBeside &&
               sizes.sameIndent(line, last) &&
               (!endsSentence || _inQuotation(block, index, sizes)));
       starts =
@@ -270,7 +272,8 @@ final class Paragraphs {
       _words.addLine(_text, text);
     }
 
-    if (line.height > body * dropCapitalHeight) {
+    final next = block.lines.elementAtOrNull(index + 1);
+    if (next != null && standsBesideCapital(next, line, body)) {
       _capitalBottom = line.top + line.height;
     } else if (index == 0) {
       _capitalBottom = 0;

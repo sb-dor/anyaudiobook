@@ -1,22 +1,37 @@
 import 'package:book_reader/src/pdf_book.dart';
 import 'package:book_reader/src/pdf_words.dart';
 
-/// A line this many times higher than the text holds a drop capital, or is large type.
-const double dropCapitalHeight = 1.8;
+/// The share of the size of type that the ink of a line takes, from the tallest letters to the
+/// lowest.
+const double _inkShare = 0.9;
+
+/// Ink over this share of the size of type is that of a raised capital: with an accent on a
+/// capital and a low letter a line reaches 1.1.
+const double _raisedInk = 1.2;
 
 final RegExp _capitalAlone = RegExp(r'^[“"\x27«„(]?\p{Lu}$', unicode: true);
 final RegExp _capitalStart = RegExp(r'^[“"\x27«„(]?\p{Lu}', unicode: true);
 final RegExp _capitalFirst = RegExp(r'^([“"\x27«„(]?\p{Lu}) (\S.*)$', unicode: true);
 
-/// The [lines] of a page, each drop capital made one with its word. [body] is the height of the
-/// text. PDFium gives a drop capital with its first line as one tall line ("T HE sun"), or as a
-/// piece beside it. A tall line is one when other lines stand beside it, further right.
+/// Whether [other] stands beside the capital that opens [line]: under the first line, right of the
+/// capital, and not below its foot. That tells a drop capital, however high it is: beside a raised
+/// one or a line of large type there is no other line. [body] is the size of the type of the text.
+bool standsBesideCapital(PdfLine other, PdfLine line, double body) =>
+    other.left > line.left + 2 &&
+    other.left < line.right &&
+    other.top > line.top + body / 2 &&
+    other.middle < line.top + line.height;
+
+/// The [lines] of a page, each drop capital made one with its word. [body] is the size of the type
+/// of the text. PDFium gives a drop capital with its first line as one tall line ("T HE sun"), or
+/// as a piece beside it.
 List<PdfLine> withDropCapitals(List<PdfLine> lines, double body, PdfWords words) {
   final result = <PdfLine>[...lines];
-  bool isTall(PdfLine line) => line.height > body * dropCapitalHeight;
+  bool isDropped(PdfLine line, {PdfLine? first}) =>
+      result.any((other) => other != first && standsBesideCapital(other, line, body));
 
   for (final capital in lines) {
-    if (!isTall(capital) || !_capitalAlone.hasMatch(capital.text.trim())) continue;
+    if (!_capitalAlone.hasMatch(capital.text.trim())) continue;
     PdfLine? first;
     for (final line in result) {
       final beside =
@@ -28,30 +43,24 @@ List<PdfLine> withDropCapitals(List<PdfLine> lines, double body, PdfWords words)
     }
     if (first == null) continue;
     final top = capital.top < first.top ? capital.top : first.top;
+    final joined = PdfLine(
+      text: '${capital.text.trim()} ${first.text.trim()}',
+      left: capital.left,
+      top: top,
+      width: first.right - capital.left,
+      // As far down as the capital reaches: the lines beside it end there.
+      height: capital.top + capital.height - top,
+      size: first.size,
+    );
+    if (!isDropped(joined, first: first)) continue;
     result
       ..remove(first)
-      ..[result.indexOf(capital)] = PdfLine(
-        text: '${capital.text.trim()} ${first.text.trim()}',
-        left: capital.left,
-        top: top,
-        width: first.right - capital.left,
-        // As far down as the capital reaches: the lines beside it end there.
-        height: capital.top + capital.height - top,
-        size: first.size,
-      );
+      ..[result.indexOf(capital)] = joined;
   }
 
   for (final (index, line) in result.indexed) {
-    if (!isTall(line)) continue;
     final match = _capitalFirst.firstMatch(line.text.trim());
-    if (match == null) continue;
-    final hasBeside = result.any(
-      (other) =>
-          other.left > line.left + body &&
-          other.top > line.top + body / 2 &&
-          other.top < line.top + line.height - body / 2,
-    );
-    if (!hasBeside) continue;
+    if (match == null || !isDropped(line)) continue;
     result[index] = PdfLine(
       text: words.withCapital(match[1]!, match[2]!),
       left: line.left,
@@ -65,30 +74,28 @@ List<PdfLine> withDropCapitals(List<PdfLine> lines, double body, PdfWords words)
 }
 
 /// The [lines] of a page, or of one of its columns, with each line that a raised capital opens
-/// taken down to the box of its type: its ink is far higher than its letters are, and the next
-/// line does not stand beside it.
+/// taken down to the box of its type: its ink is higher than that of its other letters, and the
+/// next line does not stand beside it.
 List<PdfLine> withRaisedCapitals(List<PdfLine> lines, double body, PdfWords words) {
   final result = <PdfLine>[...lines];
   for (var i = 0; i + 1 < lines.length; i++) {
     final line = lines[i];
-    final next = lines[i + 1];
     final text = line.text.trim();
     final size = line.size;
-    final bottom = line.top + line.height;
     final opens =
         size != null &&
         size <= body * 1.2 &&
-        line.height > size * 1.4 &&
-        next.top > bottom - body / 2 &&
-        _capitalStart.hasMatch(text);
+        line.height > size * _inkShare &&
+        _capitalStart.hasMatch(text) &&
+        !standsBesideCapital(lines[i + 1], line, body);
     if (!opens) continue;
-    final match = _capitalFirst.firstMatch(text);
+    final match = line.height > size * _raisedInk ? _capitalFirst.firstMatch(text) : null;
     result[i] = PdfLine(
       text: match == null ? text : words.withCapital(match[1]!, match[2]!),
       left: line.left,
-      top: bottom - size * 0.9,
+      top: line.top + line.height - size * _inkShare,
       width: line.width,
-      height: size * 0.9,
+      height: size * _inkShare,
       size: line.size,
     );
   }
