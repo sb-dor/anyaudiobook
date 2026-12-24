@@ -83,6 +83,9 @@ final class AudioOutput implements IAudioOutput {
   /// Whether the playlist is being changed: the player's index means nothing meanwhile.
   bool _changing = false;
 
+  /// Whether the player stopped over a file during that change.
+  bool _failedMeanwhile = false;
+
   @override
   Stream<int> get started => _started.stream;
 
@@ -132,8 +135,14 @@ final class AudioOutput implements IAudioOutput {
   Future<void> dropAfterCurrent() {
     final queue = _queue;
     return _enqueue(() async {
+      if (queue != _queue) return;
+      if (queue.isOver) {
+        // The sentence has just ended. What is left waits to be loaded, right after this.
+        queue.pieces.removeWhere((piece) => piece.sentence != queue.told);
+        return;
+      }
       final index = _player.playbackEvent.currentIndex;
-      if (queue != _queue || queue.isOver || index == null || index >= queue.pieces.length) return;
+      if (index == null || index >= queue.pieces.length) return;
       final sentence = queue.pieces[index].sentence;
       final end = queue.pieces.indexWhere((piece) => piece.sentence != sentence, index);
       if (end < 0) return;
@@ -209,6 +218,7 @@ final class AudioOutput implements IAudioOutput {
 
   Future<void> _change(Future<void> Function() change) async {
     _changing = true;
+    _failedMeanwhile = false;
     try {
       await change();
     } on PlayerException catch (_, stackTrace) {
@@ -216,7 +226,12 @@ final class AudioOutput implements IAudioOutput {
     } finally {
       _changing = false;
     }
-    _look();
+    final event = _player.playbackEvent;
+    if (_failedMeanwhile && event.processingState == ProcessingState.idle) {
+      _onRefused(event.currentIndex);
+    } else {
+      _look();
+    }
   }
 
   /// Looks at what the player does now, and tells what is new.
@@ -283,8 +298,16 @@ final class AudioOutput implements IAudioOutput {
   }
 
   void _onPlayerError(PlayerException error) {
-    final index = error.index;
-    if (_changing || _queue.isOver || index == null || index >= _queue.pieces.length) return;
+    if (_changing) {
+      _failedMeanwhile = true;
+    } else {
+      _onRefused(error.index);
+    }
+  }
+
+  /// The player could not play the file at [index], and does nothing more by itself.
+  void _onRefused(int? index) {
+    if (_queue.isOver || index == null || index >= _queue.pieces.length) return;
     _onError(const SpeechException(SpeechProblem.playback), StackTrace.current);
     _goOnAfter(_queue, index);
   }
