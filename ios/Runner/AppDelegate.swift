@@ -29,6 +29,12 @@ import background_downloader
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
+    // The channel background_downloader tells through. Without one it makes its own and asks to hear
+    // of the end of the engine; there it reads the messenger, which is gone by then, and the app
+    // crashes each time it is swiped away (9.8.1, `BDPlugin.detachFromEngine`).
+    BDPlugin.backgroundChannel = FlutterMethodChannel(
+      name: "com.bbflight.background_downloader.background",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger())
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
   }
 }
