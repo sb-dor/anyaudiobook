@@ -49,9 +49,12 @@ closed) is left out.
   pitches, at an indent, around larger type and rows of stars, and at a page or column end after a
   short line that ends a sentence. An indented quotation, its lines open-ended or three and more in
   a row none of which ends short, stays one paragraph. Three lines or more that keep in from both
-  sides have margins of their own. A drop or raised capital is read with its word.
+  sides have margins of their own. A drop or raised capital is read with its word; a drop capital
+  is one with a second line beside it, above its foot, whatever its height.
 - What is larger or smaller is told by the size of type, which the app estimates from the ink of
-  the letters (`PdfLine.size`); the box of a line tells only where it stands.
+  the letters, or of the digits where there are none (`PdfLine.size`); the box of a line tells only
+  where it stands. The estimate is right for Times and up to a fifth too large for wide sans faces:
+  compare sizes with sizes, not with heights.
 - A hyphen at a line end stays before a capital or a digit, else as the book writes the word
   elsewhere, else after the Russian particles and prefixes that take one; else it goes. "во-первых"
   and "всё-таки" always keep it.
@@ -59,7 +62,8 @@ closed) is left out.
   side) or three pages in a row say is dropped, and so is the number of the page, known from how
   other pages count. A row in larger type, or further into the page, is a heading and stays.
 - Footnotes (smaller type at the bottom, after a gap) are read after the paragraph that runs over
-  their page. Small type without a note mark that goes on overleaf is text, not a footnote.
+  their page. The lines under a gap are judged together, by their middle size. Small type without
+  a note mark that goes on overleaf is text, not a footnote.
 - Columns are those with lines side by side, read left first. Chapters are the top level of the
   outline, as in EPUB; on one page they are cut at the lines that say their titles.
 - Not told apart in PDF: chapter numerals at the size of the text on chapters of one page,

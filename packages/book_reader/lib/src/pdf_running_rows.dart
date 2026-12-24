@@ -42,10 +42,7 @@ final class _EdgeRow {
   _EdgeRow(this.page, this.pieces, {required this.top, required this.depth})
     : text = pieces.map((p) => p.text).join(' ').trim().replaceAll(_spaces, ' ').toLowerCase(),
       middle = pieces.first.middle,
-      size = pieces
-          .map((p) => p.size)
-          .nonNulls
-          .fold<double?>(null, (most, size) => most == null || size > most ? size : most);
+      size = pieces.map((p) => p.size).nonNulls.fold<double?>(null, _larger);
 
   final int page;
   final List<PdfLine> pieces;
@@ -88,7 +85,7 @@ final class _EdgeRow {
 }
 
 /// Removes from [rows] the headers, footers and page numbers, two rows deep at each edge of a
-/// page. [body] is the height of the text.
+/// page. [body] is the size of the type of the text.
 ///
 /// A row runs when half the pages or half those of one side, or a few pages in a row, have one
 /// that says the same at that edge. It is a page number when it stands as far from its page as the
@@ -141,7 +138,14 @@ void dropRunningRows(List<PdfPageLines> pages, List<List<List<PdfLine>>> rows, d
         !_sentenceEnd.hasMatch(last.last.text.trim());
   }
 
-  bool isLarge(_EdgeRow row) => (row.size ?? 0) > body * 1.3;
+  // Numbers alone are page numbers in large type too, not chapters, where they stand at the foot
+  // or over pages that begin in the middle of a sentence.
+  bool isLargeType(_EdgeRow row) => (row.size ?? 0) > body * 1.3;
+  bool isAlone(_EdgeRow row) => row.number?.stands == _Stands.alone;
+  final areLarge = found
+      .where((row) => row.top && isAlone(row) && isLargeType(row) && continued.contains(row.page))
+      .length;
+  bool isLarge(_EdgeRow row) => isLargeType(row) && !(isAlone(row) && (!row.top || areLarge >= 2));
   // The space under a row at the top.
   double gap(_EdgeRow row) {
     final under = rows[row.page].elementAtOrNull(row.depth + 1);
@@ -237,7 +241,8 @@ Iterable<_EdgeRow> _numbered(
     final places = sure.where((row) => row.top == top).toList();
     if (places.isEmpty) continue;
     final middle = median(<double>[for (final row in places) row.middle]);
-    final size = _middleSize(places);
+    // The largest of them: old-style digits are lower than letters are.
+    final size = places.map((row) => row.size).nonNulls.fold<double?>(null, _larger);
     for (final row in found) {
       if (row.number case final number?
           when number.stands == _Stands.last && row.top == top && isKnown(number)) {
@@ -291,6 +296,8 @@ Iterable<_EdgeRow> _alwaysWithWords(
 
 /// Whether type of [size] is larger than type of [than], as far as both are known.
 bool _isLarger(double? size, double? than) => size != null && than != null && size > than * 1.2;
+
+double _larger(double? size, double than) => size == null || than > size ? than : size;
 
 double? _middleSize(List<_EdgeRow> rows) {
   final sizes = <double>[for (final row in rows) ?row.size];

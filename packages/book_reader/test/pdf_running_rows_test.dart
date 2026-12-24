@@ -1,3 +1,4 @@
+import 'package:book_reader/book_reader.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'pdf_pages.dart';
@@ -191,6 +192,49 @@ void main() {
           ]),
       ]);
       expect('See what was said'.allMatches(text), hasLength(6));
+    });
+
+    for (final (name, numbers) in [('with', true), ('without', false)]) {
+      test('keeps the numerals of chapters of one page in large type, $name page numbers', () {
+        final paragraphs = paragraphsOf([
+          for (var i = 0; i < 9; i++)
+            pageOf([
+              line('${i + 1}', 60, left: 170, width: 12, height: 16, size: 24),
+              ...prose(i, end: '.'),
+              if (numbers) line('${i + 1}', 504, left: 178, width: 6, height: 6.1, size: 9),
+            ]),
+        ]);
+        expect(paragraphs.where((text) => RegExp(r'^\d$').hasMatch(text)), [
+          for (var i = 0; i < 9; i++) '${i + 1}',
+        ]);
+      });
+    }
+
+    for (final (place, top) in [('foot', 500.0), ('top', 30.0)]) {
+      test('drops page numbers at the $place in type larger than the text', () {
+        final text = textOfPages([
+          for (var i = 0; i < 9; i++)
+            pageOf([...prose(i), line('${i + 1}', top, left: 176, width: 9, height: 10, size: 15)]),
+        ]);
+        expect(text, isNot(matches(RegExp(r'\d'))));
+      });
+    }
+
+    test('drops a head with a number where the page numbers have low digits', () {
+      // Old-style digits: "10" is as low as "x", "14" is not.
+      PdfLine number(int number) {
+        final (height, size) = '$number'.contains(RegExp('[3-9]')) ? (6.2, 9.0) : (4.3, 6.4);
+        return line('$number', 28.9, left: 300, width: 9, height: height, size: size);
+      }
+
+      final text = textOfPages([
+        for (var i = 0; i < 14; i++)
+          pageOf([
+            if (i.isEven) number(i + 10) else head('Part ${'abcdefg'[i ~/ 2]} ${i + 10}'),
+            ...prose(i),
+          ]),
+      ]);
+      expect(text, isNot(contains('Part')));
     });
   });
 }

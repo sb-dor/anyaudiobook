@@ -21,7 +21,12 @@ PdfLine line(
   top: top,
   width: width,
   height: height,
-  size: size ?? (text.contains(RegExp(r'\p{L}', unicode: true)) ? 11 : null),
+  // A line without letters has the size that its digits say.
+  size:
+      size ??
+      (text.contains(RegExp(r'\p{L}', unicode: true))
+          ? 11
+          : (text.contains(RegExp('[0-9]')) ? height / 0.672 : null)),
 );
 
 PdfPageLines pageOf(List<PdfLine> lines) => PdfPageLines(width: 360, height: 540, lines: lines);

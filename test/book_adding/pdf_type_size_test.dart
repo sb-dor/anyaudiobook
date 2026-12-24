@@ -45,9 +45,19 @@ void main() {
     expect(_sizeOf('The morning came', raised: {0: 30}), closeTo(11, 0.4));
   });
 
-  test('is unknown for a line without letters', () {
-    expect(_sizeOf('12'), isNull);
+  test('is that of the tallest digit where there are no letters', () {
+    expect(_sizeOf('12', size: 24), closeTo(24, 0.8));
+    expect(_sizeOf('— 4 —'), closeTo(11, 0.4));
+    // Old-style digits: "1" is as low as "x", "4" hangs down.
+    expect(typeSize([(0x31, 4.8), (0x34, 7.2)]), closeTo(10.7, 0.1));
+  });
+
+  test('takes no heed of a digit beside letters', () {
+    expect(_sizeOf('1 а', size: 9, raised: {0: 5.5}), closeTo(9, 0.3));
+  });
+
+  test('is unknown for a line without letters and digits', () {
     expect(_sizeOf('* * *'), isNull);
-    expect(_sizeOf('— 4 —'), isNull);
+    expect(_sizeOf('—'), isNull);
   });
 }

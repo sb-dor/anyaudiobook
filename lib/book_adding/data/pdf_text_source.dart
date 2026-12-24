@@ -56,23 +56,28 @@ final RegExp _high = RegExp('[A-IK-PR-Z0-9bdfghklpqyА-ГЕЖ-ИК-ФХЧШЪ-Я
 const double _highShare = 0.672;
 
 final RegExp _anyLetter = RegExp(r'\p{L}', unicode: true);
+final RegExp _digit = RegExp('[0-9]');
 
 /// The size of type of a line whose [glyphs] are these, each a character and the height of its
 /// ink: the middle of what every one says, so that a raised mark or one capital does not count.
-/// Null for a line without letters. PDFium gives no size of type through pdfrx, only the ink.
+/// Without letters it is what the tallest digit says, since old-style digits differ; null without
+/// digits too. PDFium gives no size of type through pdfrx, only the ink.
 double? typeSize(List<(int, double)> glyphs) {
   final sizes = <double>[];
   var hasLetter = false;
+  var digit = 0.0;
   for (final (rune, height) in glyphs) {
     final char = String.fromCharCode(rune);
     hasLetter = hasLetter || _anyLetter.hasMatch(char);
+    if (_digit.hasMatch(char)) digit = math.max(digit, height);
     if (_low.hasMatch(char)) {
       sizes.add(height / _lowShare);
     } else if (_high.hasMatch(char)) {
       sizes.add(height / _highShare);
     }
   }
-  if (!hasLetter || sizes.isEmpty) return null;
+  if (!hasLetter) return digit > 0 ? digit / _highShare : null;
+  if (sizes.isEmpty) return null;
   sizes.sort();
   return sizes[sizes.length ~/ 2];
 }

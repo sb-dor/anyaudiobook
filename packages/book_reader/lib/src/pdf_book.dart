@@ -27,9 +27,9 @@ final class PdfLine {
   final double width;
   final double height;
 
-  /// The size of the type, about that in points; null for a line without letters. The height is
-  /// only that of the ink: "a man" is lower than "The boy" in the same type. So the size answers
-  /// what is larger or smaller, and the box where the line stands.
+  /// The size of the type, about that in points; null for a line without letters or digits. The
+  /// height is only that of the ink: "a man" is lower than "The boy" in the same type. So the size
+  /// answers what is larger or smaller, and the box where the line stands.
   final double? size;
 
   double get right => left + width;
