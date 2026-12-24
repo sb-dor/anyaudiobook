@@ -25,6 +25,16 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
+  # Variable fonts under the SIL Open Font License (fonts/*-OFL.txt): one file covers every weight.
+  # A style names them with `package: 'ui'` (`AppFonts`).
+  fonts:
+    - family: Onest
+      fonts:
+        - asset: fonts/Onest.ttf
+    - family: Literata
+      fonts:
+        - asset: fonts/Literata.ttf
+
   # The shader is declared here; an app may list it in its own pubspec.yaml as
   # well. `Shimmer` loads it as `packages/ui/shaders/shimmer.frag`.
   shaders:
