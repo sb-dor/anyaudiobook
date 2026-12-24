@@ -68,6 +68,11 @@
 			</array>
 		</dict>
 	</dict>
+	<!-- A book goes on with the screen locked. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

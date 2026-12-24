@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:analytics/analytics.dart';
 import 'package:anyaudiobook/_core/constant/config.dart';
+import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/_core/telemetry/error_util.dart';
 import 'package:anyaudiobook/_core/telemetry/expected_failure.dart';
 import 'package:anyaudiobook/_core/telemetry/telemetry_setup.dart';
@@ -13,6 +14,14 @@ import 'package:anyaudiobook/book_deletion/data/book_deletion_repository.dart';
 import 'package:anyaudiobook/book_details/data/book_details_repository.dart';
 import 'package:anyaudiobook/initialization/models/dependencies.dart';
 import 'package:anyaudiobook/library/data/library_repository.dart';
+import 'package:anyaudiobook/listening/bloc/listening_bloc.dart';
+import 'package:anyaudiobook/listening/data/listening_repository.dart';
+import 'package:anyaudiobook/narration/data/audio_output.dart';
+import 'package:anyaudiobook/narration/data/book_narrator.dart';
+import 'package:anyaudiobook/narration/data/media_controls.dart';
+import 'package:anyaudiobook/narration/data/sound_session.dart';
+import 'package:anyaudiobook/narration/data/speech_maker.dart';
+import 'package:anyaudiobook/narration/data/work_activity.dart';
 import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
 import 'package:anyaudiobook/settings/data/settings_repository.dart';
 import 'package:anyaudiobook/voice_download/bloc/voice_download_bloc.dart';
@@ -21,6 +30,7 @@ import 'package:anyaudiobook/voice_download/data/voice_download_repository.dart'
 import 'package:anyaudiobook/voices/data/sample_player.dart';
 import 'package:database/database.dart';
 import 'package:flutter/foundation.dart';
+import 'package:just_audio/just_audio.dart';
 import 'package:l/l.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -120,9 +130,57 @@ final Map<String, InitializationStep> _initializationSteps = <String, Initializa
     )
     ..bookFilePicker = BookFilePicker()
     ..bookDetailsRepository = BookDetailsRepositoryImpl(database: dependencies.database)
-    ..bookDeletionRepository = BookDeletionRepositoryImpl(database: dependencies.database)
-    ..samplePlayer = SamplePlayer(),
+    ..bookDeletionRepository = BookDeletionRepositoryImpl(database: dependencies.database),
+  // Constructors only, as above: the voices, the player and the service of the system start with the
+  // first book that is played.
+  'Listening': _listeningStep,
 };
+
+void _listeningStep(Dependencies dependencies) {
+  final settingsBloc = dependencies.settingsBloc;
+  final sound = SoundSession(onError: _reportListening);
+  final output = AudioOutput(
+    // The session tells of calls and headphones: the player must not act on them as well.
+    player: AudioPlayer(handleInterruptions: false),
+    onError: _reportListening,
+  );
+  final narrator = BookNarrator(
+    output: output,
+    speechMaker: (voices) => SpeechMaker(voices, onError: _reportListening),
+    activity: const WorkActivity(),
+    onError: _reportListening,
+  );
+  final bloc = ListeningBloc(
+    repository: ListeningRepositoryImpl(
+      database: dependencies.database,
+      defaultVoice: () => settingsBloc.state.data.defaultVoice,
+    ),
+    narrator: narrator,
+    controls: MediaControls(labels: _mediaLabels),
+    sound: sound,
+    speed: settingsBloc.state.data.speed,
+  );
+  dependencies
+    ..samplePlayer = SamplePlayer(sound: sound)
+    ..listeningBloc = bloc
+    ..listeningClosers.addAll(<Future<void> Function()>[bloc.close, narrator.close, output.close]);
+}
+
+/// The errors of the voice hold no text of a book.
+void _reportListening(Object error, StackTrace stackTrace) =>
+    unawaited(ErrorUtil.logError(error, stackTrace, hint: 'Listening'));
+
+/// The words for the lock screen, in the language of the device: it is no part of the app.
+MediaLabels _mediaLabels() {
+  final localization = Localization.ofDevice();
+  return MediaLabels(
+    channel: localization.listeningChannel,
+    play: localization.listeningPlay,
+    pause: localization.listeningPause,
+    next: localization.listeningNextSentence,
+    previous: localization.listeningPreviousSentence,
+  );
+}
 
 /// The step that opens the voices. The look at their files goes on behind the first frame.
 @visibleForTesting

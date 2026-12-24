@@ -119,7 +119,13 @@ final class BookDetailsBloc extends Bloc<BookDetailsEvent, BookDetailsState> {
         language: event.language,
         voice: event.voice,
       );
-      emit(BookDetailsState.successful(data: state.data.copyWith(saved: true)));
+      final book = state.data.book?.withChanges(
+        title: event.title,
+        author: event.author,
+        language: event.language,
+        voice: event.voice,
+      );
+      emit(BookDetailsState.successful(data: state.data.copyWith(book: book, saved: true)));
     } on BookNotFoundException {
       emit(BookDetailsState.successful(data: state.data.copyWith(gone: true)));
     } on Object catch (error, stackTrace) {

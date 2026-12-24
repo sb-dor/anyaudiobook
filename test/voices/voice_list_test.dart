@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/initialization/models/dependencies.dart';
 import 'package:anyaudiobook/voices/widgets/voice_list.dart';
@@ -9,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/ui.dart' show AppColors, AppThemeData;
 
+import '../helpers/fake_listening.dart';
 import '../helpers/fake_sample_player.dart';
 import '../helpers/pump_app.dart';
 
@@ -24,7 +27,11 @@ void main() {
   /// The list alone, as another screen may use it, with the sentence and the switch above it.
   Future<void> pumpList(WidgetTester tester, {Locale locale = const Locale('en')}) async {
     setWindow(tester, const Size(390, 1200));
-    final dependencies = Dependencies()..samplePlayer = samples;
+    final listeningBloc = fakeListeningBloc();
+    addTearDown(() => unawaited(listeningBloc.close()));
+    final dependencies = Dependencies()
+      ..samplePlayer = samples
+      ..listeningBloc = listeningBloc;
     await tester.pumpWidget(
       dependencies.inject(
         child: MaterialApp(

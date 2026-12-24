@@ -15,6 +15,7 @@ import 'fake_book_adding.dart';
 import 'fake_book_deletion.dart';
 import 'fake_book_details.dart';
 import 'fake_library.dart';
+import 'fake_listening.dart';
 import 'fake_preferences.dart';
 import 'fake_sample_player.dart';
 import 'fake_voice_download.dart';
@@ -50,6 +51,9 @@ Future<Dependencies> pumpApp(
   FakeBookDeletionRepository? deletion,
   FakeVoiceDownloadRepository? voices,
   FakeSamplePlayer? samples,
+  FakeListeningRepository? listening,
+  FakeNarrator? narrator,
+  FakeMediaControls? controls,
 }) async {
   // The queue of the app: one event at a time in each bloc.
   final transformer = Bloc.transformer;
@@ -68,9 +72,17 @@ Future<Dependencies> pumpApp(
   final voiceDownloadBloc = VoiceDownloadBloc(repository: voices ?? FakeVoiceDownloadRepository())
     ..add(const VoiceDownloadEvent.check());
   _closeAfterTest(voiceDownloadBloc);
+  final listeningBloc = fakeListeningBloc(
+    repository: listening,
+    narrator: narrator,
+    controls: controls,
+    speed: bloc.state.data.speed,
+  );
+  _closeAfterTest(listeningBloc);
   final dependencies = Dependencies()
     ..settingsBloc = bloc
     ..voiceDownloadBloc = voiceDownloadBloc
+    ..listeningBloc = listeningBloc
     ..libraryRepository = library ?? FakeLibraryRepository()
     ..bookAddingRepository = adding ?? FakeBookAddingRepository()
     ..bookFilePicker = picker ?? FakeBookFilePicker(null)

@@ -35,6 +35,23 @@ final class BookDetails {
   /// The titles of the chapters, in order.
   final List<String> chapters;
 
+  /// The book after its details were changed.
+  BookDetails withChanges({
+    required String title,
+    required String? author,
+    required String language,
+    required int? voice,
+  }) => BookDetails(
+    id: id,
+    title: title,
+    author: author,
+    language: language,
+    voice: voice,
+    colorIndex: colorIndex,
+    progress: progress,
+    chapters: chapters,
+  );
+
   @override
   String toString() => 'BookDetails{id: $id}';
 }

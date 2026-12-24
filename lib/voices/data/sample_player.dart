@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:anyaudiobook/narration/data/sound_session.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:meta/meta.dart';
 
@@ -21,15 +22,17 @@ abstract interface class ISamplePlayer {
 /// [ISamplePlayer] with `just_audio`.
 final class SamplePlayer implements ISamplePlayer {
   SamplePlayer({
+    required this._sound,
     @visibleForTesting this._createPlayer = AudioPlayer.new,
     @visibleForTesting this._clearCache = AudioPlayer.clearAssetCache,
   });
 
+  final ISoundSession _sound;
   final AudioPlayer Function() _createPlayer;
   final Future<void> Function() _clearCache;
 
-  /// Made for the first sample. Between samples it is stopped, which frees the decoder; the audio
-  /// session stays active, as `just_audio` never gives it back.
+  /// Made for the first sample. Between samples it is stopped, which frees the decoder. It hears of a
+  /// call by itself, and pauses.
   AudioPlayer? _player;
 
   /// The number of the last request: an earlier one has been replaced or stopped.
@@ -42,6 +45,8 @@ final class SamplePlayer implements ISamplePlayer {
     try {
       await player.stop();
       if (request != _request) return;
+      final grant = await _sound.take(SoundUser.sample);
+      if (grant != SoundGrant.granted || request != _request) return;
       await player.setAsset(sampleAsset(voice, russian: russian));
       if (request != _request) return;
       await _playToEnd(player);
@@ -57,14 +62,21 @@ final class SamplePlayer implements ISamplePlayer {
       rethrow;
     } finally {
       // Also after an interruption, such as a call: the package would go on with it afterwards.
-      if (request == _request) await player.stop();
+      if (request == _request) {
+        await player.stop();
+        // Another one may have come meanwhile.
+        if (request == _request) await _sound.release(SoundUser.sample);
+      }
     }
   }
 
   @override
   Future<void> stop() async {
-    _request++;
-    await _player?.stop();
+    final request = ++_request;
+    final player = _player;
+    if (player == null) return;
+    await player.stop();
+    if (request == _request) await _sound.release(SoundUser.sample);
   }
 
   /// Completes when [player] no longer plays. Its own `play` cannot be waited for: it never

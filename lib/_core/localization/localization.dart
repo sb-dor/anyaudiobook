@@ -15,6 +15,18 @@ abstract final class Localization {
   /// Get localization instance for the widgets structure.
   static GeneratedLocalization of(BuildContext context) => GeneratedLocalization.of(context);
 
+  /// The strings in the language of the device, for what stands outside the widgets; in English when
+  /// the app does not speak it.
+  static GeneratedLocalization ofDevice() {
+    final Locale(:languageCode) = WidgetsBinding.instance.platformDispatcher.locale;
+    return lookupGeneratedLocalization(
+      supportedLocales.firstWhere(
+        (locale) => locale.languageCode == languageCode,
+        orElse: () => const Locale('en'),
+      ),
+    );
+  }
+
   /// Get supported locales.
   static List<Locale> get supportedLocales => GeneratedLocalization.supportedLocales;
 

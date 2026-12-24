@@ -4,6 +4,8 @@ import 'package:anyaudiobook/voices/data/sample_player.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
 
+import '../helpers/fake_listening.dart';
+
 /// The player of the package, driven by hand: it plays until [end], [interrupt] or [stop].
 class _FakeAudioPlayer extends Fake implements AudioPlayer {
   final StreamController<PlayerState> _states = StreamController<PlayerState>.broadcast();
@@ -83,12 +85,18 @@ class _FakeAudioPlayer extends Fake implements AudioPlayer {
 void main() {
   late _FakeAudioPlayer audio;
   late SamplePlayer player;
+  late FakeSoundSession sound;
   late int cleared;
 
   setUp(() {
     audio = _FakeAudioPlayer();
     cleared = 0;
-    player = SamplePlayer(createPlayer: () => audio, clearCache: () async => cleared++);
+    sound = FakeSoundSession();
+    player = SamplePlayer(
+      sound: sound,
+      createPlayer: () => audio,
+      clearCache: () async => cleared++,
+    );
   });
 
   /// Plays a sample and tells how it goes.
@@ -171,7 +179,7 @@ void main() {
   });
 
   test('stop before anything was played makes no player', () async {
-    player = SamplePlayer(createPlayer: () => fail('made'), clearCache: () async {});
+    player = SamplePlayer(sound: sound, createPlayer: () => fail('made'), clearCache: () async {});
     await player.stop();
   });
 
@@ -202,6 +210,7 @@ void main() {
 
   test('a cache that cannot be cleared does not hide why the sample failed', () async {
     player = SamplePlayer(
+      sound: sound,
       createPlayer: () => audio,
       clearCache: () => throw StateError('no cache'),
     );
@@ -218,5 +227,49 @@ void main() {
     await pumpEventQueue();
     expect(sample.errors, [isA<PlayerException>()]);
     expect(audio.playing, isFalse);
+  });
+
+  group('the sound of the device', () {
+    test('is taken for the sample, and given back at its end', () async {
+      play(0);
+      await pumpEventQueue();
+      expect(sound.calls, ['take sample']);
+      audio.end();
+      await pumpEventQueue();
+      expect(sound.calls, ['take sample', 'release sample']);
+    });
+
+    test('is given back when the sample is stopped, and when it fails', () async {
+      play(0);
+      await pumpEventQueue();
+      await player.stop();
+      await pumpEventQueue();
+      expect(sound.users, isEmpty);
+      expect(sound.calls.last, 'release sample');
+
+      play(0);
+      await pumpEventQueue();
+      expect(sound.calls.last, 'take sample');
+      audio.fail();
+      await pumpEventQueue();
+      expect(sound.calls.last, 'release sample');
+    });
+
+    test('goes from one sample to the next without a pause for other apps', () async {
+      play(0);
+      await pumpEventQueue();
+      play(1);
+      await pumpEventQueue();
+      expect(sound.calls, ['take sample', 'take sample']);
+    });
+
+    test('that cannot be had ends the sample in silence', () async {
+      sound.free = false;
+      final sample = play(0);
+      await pumpEventQueue();
+      expect(sample.over(), isTrue);
+      expect(sample.errors, isEmpty);
+      expect(audio.calls, isNot(contains('play')));
+    });
   });
 }

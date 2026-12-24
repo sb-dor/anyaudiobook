@@ -1,10 +1,12 @@
 import 'package:anyaudiobook/book_deletion/bloc/book_deletion_bloc.dart';
 import 'package:anyaudiobook/book_deletion/widgets/book_deletion_dialog.dart';
 import 'package:anyaudiobook/initialization/widget/dependencies_scope.dart';
+import 'package:anyaudiobook/listening/bloc/listening_bloc.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Owns the bloc of the question before the book [bookId] is deleted.
+/// Owns the bloc of the question before the book [bookId] is deleted. A deleted book is closed at
+/// once if it is the one that is read.
 class BookDeletionConfigWidget extends StatefulWidget {
   const BookDeletionConfigWidget({required this.bookId, required this.title, super.key});
 
@@ -43,6 +45,12 @@ class _BookDeletionConfigWidgetState extends State<BookDeletionConfigWidget> {
   @override
   Widget build(BuildContext context) => BlocProvider.value(
     value: _bloc,
-    child: BookDeletionDialog(title: widget.title),
+    child: BlocListener<BookDeletionBloc, BookDeletionState>(
+      listenWhen: (previous, state) => !previous.data.deleted && state.data.deleted,
+      listener: (context, _) =>
+          DependenciesScope.of(context).listeningBloc
+              .add(ListeningEvent.close(bookId: widget.bookId)),
+      child: BookDeletionDialog(title: widget.title),
+    ),
   );
 }

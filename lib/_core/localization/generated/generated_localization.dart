@@ -1007,11 +1007,35 @@ abstract class GeneratedLocalization {
   /// **'Choose another file'**
   String get chooseAnotherFile;
 
-  /// No description provided for @listeningNotReady.
+  /// No description provided for @listeningChannel.
   ///
   /// In en, this message translates to:
-  /// **'Listening is not ready yet.'**
-  String get listeningNotReady;
+  /// **'Listening'**
+  String get listeningChannel;
+
+  /// No description provided for @listeningPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get listeningPlay;
+
+  /// No description provided for @listeningPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get listeningPause;
+
+  /// No description provided for @listeningNextSentence.
+  ///
+  /// In en, this message translates to:
+  /// **'Next sentence'**
+  String get listeningNextSentence;
+
+  /// No description provided for @listeningPreviousSentence.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous sentence'**
+  String get listeningPreviousSentence;
 
   /// No description provided for @bookDetails.
   ///
