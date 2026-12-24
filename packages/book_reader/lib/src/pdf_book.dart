@@ -118,7 +118,11 @@ typedef Block = ({int page, double pageHeight, int column, List<PdfLine> lines})
           page: index,
           pageHeight: page.height,
           column: column,
-          lines: <PdfLine>[for (final row in rowsOf(lines)) join(row)],
+          lines: withRaisedCapitals(
+            <PdfLine>[for (final row in rowsOf(lines)) join(row)],
+            body,
+            words,
+          ),
         ),
   ];
   return (blocks, words);

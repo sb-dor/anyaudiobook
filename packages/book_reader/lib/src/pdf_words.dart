@@ -18,7 +18,13 @@ final RegExp _quote = RegExp('^[“"\'«„(]');
 const Set<String> _oneLetterWords = <String>{'A', 'I', 'O', 'Я', 'А', 'В', 'И', 'К', 'О', 'С', 'У'};
 
 /// Russian particles that a hyphen joins to a word: "кто-то", "где-либо".
-const Set<String> _particles = <String>{'то', 'либо', 'нибудь', 'ка'};
+const Set<String> _particles = <String>{'то', 'либо', 'нибудь'};
+
+/// Russian words always written with a hyphen.
+final RegExp _hyphenated = RegExp(r'^(во?-(первых|вторых|третьих)|вс[её]-таки)$');
+
+/// "ка" follows a hyphen only after these words and endings: "ну-ка", "пойдём-ка".
+final RegExp _beforeKa = RegExp(r'([йм]|те|^дай|^ну|^на)$');
 
 /// The ends of the Russian adverbs with "по-": "по-прежнему", "по-русски".
 final RegExp _adverbEnd = RegExp(r'(ому|ему|ски|ки)$');
@@ -76,11 +82,13 @@ final class PdfWords {
     if (_upperOrDigit.hasMatch(next)) return true;
     final first = head.toLowerCase();
     final second = _firstWord.firstMatch(next)?[0]?.toLowerCase() ?? '';
+    if (_hyphenated.hasMatch('$first-$second')) return true;
     final hyphenated = _counts['$first-$second'] ?? 0;
     final whole = _counts['$first$second'] ?? 0;
     if (hyphenated > whole) return true;
     if (whole > 0) return false;
     return _particles.contains(second) ||
+        (second == 'ка' && _beforeKa.hasMatch(first)) ||
         first == 'кое' ||
         first == 'кой' ||
         (first == 'из' && (second == 'за' || second == 'под')) ||
@@ -88,15 +96,14 @@ final class PdfWords {
   }
 
   /// The drop capital [capital] and the [rest] of its line: one word cut in two, unless the
-  /// capital is a word of its own ("I" before "was").
+  /// capital may be a word of its own ("I", "И") and the book never writes the two as one.
   String withCapital(String capital, String rest) {
     final letter = capital.replaceFirst(_quote, '');
     final first = _firstWord.firstMatch(rest)?[0]?.toLowerCase();
     final apart =
         _oneLetterWords.contains(letter) &&
         first != null &&
-        !_counts.containsKey('${letter.toLowerCase()}$first') &&
-        _counts.containsKey(first);
+        !_counts.containsKey('${letter.toLowerCase()}$first');
     return apart ? '$capital $rest' : '$capital$rest';
   }
 }

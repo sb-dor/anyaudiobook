@@ -66,6 +66,37 @@ void main() {
     ]);
   });
 
+  for (final (capital, rest) in [
+    ('И', 'тогда все встали и долго молчали, глядя в окно,'),
+    ('С', 'утра шёл дождь, и никто не вышел из дома в этот'),
+  ]) {
+    test('leaves $capital a word when the book never writes the two as one', () {
+      expect(
+        opening([capital, rest], apart: false)[1],
+        startsWith('$capital ${rest.split(' ').first}'),
+      );
+    });
+  }
+
+  for (final (name, alone) in [('one line', false), ('a piece of its own', true)]) {
+    test('reads a raised capital on $name as part of its first line', () {
+      final paragraphs = paragraphsOf([
+        pageOf([
+          if (alone) ...[
+            line('T', 86, width: 14, height: 22),
+            line('he morning came slowly over the hills, and', 98, left: 55, width: 265),
+          ] else
+            line('T he morning came slowly over the hills, and', 86, height: 22),
+          line('the village lay quiet under a thin mist that no', pitch * 8),
+          line('one had expected so late in the spring.', pitch * 9, width: 200),
+        ]),
+      ]);
+      expect(paragraphs, [
+        'The morning came slowly over the hills, and the village lay quiet under a thin mist that no one had expected so late in the spring.',
+      ]);
+    });
+  }
+
   for (final (name, apart) in [('one line with', false), ('a piece beside', true)]) {
     group('a drop capital given as $name its first line', () {
       test('is read with its word, the lines beside it in their order', () {

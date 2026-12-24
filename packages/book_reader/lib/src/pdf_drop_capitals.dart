@@ -5,6 +5,8 @@ import 'package:book_reader/src/pdf_words.dart';
 const double dropCapitalHeight = 1.8;
 
 final RegExp _capitalAlone = RegExp(r'^[“"\x27«„(]?\p{Lu}$', unicode: true);
+final RegExp _capitalStart = RegExp(r'^[“"\x27«„(]?\p{Lu}', unicode: true);
+final RegExp _lowerStart = RegExp(r'^\p{Ll}', unicode: true);
 final RegExp _capitalFirst = RegExp(r'^([“"\x27«„(]?\p{Lu}) (\S.*)$', unicode: true);
 
 /// The [lines] of a page, each drop capital made one with its word. [body] is the height of the
@@ -56,6 +58,37 @@ List<PdfLine> withDropCapitals(List<PdfLine> lines, double body, PdfWords words)
       top: line.top,
       width: line.width,
       height: line.height,
+    );
+  }
+  return result;
+}
+
+/// The [lines] of a page, or of one of its columns, with each raised capital taken down to the
+/// line it opens: large type that the next line, in the text's own, goes on from in small letters.
+List<PdfLine> withRaisedCapitals(List<PdfLine> lines, double body, PdfWords words) {
+  final result = <PdfLine>[...lines];
+  for (var i = 0; i + 1 < lines.length; i++) {
+    final line = lines[i];
+    final next = lines[i + 1];
+    final text = line.text.trim();
+    final bottom = line.top + line.height;
+    final opens =
+        line.height > body * 1.4 &&
+        next.height <= body * 1.2 &&
+        next.top > bottom - body / 2 &&
+        next.top < bottom + body &&
+        (next.left - line.left).abs() <= body * 2 &&
+        line.right >= next.right - body * 2 &&
+        _capitalStart.hasMatch(text) &&
+        _lowerStart.hasMatch(next.text.trim());
+    if (!opens) continue;
+    final match = _capitalFirst.firstMatch(text);
+    result[i] = PdfLine(
+      text: match == null ? text : words.withCapital(match[1]!, match[2]!),
+      left: line.left,
+      top: bottom - next.height,
+      width: line.width,
+      height: next.height,
     );
   }
   return result;
