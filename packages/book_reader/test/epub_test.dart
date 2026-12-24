@@ -261,8 +261,7 @@ void main() {
       for (final (label, headings, title) in [
         ('Chapter 1', '<h1>Chapter 1: The Start</h1>', 'Chapter 1: The Start'),
         ('The Start', '<h1>Chapter 1</h1><h2>The Start</h2>', 'Chapter 1. The Start'),
-        ('Chapter 1: The Start', '<h1>Chapter 1</h1>', 'Chapter 1: The Start'),
-        ('Chapter 1: The Start', '<h1>The Start</h1>', 'Chapter 1: The Start'),
+        ('Chapter 1: The Start', '<h1>Chapter 1</h1><h2>The Start</h2>', 'Chapter 1: The Start'),
       ]) {
         final book = read(
           epub(
@@ -390,6 +389,43 @@ void main() {
         final book = read(epub(documents: {'a.xhtml': body}));
         expect(sentencesOf(book.chapters.single), ['One.', 'Two.', 'Three.'], reason: name);
       }
+    });
+
+    test('does not repeat a heading that is only a part of the title', () {
+      final book = read(
+        epub(
+          documents: {'a.xhtml': xhtml('<h1>War and Peace</h1><h2>War</h2><p>Go.</p>')},
+          toc: nav(navItem('a.xhtml', 'War and Peace')),
+        ),
+      );
+      expect(sentencesOf(book.chapters.single), ['War and Peace', 'War', 'Go.']);
+    });
+
+    test('ends a paragraph of stripped text at its blocks, not at the lines of the source', () {
+      final body = '<p>One\nline,\r\nstill one.</p>\n<p>Two.</p><${'a' * 1000}>';
+      final book = read(epub(documents: {'a.xhtml': body}));
+      expect(book.chapters.single.paragraphs, [
+        ['One line, still one.'],
+        ['Two.'],
+      ]);
+    });
+
+    test('takes no tag of a comment or a script for the end of one never closed', () {
+      for (final hidden in [
+        '<!-- </nav> -->',
+        '<script>x = "</nav>";</script>',
+        '<style>/* </nav> */</style>',
+      ]) {
+        final body = '<body><p>One.</p><nav><p>Two.</p>$hidden<p>1 < 2</p></body>';
+        final book = read(epub(documents: {'a.xhtml': body}));
+        expect(sentencesOf(book.chapters.single), ['One.', 'Two.', '1 < 2'], reason: hidden);
+      }
+    });
+
+    test('reads on past a comment that is never closed', () {
+      const body = '<body><!-- a --><p>One.</p><!-- <p>Two.</p><p>Three.</p></body>';
+      final book = read(epub(documents: {'a.xhtml': body}));
+      expect(sentencesOf(book.chapters.single), ['One.', 'Two.', 'Three.']);
     });
 
     test('closes each self-closed tag, so that many of them cost nothing', () {

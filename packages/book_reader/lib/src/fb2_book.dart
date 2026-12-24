@@ -11,12 +11,20 @@ import 'package:book_reader/src/zip_book.dart';
 /// The bodies that hold footnotes and comments, not the book.
 const Set<String> _noteBodies = <String>{'notes', 'comments', 'footnotes'};
 
+/// What a file too broken for HTML keeps of its structure: the book, its data, its chapters, and
+/// what is not to be read.
+const Set<String> _structure = <String>{
+  'fictionbook', 'description', 'title-info', 'book-title', 'author', 'first-name', //
+  'middle-name', 'last-name', 'nickname', 'lang', 'body', 'section', 'title', 'binary',
+};
+
 /// Reads an FB2 file, plain or in a zip.
 RawBook readFb2(Uint8List bytes) {
   // HTML knows these names, and would not take them as FB2 means them.
   final page = parsePage(
     decodeXml(isZip(bytes) ? _unzip(bytes) : bytes),
     ownNames: const <String>{'body', 'style', 'title'},
+    kept: _structure,
   );
   final root = page.name == 'fictionbook' ? page : page.descendants('fictionbook').firstOrNull;
   if (root == null) throw const BookProblemException(BookProblem.damaged);

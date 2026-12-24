@@ -9,13 +9,27 @@ import 'package:xml/xml.dart' show XmlDefaultEntityMapping;
 ///
 /// What is not well-formed is read as HTML, the elements called [ownNames] as ordinary ones that
 /// HTML knows nothing about. What HTML would take too long on is read with its tags stripped: the
-/// words all stay, the structure is lost.
-MarkupElement parsePage(String source, {Set<String> ownNames = const <String>{}}) {
+/// words all stay, and of the structure only the elements called [kept].
+MarkupElement parsePage(
+  String source, {
+  Set<String> ownNames = const <String>{},
+  Set<String> kept = const <String>{},
+}) {
   try {
     return parseXml(source, lowerCase: true);
   } on FormatException {
-    return _parseHtml(source, ownNames) ?? _stripped(source);
+    final page = _withoutUnclosedComments(source);
+    return _parseHtml(page, ownNames) ?? _stripped(page, kept);
   }
+}
+
+/// [source] without the mark of a comment that is never closed, which would hide all after it.
+String _withoutUnclosedComments(String source) {
+  final closed = source.lastIndexOf('-->');
+  final open = source.indexOf('<!--', closed + 1);
+  return open < 0
+      ? source
+      : source.substring(0, open) + source.substring(open).replaceAll('<!--', '');
 }
 
 /// Before a name in [parsePage]'s `ownNames`, while the HTML parser reads it.
@@ -65,7 +79,8 @@ const Set<String> _formattingTags = <String>{
   'u', //
 };
 
-final RegExp _tagName = RegExp(r'<(/?)([A-Za-z][^\s/<>]*)');
+/// The start of a comment, else of a tag.
+final RegExp _tagName = RegExp(r'<(?:!--|(/?)([A-Za-z][^\s/<>]*))');
 final RegExp _attribute = RegExp(
   r'''[\s/]*([^\s/<>][^\s/<>=]*)(?:\s*=\s*(?:"[^"]*"|'[^']*'|([^\s<>]*)))?''',
 );
@@ -82,12 +97,24 @@ typedef _Tag = ({
   bool tooLong,
 });
 
-/// The tags of [source], in one pass.
+/// Elements whose content is no markup: what looks like a tag in it is none.
+const Set<String> _codeTags = <String>{'script', 'style'};
+
+/// The tags of [source], in one pass, those inside comments, scripts and styles left out.
+/// Comments must be closed.
 Iterable<_Tag> _tags(String source) sync* {
   var next = 0;
+  // Code elements that are never closed: their end is looked for once.
+  final unclosed = <String>{};
   for (final open in _tagName.allMatches(source)) {
     if (open.start < next) continue;
-    var tooLong = open[2]!.length > _maxNameLength;
+    if (open[2] == null) {
+      final end = source.indexOf('-->', open.start + 2);
+      if (end >= 0) next = end + 3;
+      continue;
+    }
+    final name = open[2]!.toLowerCase();
+    var tooLong = name.length > _maxNameLength;
     var end = open.end;
     for (
       var attribute = _attribute.matchAsPrefix(source, end);
@@ -102,15 +129,25 @@ Iterable<_Tag> _tags(String source) sync* {
     }
     final close = _tagEnd.matchAsPrefix(source, end);
     next = close?.end ?? end;
+    final closing = open[1] == '/';
+    final empty = close?[0]?.endsWith('/>') ?? false;
     yield (
-      name: open[2]!.toLowerCase(),
+      name: name,
       start: open.start,
       nameEnd: open.end,
       end: next,
-      closing: open[1] == '/',
-      empty: close?[0]?.endsWith('/>') ?? false,
+      closing: closing,
+      empty: empty,
       tooLong: tooLong,
     );
+    if (_codeTags.contains(name) && !closing && !empty && !unclosed.contains(name)) {
+      final code = RegExp('</$name', caseSensitive: false).allMatches(source, next).firstOrNull;
+      if (code == null) {
+        unclosed.add(name);
+      } else {
+        next = code.start;
+      }
+    }
   }
 }
 
@@ -225,25 +262,64 @@ MarkupElement _convert(dom.Element source, int depth) {
   return element;
 }
 
-/// Comments and declarations, closed or running to the end of the page.
-final RegExp _aside = RegExp(r'<!--[\s\S]*?(?:-->|$)|<[!?][^>]*>?');
+/// Comments, and declarations closed or running to the end of the page.
+final RegExp _aside = RegExp(r'<!--[\s\S]*?-->|<[!?][^>]*>?');
 
 /// Elements whose content is not text of the page.
 const Set<String> _rawTags = <String>{'script', 'style', 'title'};
 
-/// The text of [source] with its tags taken out, a paragraph for each line and block.
-MarkupElement _stripped(String source) {
+/// The mark of footnotes in FB2.
+final RegExp _noteMark = RegExp(r'''\btype\s*=\s*["']?note\b''', caseSensitive: false);
+
+/// The name of a body of notes, in an attribute.
+final RegExp _bodyName = RegExp(r'''\bname\s*=\s*["']([^"']*)["']''', caseSensitive: false);
+
+/// The text of [source] with its tags taken out, a paragraph for each block. The elements called
+/// [kept] stay, those of a body with their names. With any [kept], the source is FB2, and the
+/// marks of footnotes are left out too.
+MarkupElement _stripped(String source, Set<String> kept) {
   final page = source.replaceAll(_aside, '');
-  final text = StringBuffer();
-  // Raw elements that are never closed: looked for once.
+  final body = MarkupElement('body');
+  final open = <MarkupElement>[body];
+  MarkupElement? paragraph;
+  void write(String text) {
+    if (paragraph == null) {
+      if (text.trim().isEmpty) return;
+      open.last.children.add(paragraph = MarkupElement('p'));
+    }
+    paragraph!.children.add(MarkupText(const XmlDefaultEntityMapping.html5().decode(text)));
+  }
+
+  // Raw elements that are never closed: their end is looked for once.
   final unclosed = <String>{};
   var copied = 0;
-  for (final (:name, :start, nameEnd: _, :end, :closing, :empty, tooLong: _) in _tags(page)) {
+  for (final (:name, :start, :nameEnd, :end, :closing, :empty, tooLong: _) in _tags(page)) {
     if (start < copied) continue;
-    text.write(page.substring(copied, start));
-    if (blockNames.contains(name) || name == 'br') text.write('\n');
+    write(page.substring(copied, start));
     copied = end;
-    if (_rawTags.contains(name) && !closing && !empty && !unclosed.contains(name)) {
+    if (kept.contains(name)) {
+      paragraph = null;
+      if (closing) {
+        final index = open.lastIndexWhere((element) => element.name == name);
+        if (index > 0) open.length = index;
+      } else if (!empty && open.length < maxDepth ~/ 2) {
+        final noteName = name == 'body'
+            ? _bodyName.firstMatch(page.substring(nameEnd, end))?.group(1)
+            : null;
+        final element = MarkupElement(name, <String, String>{'name': ?noteName});
+        open.last.children.add(element);
+        open.add(element);
+      }
+      continue;
+    }
+    if (blockNames.contains(name)) {
+      paragraph = null;
+    } else if (name == 'br') {
+      paragraph?.children.add(MarkupElement('br'));
+    }
+    final isNoteMark =
+        kept.isNotEmpty && name == 'a' && _noteMark.hasMatch(page.substring(nameEnd, end));
+    if ((isNoteMark || _rawTags.contains(name)) && !closing && !empty && !unclosed.contains(name)) {
       final close = RegExp('</$name', caseSensitive: false).allMatches(page, end).firstOrNull;
       if (close == null) {
         unclosed.add(name);
@@ -252,15 +328,6 @@ MarkupElement _stripped(String source) {
       }
     }
   }
-  text.write(page.substring(copied));
-
-  final body = MarkupElement('body');
-  for (final line in text.toString().split('\n')) {
-    if (line.trim().isEmpty) continue;
-    body.children.add(
-      MarkupElement('p')
-        ..children.add(MarkupText(const XmlDefaultEntityMapping.html5().decode(line))),
-    );
-  }
+  write(page.substring(copied));
   return MarkupElement('html')..children.add(body);
 }
