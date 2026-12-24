@@ -1,6 +1,7 @@
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/_core/navigation/app_navigator.dart';
 import 'package:anyaudiobook/_core/navigation/app_pages.dart';
+import 'package:anyaudiobook/_core/widget/system_bars.dart';
 import 'package:anyaudiobook/initialization/models/dependencies.dart';
 import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
 import 'package:anyaudiobook/settings/models/app_settings.dart';
@@ -43,8 +44,13 @@ class App extends StatelessWidget {
       },
 
       // The layouts are made for a text scale of 1 to 1.5.
-      builder: (context, child) =>
-          MediaQuery.withClampedTextScaling(minScaleFactor: 1, maxScaleFactor: 1.5, child: child!),
+      builder: (context, child) => SystemBars(
+        child: MediaQuery.withClampedTextScaling(
+          minScaleFactor: 1,
+          maxScaleFactor: 1.5,
+          child: child!,
+        ),
+      ),
 
       home: AppNavigator(pages: const <AppPage>[HomePage()]),
     ),

@@ -11,6 +11,7 @@ changed for them, not which files changed. See `docs/rules/configuration.md`, "C
 
 - The app's own day and night colours, which follow the system, and the fonts Onest and Literata.
 - Large system text enlarges the app's text up to one and a half times.
+- On Android the app's colours run behind the status bar and the navigation bar.
 - Three tabs, Library, Notes and Voices, which stand at the bottom or at a side edge as the
   window allows.
 - On the folding iPhone the tabs at the side stand beside the clock and camera, no wider than
