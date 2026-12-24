@@ -80,6 +80,9 @@ dependencies:
   book_reader:
     path: packages/book_reader
   pdfrx: ^3.8.2
+  crypto: ^3.0.8
+  clock: ^1.1.3
+  drift: ^2.36.0
 
 dev_dependencies:
   flutter_test:
