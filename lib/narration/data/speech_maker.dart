@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -15,8 +16,9 @@ abstract interface class ISpeechMaker {
   /// Throws a [SpeechException] when it cannot.
   Future<SpokenAudio> speak(String text, {required int voice, required String language});
 
-  /// Gives back the memory the voices take and deletes the files that are left. Waits for the
-  /// piece that is being spoken: it cannot be stopped halfway.
+  /// Gives back the memory the voices take and deletes the files that are left. Waits a while for
+  /// the piece that is being spoken: it cannot be stopped halfway. Always completes, and never with
+  /// an error.
   Future<void> close();
 }
 
@@ -36,6 +38,9 @@ enum SpeechProblem {
 
   /// The engine gave no sound for the text.
   noSound,
+
+  /// The engine took too long. The next piece starts it anew.
+  noAnswer,
 
   /// The sound could not be written or deleted.
   storage,
@@ -62,37 +67,82 @@ final class SpeechException implements Exception {
 /// The voices are loaded with the first piece and stay in memory until [close]. The numbers behind
 /// the settings are in `docs/voice-test.md`.
 final class SpeechMaker implements ISpeechMaker {
-  /// Takes the folder with the [voiceFiles]. Files go into a folder of its own in the temporary one;
-  /// what an earlier speech maker left there is deleted now.
-  SpeechMaker(this._voices, {this._temporaryDirectory = getTemporaryDirectory}) {
-    _folder = _makeFolder()..ignore(); // speaking tells of a failure
+  /// Takes the folder with the [voiceFiles]. Sound goes into a folder of its own in the temporary
+  /// one; what an earlier run of the app left there is deleted now.
+  ///
+  /// [engine] answers the requests on the isolate, so it must capture nothing. A piece that takes
+  /// longer than [speakTimeout] is a failure: the first one loads the voices too. Each step of
+  /// [close] gets [closingTimeout]. [onError] is told of a step that failed; the zone, when not
+  /// given.
+  SpeechMaker(
+    this._voices, {
+    this._temporaryDirectory = getTemporaryDirectory,
+    this._engine = _answer,
+    this._speakTimeout = const Duration(seconds: 60),
+    this._closingTimeout = const Duration(seconds: 5),
+    void Function(Object error, StackTrace stackTrace)? onError,
+  }) : _onError = onError ?? Zone.current.handleUncaughtError {
+    _cleaning = _allFolders().then<void>((_) {}, onError: (_) {}); // speaking tells of a failure
   }
+
+  /// The folders of all speech makers that this run of the app has cleaned, by path. Once is
+  /// enough, and only the first time is safe: later they hold what is in use.
+  static final Map<String, Future<void>> _cleaned = <String, Future<void>>{};
 
   final String _voices;
   final Future<Directory> Function() _temporaryDirectory;
-  late final Future<Directory> _folder;
-  Future<IsolateWorker<_Request, Duration>>? _worker;
+  final WorkerHandler<SpeechRequest, Duration> _engine;
+  final Duration _speakTimeout;
+  final Duration _closingTimeout;
+  final void Function(Object error, StackTrace stackTrace) _onError;
+  late final Future<void> _cleaning;
+
+  Future<_Worker>? _worker;
+  Future<Directory>? _folder;
+
+  /// The workers that did not answer in time and are being ended.
+  Future<void> _ending = Future<void>.value();
   int _files = 0;
   bool _closed = false;
+  Future<void>? _closing;
 
   @override
   Future<SpokenAudio> speak(String text, {required int voice, required String language}) async {
-    if (_closed) throw StateError('The speech maker is closed');
+    _checkOpen();
     final worker = await _runningWorker();
-    final path = '${(await _folder).path}/${_files++}.wav';
-    final length = await worker.request(
-      _Speak(text: text, voice: voice, language: language, voices: _voices, path: path),
+    final folder = await _ownFolder();
+    // Closed meanwhile: the voices would be loaded after they were freed, and stay in memory.
+    _checkOpen();
+    final path = '${folder.path}/${_files++}.wav';
+    final request = SpeakRequest(
+      text: text,
+      voice: voice,
+      language: language,
+      voices: _voices,
+      path: path,
     );
-    return SpokenAudio(path: path, length: length);
+    try {
+      return SpokenAudio(
+        path: path,
+        length: await worker.request(request, timeout: _speakTimeout),
+      );
+    } on TimeoutException catch (_, stackTrace) {
+      _ending = (_ending, _step(() => _end(worker))).wait; // the next piece starts another
+      Error.throwWithStackTrace(const SpeechException(SpeechProblem.noAnswer), stackTrace);
+    }
   }
 
-  /// The isolate, started for the first piece, and again if it died.
-  Future<IsolateWorker<_Request, Duration>> _runningWorker() async {
+  void _checkOpen() {
+    if (_closed) throw StateError('The speech maker is closed');
+  }
+
+  /// The isolate, started for the first piece, and again if it died or was too slow.
+  Future<_Worker> _runningWorker() async {
     if (_worker case final running?) {
       final worker = await running;
       if (!worker.isClosed) return worker;
     }
-    final starting = _worker = IsolateWorker.spawn(_answer, debugName: 'speech');
+    final starting = _worker = IsolateWorker.spawn(_engine, debugName: 'speech');
     try {
       return await starting;
     } on Object {
@@ -101,35 +151,70 @@ final class SpeechMaker implements ISpeechMaker {
     }
   }
 
-  @override
-  Future<void> close() async {
-    if (_closed) return;
-    _closed = true;
+  /// The folder of this speech maker, made for the first piece, and again if that failed.
+  Future<Directory> _ownFolder() async {
     try {
-      if (_worker case final running?) {
-        final worker = await running;
-        if (!worker.isClosed) {
-          // Ending the isolate does not free the engine's memory.
-          await worker.request(const _Free());
-          await worker.close();
-        }
-      }
-    } finally {
-      await _guardStorage(() async => (await _folder).delete(recursive: true));
+      return await (_folder ??= _makeFolder());
+    } on Object {
+      _folder = null;
+      rethrow;
     }
   }
 
-  Future<Directory> _makeFolder() => _guardStorage(() async {
-    final all = Directory('${(await _temporaryDirectory()).path}/narration');
+  Future<Directory> _makeFolder() async {
+    final all = await _allFolders();
+    return _guardStorage(() async => (await all.create(recursive: true)).createTemp());
+  }
+
+  /// Where every speech maker has its folder, without what earlier runs of the app left there.
+  Future<Directory> _allFolders() async {
+    final temporary = await _guardStorage(_temporaryDirectory);
+    final all = Directory('${temporary.path}/narration');
+    await (_cleaned[all.path] ??= _delete(all).onError<Object>(_onError));
+    return all;
+  }
+
+  @override
+  Future<void> close() => _closing ??= _close();
+
+  Future<void> _close() async {
+    _closed = true;
+    if (_worker case final running?) await _step(() async => _end(await running));
+    await _ending;
+    await _step(() => _cleaning);
+    if (_folder case final folder?) await _step(() async => _delete(await folder));
+  }
+
+  /// Has [worker] give back the engine's memory, which ending the isolate alone does not, and ends
+  /// it.
+  Future<void> _end(_Worker worker) async {
+    if (worker.isClosed) return;
+    final freed = worker.request(const FreeRequest())..ignore();
+    // Killed in the middle of a piece it would keep the memory: it gets longer than this step.
+    await worker.close(grace: _speakTimeout);
+    await freed;
+  }
+
+  /// One step of closing: a failure is told, and does not keep the others from being done.
+  Future<void> _step(Future<void> Function() step) async {
     try {
-      await all.delete(recursive: true);
-    } on PathNotFoundException {
-      // Nothing was left.
+      await step().timeout(_closingTimeout);
+    } on Object catch (error, stackTrace) {
+      _onError(error, stackTrace);
     }
-    await all.create(recursive: true);
-    return all.createTemp();
-  });
+  }
 }
+
+typedef _Worker = IsolateWorker<SpeechRequest, Duration>;
+
+/// Deletes [folder] with all that is in it. The system may have done it before.
+Future<void> _delete(Directory folder) => _guardStorage(() async {
+  try {
+    await folder.delete(recursive: true);
+  } on PathNotFoundException {
+    // Gone already.
+  }
+});
 
 /// Runs [work] on files; its failure comes without the path, which names the user.
 Future<T> _guardStorage<T>(Future<T> Function() work) async {
@@ -145,13 +230,14 @@ SpeechException _storageProblem(FileSystemException error) =>
 
 // Everything below runs on the isolate.
 
-sealed class _Request {
-  const _Request();
+/// What the isolate of a [SpeechMaker] is asked for.
+sealed class SpeechRequest {
+  const SpeechRequest();
 }
 
 /// Speaks [text] into a file at [path]; the answer is its length.
-final class _Speak extends _Request {
-  const _Speak({
+final class SpeakRequest extends SpeechRequest {
+  const SpeakRequest({
     required this.text,
     required this.voice,
     required this.language,
@@ -167,20 +253,20 @@ final class _Speak extends _Request {
 }
 
 /// Gives back the engine's memory.
-final class _Free extends _Request {
-  const _Free();
+final class FreeRequest extends SpeechRequest {
+  const FreeRequest();
 }
 
 /// The engine of this isolate, from the first piece on.
-sherpa.OfflineTts? _engine;
+sherpa.OfflineTts? _loaded;
 
-Duration _answer(_Request request) {
+Duration _answer(SpeechRequest request) {
   switch (request) {
-    case _Speak():
-      return _speak(_engine ??= _load(request.voices), request);
-    case _Free():
-      _engine?.free();
-      _engine = null;
+    case SpeakRequest():
+      return _speak(_loaded ??= _load(request.voices), request);
+    case FreeRequest():
+      _loaded?.free();
+      _loaded = null;
       return Duration.zero;
   }
 }
@@ -217,7 +303,7 @@ sherpa.OfflineTts _load(String voices) {
   }
 }
 
-Duration _speak(sherpa.OfflineTts engine, _Speak request) {
+Duration _speak(sherpa.OfflineTts engine, SpeakRequest request) {
   final audio = engine.generateWithConfig(
     text: request.text,
     config: sherpa.OfflineTtsGenerationConfig(

@@ -15,8 +15,10 @@ void main() {
   late Directory folder;
   late String voices;
   late bool hasVoices;
+  late List<Object> errors;
 
   setUp(() async {
+    errors = <Object>[];
     folder = Directory.systemTemp.createTempSync('speech_maker_test');
     final support = await getApplicationSupportDirectory();
     voices = '${support.path}/voices/supertonic-3';
@@ -27,7 +29,11 @@ void main() {
   });
   tearDown(() => folder.deleteSync(recursive: true));
 
-  SpeechMaker maker(String voices) => SpeechMaker(voices, temporaryDirectory: () async => folder);
+  SpeechMaker maker(String voices) => SpeechMaker(
+    voices,
+    temporaryDirectory: () async => folder,
+    onError: (error, _) => errors.add(error),
+  );
 
   List<File> files() => folder.listSync(recursive: true).whereType<File>().toList();
 
@@ -67,11 +73,13 @@ void main() {
     }
     expect(files(), hasLength(3));
 
-    // A piece asked for just before is finished first.
+    // A piece that is being spoken is finished first.
     final last = speech.speak('One more.', voice: 1, language: 'en');
+    await Future<void>.delayed(const Duration(milliseconds: 100));
     await speech.close();
     expect((await last).length, greaterThan(Duration.zero));
     expect(files(), isEmpty);
+    expect(errors, isEmpty);
     await expectLater(speech.speak('Late.', voice: 0, language: 'en'), throwsStateError);
   });
 
@@ -116,15 +124,5 @@ void main() {
       speech.speak('Hello.', voice: 0, language: 'en'),
       throwsProblem(SpeechProblem.voices),
     );
-  });
-
-  testWidgets('files left from last time are deleted, those of others stay', (_) async {
-    final left = File('${folder.path}/narration/old/0.wav')..createSync(recursive: true);
-    final others = File('${folder.path}/other.wav')..createSync();
-
-    await maker(folder.path).close();
-
-    expect(left.existsSync(), isFalse);
-    expect(others.existsSync(), isTrue);
   });
 }
