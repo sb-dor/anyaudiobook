@@ -267,6 +267,8 @@ void main() {
     test('takes in no short lines indented as far before it or after it', () {
       final paragraphs = paragraphsOf([
         pageOf([
+          line('They had come a long way to hear it from her own lips,', 72, left: 76, width: 244),
+          line('every word.', 86, width: 80),
           line('“There it is,” he said.', 100, left: 76, width: 130),
           line('She took the letter and read it aloud:', 114, left: 76, width: 180),
           line(quote[0], 128, left: 76, width: 208),
@@ -277,7 +279,7 @@ void main() {
           line('He did not answer her for a while.', 198, left: 76, width: 180),
         ]),
       ]);
-      expect(paragraphs.take(5), [
+      expect(paragraphs.skip(1).take(5), [
         '“There it is,” he said.',
         'She took the letter and read it aloud:',
         quote.join(' '),
