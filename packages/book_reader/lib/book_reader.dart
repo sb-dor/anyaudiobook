@@ -2,3 +2,4 @@
 library;
 
 export 'src/book_text.dart';
+export 'src/language.dart';
