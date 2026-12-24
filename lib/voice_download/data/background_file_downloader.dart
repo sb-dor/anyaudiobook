@@ -85,7 +85,8 @@ final class BackgroundFileDownloader implements IFileDownloader {
         updates: bd.Updates.statusAndProgress,
         retries: _retries,
         // Also what lets Android's nine minutes for work in the background pass: the package
-        // pauses the file and goes on with it in new work.
+        // pauses the file and goes on with it in new work. (Android 17 also gave an app behind
+        // others only 20 minutes of work an hour; the rest arrives once the app is opened.)
         allowPause: true,
         options: bd.TaskOptions(retryConfig: _retryConfig),
       ),
@@ -135,7 +136,9 @@ final class BackgroundFileDownloader implements IFileDownloader {
       await _ready;
       if (!_isWanted(arrival)) return;
       if (_held) {
-        if (await _downloads.pause(arrival.task)) arrival.pauseAsked = true;
+        // Before the answer: the word of the pause may overtake it.
+        arrival.pauseAsked = true;
+        if (!await _downloads.pause(arrival.task)) arrival.pauseAsked = false;
       } else {
         await _goOn(arrival);
       }
@@ -257,7 +260,7 @@ final class _Arrival {
   /// What was asked of the package for this file, one after the other.
   Future<void> turn = Future<void>.value();
 
-  /// Whether the package has agreed to a pause it has not told of yet.
+  /// Whether a pause was asked for that the package has not told of yet.
   bool pauseAsked = false;
 
   /// Whether the part that was here has been given up once.
