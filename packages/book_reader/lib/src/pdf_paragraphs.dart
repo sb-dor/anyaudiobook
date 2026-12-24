@@ -73,9 +73,10 @@ final class Paragraphs {
       (headings[entry.page] ??= <String>[]).add(wordsOf(entry.title));
     }
     final sizes = _Sizes.of(blocks);
-    for (final block in blocks) {
+    for (final (at, block) in blocks.indexed) {
       final note = footnoteStart(
         block.lines,
+        next: at + 1 < blocks.length ? blocks[at + 1].lines : const <PdfLine>[],
         body: sizes.body,
         pitch: sizes.pitch,
         pageHeight: block.pageHeight,

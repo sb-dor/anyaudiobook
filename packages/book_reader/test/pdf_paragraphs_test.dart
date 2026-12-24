@@ -154,6 +154,43 @@ void main() {
       expect(paragraphs.last, note);
     });
 
+    test('is found by its mark in type only a little smaller', () {
+      final paragraphs = paragraphsOf([
+        pageOf([
+          line('They walked to the river together, past the mill, and', 410),
+          line('the stranger waited there with a letter for the whole', 424),
+          line('1 A kind of letter that was sealed with wax and was', 456, height: 8.6),
+          line('not read by the one who carried it.', 467, width: 160, height: 8.6),
+        ]),
+        pageOf([line('village to hear. Martin turned it over.', 62)]),
+      ]);
+      expect(paragraphs, [
+        'They walked to the river together, past the mill, and the stranger waited there with a letter for the whole village to hear. Martin turned it over.',
+        '1 A kind of letter that was sealed with wax and was not read by the one who carried it.',
+      ]);
+    });
+
+    test('is not a letter in small type that starts low and runs over', () {
+      final paragraphs = paragraphsOf([
+        pageOf([
+          line('She unfolded the paper and read what it said to them.', 382),
+          line('Dear friends, I write to you from the far side of', 420, height: 8.2),
+          line('the mountains, where the snow has not yet gone from', 431, height: 8.2),
+          line('the passes and the mules will not go. We are all', 442, height: 8.2),
+        ]),
+        pageOf([
+          line('well, and wait for the spring to open the road home', 62, height: 8.2),
+          line('to you. Think of us.', 73, width: 110, height: 8.2),
+          line('Nobody said a word when she had done with it.', 110),
+        ]),
+      ]);
+      expect(paragraphs, [
+        'She unfolded the paper and read what it said to them.',
+        'Dear friends, I write to you from the far side of the mountains, where the snow has not yet gone from the passes and the mules will not go. We are all well, and wait for the spring to open the road home to you. Think of us.',
+        'Nobody said a word when she had done with it.',
+      ]);
+    });
+
     test('is not a short last line in low letters', () {
       final paragraphs = paragraphsOf([
         pageOf([
