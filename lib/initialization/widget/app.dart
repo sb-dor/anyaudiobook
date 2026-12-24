@@ -3,6 +3,7 @@ import 'package:anyaudiobook/_core/navigation/app_navigator.dart';
 import 'package:anyaudiobook/_core/navigation/app_pages.dart';
 import 'package:anyaudiobook/initialization/models/dependencies.dart';
 import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
+import 'package:anyaudiobook/settings/models/app_settings.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
 import 'package:flutter_bloc/flutter_bloc.dart' show BlocBuilder;
 import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
@@ -35,7 +36,11 @@ class App extends StatelessWidget {
 
       theme: AppThemeData.light(),
       darkTheme: AppThemeData.dark(),
-      themeMode: state.data.theme,
+      themeMode: switch (state.data.theme) {
+        ThemeChoice.system => ThemeMode.system,
+        ThemeChoice.light => ThemeMode.light,
+        ThemeChoice.dark => ThemeMode.dark,
+      },
 
       // The layouts are made for a text scale of 1 to 1.5.
       builder: (context, child) =>

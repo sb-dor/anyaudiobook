@@ -1,5 +1,4 @@
 import 'package:anyaudiobook/settings/models/app_settings.dart';
-import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Keeps the settings between launches.
@@ -16,7 +15,7 @@ final class SettingsRepositoryImpl implements ISettingsRepository {
     : _theme = _Entry(
         preferences: preferences,
         key: 'settings.theme',
-        decode: (stored) => ThemeMode.values.asNameMap()[stored],
+        decode: (stored) => ThemeChoice.values.asNameMap()[stored],
         write: (key, value) => preferences.setString(key, value.name),
       ),
       _readingSize = _Entry(
@@ -54,7 +53,7 @@ final class SettingsRepositoryImpl implements ISettingsRepository {
         write: preferences.setBool,
       );
 
-  final _Entry<ThemeMode> _theme;
+  final _Entry<ThemeChoice> _theme;
   final _Entry<int> _readingSize;
   final _Entry<double> _speed;
   final _Entry<int> _defaultVoice;

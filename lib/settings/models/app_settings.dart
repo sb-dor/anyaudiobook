@@ -1,4 +1,7 @@
-import 'package:material_ui/material_ui.dart' show ThemeMode, immutable;
+import 'package:meta/meta.dart';
+
+/// The theme the user chose: day, night, or as the system.
+enum ThemeChoice { system, light, dark }
 
 /// What the user chose for the whole app.
 @immutable
@@ -13,7 +16,7 @@ final class AppSettings {
 
   /// What a new install starts with.
   const AppSettings.defaults()
-    : theme = ThemeMode.system,
+    : theme = ThemeChoice.system,
       readingSize = 1,
       speed = 1,
       defaultVoice = 0,
@@ -29,7 +32,7 @@ final class AppSettings {
   static const int voiceCount = 10;
 
   /// Day, night, or as the system.
-  final ThemeMode theme;
+  final ThemeChoice theme;
 
   /// The index into [readingSizes].
   final int readingSize;
@@ -44,7 +47,7 @@ final class AppSettings {
   final bool voiceChosen;
 
   AppSettings copyWith({
-    ThemeMode? theme,
+    ThemeChoice? theme,
     int? readingSize,
     double? speed,
     int? defaultVoice,

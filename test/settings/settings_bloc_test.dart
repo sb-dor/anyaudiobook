@@ -1,13 +1,14 @@
 import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
 import 'package:anyaudiobook/settings/data/settings_repository.dart';
 import 'package:anyaudiobook/settings/models/app_settings.dart';
+import 'package:bloc/bloc.dart';
+import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show ThemeMode;
 
 import '../helpers/fake_preferences.dart';
 
 const AppSettings _changed = AppSettings(
-  theme: ThemeMode.dark,
+  theme: ThemeChoice.dark,
   readingSize: 4,
   speed: .75,
   defaultVoice: 9,
@@ -31,7 +32,7 @@ void main() {
       expect(
         await _load(const <String, Object>{}),
         const AppSettings(
-          theme: ThemeMode.system,
+          theme: ThemeChoice.system,
           readingSize: 1,
           speed: 1,
           defaultVoice: 0,
@@ -89,7 +90,7 @@ void main() {
       expect(
         settings,
         const AppSettings(
-          theme: ThemeMode.dark,
+          theme: ThemeChoice.dark,
           readingSize: 1,
           speed: 1.5,
           defaultVoice: 0,
@@ -100,10 +101,24 @@ void main() {
   });
 
   group('SettingsBloc', () {
-    test('saving emits successful with the new settings and stores them', () async {
+    // As at startup: one event at a time (docs/rules/bloc.md).
+    setUp(() {
+      final transformer = Bloc.transformer;
+      Bloc.transformer = sequential();
+      addTearDown(() => Bloc.transformer = transformer);
+    });
+
+    test('a change emits successful with the new settings and stores them', () async {
       final preferences = FakePreferences();
       final bloc = SettingsBloc(repository: SettingsRepositoryImpl(preferences: preferences));
       addTearDown(bloc.close);
+      const dark = AppSettings(
+        theme: ThemeChoice.dark,
+        readingSize: 1,
+        speed: 1,
+        defaultVoice: 0,
+        voiceChosen: false,
+      );
 
       final states = expectLater(
         bloc.stream,
@@ -113,13 +128,30 @@ void main() {
             'data',
             const AppSettings.defaults(),
           ),
-          isA<Settings$SuccessfulState>().having((s) => s.data, 'data', _changed),
-          isA<Settings$IdleState>().having((s) => s.data, 'data', _changed),
+          isA<Settings$SuccessfulState>().having((s) => s.data, 'data', dark),
+          isA<Settings$IdleState>().having((s) => s.data, 'data', dark),
         ]),
       );
-      bloc.add(const SettingsEvent.save(_changed));
+      bloc.add(const SettingsEvent.themeChanged(ThemeChoice.dark));
       await states;
 
+      expect(await SettingsRepositoryImpl(preferences: preferences).load(), dark);
+    });
+
+    test('changes added without waiting all survive', () async {
+      final preferences = FakePreferences();
+      final bloc = SettingsBloc(repository: SettingsRepositoryImpl(preferences: preferences));
+      addTearDown(bloc.close);
+
+      bloc
+        ..add(const SettingsEvent.themeChanged(ThemeChoice.dark))
+        ..add(const SettingsEvent.readingSizeChanged(4))
+        ..add(const SettingsEvent.speedChanged(.75))
+        ..add(const SettingsEvent.defaultVoiceChanged(9))
+        ..add(const SettingsEvent.voiceChosen());
+      await bloc.stream.where((s) => s is Settings$IdleState).take(5).last;
+
+      expect(bloc.state.data, _changed);
       expect(await SettingsRepositoryImpl(preferences: preferences).load(), _changed);
     });
 
@@ -137,7 +169,7 @@ void main() {
           isA<Settings$IdleState>(),
         ]),
       );
-      bloc.add(const SettingsEvent.save(_changed));
+      bloc.add(const SettingsEvent.themeChanged(ThemeChoice.dark));
       await states;
     });
   });

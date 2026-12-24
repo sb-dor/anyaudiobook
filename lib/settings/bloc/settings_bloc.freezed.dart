@@ -15,66 +15,30 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$SettingsEvent {
 
- AppSettings get settings;
-/// Create a copy of SettingsEvent
-/// with the given fields replaced by the non-null parameter values.
-@JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-$SettingsEventCopyWith<SettingsEvent> get copyWith => _$SettingsEventCopyWithImpl<SettingsEvent>(this as SettingsEvent, _$identity);
+
 
 
 
 @override
 bool operator ==(Object other) {
-  final _this = this as SettingsEvent;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SettingsEvent&&(identical(other.settings, _this.settings) || other.settings == _this.settings));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SettingsEvent);
 }
 
 
 @override
-int get hashCode {
-  final _this = this as SettingsEvent;
-  return Object.hash(runtimeType,_this.settings);
-}
+int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  final _this = this as SettingsEvent;
-  return 'SettingsEvent(settings: ${_this.settings})';
+    return 'SettingsEvent()';
 }
 
 
 }
 
 /// @nodoc
-abstract mixin class $SettingsEventCopyWith<$Res>  {
-  factory $SettingsEventCopyWith(SettingsEvent value, $Res Function(SettingsEvent) _then) = _$SettingsEventCopyWithImpl;
-@useResult
-$Res call({
- AppSettings settings
-});
-
-
-
-
-}
-/// @nodoc
-class _$SettingsEventCopyWithImpl<$Res>
-    implements $SettingsEventCopyWith<$Res> {
-  _$SettingsEventCopyWithImpl(this._self, this._then);
-
-  final SettingsEvent _self;
-  final $Res Function(SettingsEvent) _then;
-
-/// Create a copy of SettingsEvent
-/// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? settings = null,}) {
-  return _then(SettingsEvent.save(
-null == settings ? _self.settings : settings // ignore: cast_nullable_to_non_nullable
-as AppSettings,
-  ));
-}
-
+class $SettingsEventCopyWith<$Res>  {
+$SettingsEventCopyWith(SettingsEvent _, $Res Function(SettingsEvent) __);
 }
 
 
@@ -92,11 +56,15 @@ extension SettingsEventPatterns on SettingsEvent {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( _Settings$SaveEvent value)?  save,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( _Settings$ThemeChangedEvent value)?  themeChanged,TResult Function( _Settings$ReadingSizeChangedEvent value)?  readingSizeChanged,TResult Function( _Settings$SpeedChangedEvent value)?  speedChanged,TResult Function( _Settings$DefaultVoiceChangedEvent value)?  defaultVoiceChanged,TResult Function( _Settings$VoiceChosenEvent value)?  voiceChosen,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
-case _Settings$SaveEvent() when save != null:
-return save(_that);case _:
+case _Settings$ThemeChangedEvent() when themeChanged != null:
+return themeChanged(_that);case _Settings$ReadingSizeChangedEvent() when readingSizeChanged != null:
+return readingSizeChanged(_that);case _Settings$SpeedChangedEvent() when speedChanged != null:
+return speedChanged(_that);case _Settings$DefaultVoiceChangedEvent() when defaultVoiceChanged != null:
+return defaultVoiceChanged(_that);case _Settings$VoiceChosenEvent() when voiceChosen != null:
+return voiceChosen(_that);case _:
   return orElse();
 
 }
@@ -114,11 +82,15 @@ return save(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( _Settings$SaveEvent value)  save,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( _Settings$ThemeChangedEvent value)  themeChanged,required TResult Function( _Settings$ReadingSizeChangedEvent value)  readingSizeChanged,required TResult Function( _Settings$SpeedChangedEvent value)  speedChanged,required TResult Function( _Settings$DefaultVoiceChangedEvent value)  defaultVoiceChanged,required TResult Function( _Settings$VoiceChosenEvent value)  voiceChosen,}){
 final _that = this;
 switch (_that) {
-case _Settings$SaveEvent():
-return save(_that);}
+case _Settings$ThemeChangedEvent():
+return themeChanged(_that);case _Settings$ReadingSizeChangedEvent():
+return readingSizeChanged(_that);case _Settings$SpeedChangedEvent():
+return speedChanged(_that);case _Settings$DefaultVoiceChangedEvent():
+return defaultVoiceChanged(_that);case _Settings$VoiceChosenEvent():
+return voiceChosen(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
 ///
@@ -132,11 +104,15 @@ return save(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( _Settings$SaveEvent value)?  save,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( _Settings$ThemeChangedEvent value)?  themeChanged,TResult? Function( _Settings$ReadingSizeChangedEvent value)?  readingSizeChanged,TResult? Function( _Settings$SpeedChangedEvent value)?  speedChanged,TResult? Function( _Settings$DefaultVoiceChangedEvent value)?  defaultVoiceChanged,TResult? Function( _Settings$VoiceChosenEvent value)?  voiceChosen,}){
 final _that = this;
 switch (_that) {
-case _Settings$SaveEvent() when save != null:
-return save(_that);case _:
+case _Settings$ThemeChangedEvent() when themeChanged != null:
+return themeChanged(_that);case _Settings$ReadingSizeChangedEvent() when readingSizeChanged != null:
+return readingSizeChanged(_that);case _Settings$SpeedChangedEvent() when speedChanged != null:
+return speedChanged(_that);case _Settings$DefaultVoiceChangedEvent() when defaultVoiceChanged != null:
+return defaultVoiceChanged(_that);case _Settings$VoiceChosenEvent() when voiceChosen != null:
+return voiceChosen(_that);case _:
   return null;
 
 }
@@ -153,10 +129,14 @@ return save(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( AppSettings settings)?  save,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( ThemeChoice theme)?  themeChanged,TResult Function( int readingSize)?  readingSizeChanged,TResult Function( double speed)?  speedChanged,TResult Function( int voice)?  defaultVoiceChanged,TResult Function()?  voiceChosen,required TResult orElse(),}) {final _that = this;
 switch (_that) {
-case _Settings$SaveEvent() when save != null:
-return save(_that.settings);case _:
+case _Settings$ThemeChangedEvent() when themeChanged != null:
+return themeChanged(_that.theme);case _Settings$ReadingSizeChangedEvent() when readingSizeChanged != null:
+return readingSizeChanged(_that.readingSize);case _Settings$SpeedChangedEvent() when speedChanged != null:
+return speedChanged(_that.speed);case _Settings$DefaultVoiceChangedEvent() when defaultVoiceChanged != null:
+return defaultVoiceChanged(_that.voice);case _Settings$VoiceChosenEvent() when voiceChosen != null:
+return voiceChosen();case _:
   return orElse();
 
 }
@@ -174,10 +154,14 @@ return save(_that.settings);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( AppSettings settings)  save,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( ThemeChoice theme)  themeChanged,required TResult Function( int readingSize)  readingSizeChanged,required TResult Function( double speed)  speedChanged,required TResult Function( int voice)  defaultVoiceChanged,required TResult Function()  voiceChosen,}) {final _that = this;
 switch (_that) {
-case _Settings$SaveEvent():
-return save(_that.settings);}
+case _Settings$ThemeChangedEvent():
+return themeChanged(_that.theme);case _Settings$ReadingSizeChangedEvent():
+return readingSizeChanged(_that.readingSize);case _Settings$SpeedChangedEvent():
+return speedChanged(_that.speed);case _Settings$DefaultVoiceChangedEvent():
+return defaultVoiceChanged(_that.voice);case _Settings$VoiceChosenEvent():
+return voiceChosen();}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -191,10 +175,14 @@ return save(_that.settings);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( AppSettings settings)?  save,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( ThemeChoice theme)?  themeChanged,TResult? Function( int readingSize)?  readingSizeChanged,TResult? Function( double speed)?  speedChanged,TResult? Function( int voice)?  defaultVoiceChanged,TResult? Function()?  voiceChosen,}) {final _that = this;
 switch (_that) {
-case _Settings$SaveEvent() when save != null:
-return save(_that.settings);case _:
+case _Settings$ThemeChangedEvent() when themeChanged != null:
+return themeChanged(_that.theme);case _Settings$ReadingSizeChangedEvent() when readingSizeChanged != null:
+return readingSizeChanged(_that.readingSize);case _Settings$SpeedChangedEvent() when speedChanged != null:
+return speedChanged(_that.speed);case _Settings$DefaultVoiceChangedEvent() when defaultVoiceChanged != null:
+return defaultVoiceChanged(_that.voice);case _Settings$VoiceChosenEvent() when voiceChosen != null:
+return voiceChosen();case _:
   return null;
 
 }
@@ -205,45 +193,45 @@ return save(_that.settings);case _:
 /// @nodoc
 
 
-class _Settings$SaveEvent implements SettingsEvent {
-  const _Settings$SaveEvent(this.settings);
+class _Settings$ThemeChangedEvent implements SettingsEvent {
+  const _Settings$ThemeChangedEvent(this.theme);
   
 
-@override final  AppSettings settings;
+ final  ThemeChoice theme;
 
 /// Create a copy of SettingsEvent
 /// with the given fields replaced by the non-null parameter values.
-@override @JsonKey(includeFromJson: false, includeToJson: false)
+@JsonKey(includeFromJson: false, includeToJson: false)
 @pragma('vm:prefer-inline')
-_$Settings$SaveEventCopyWith<_Settings$SaveEvent> get copyWith => __$Settings$SaveEventCopyWithImpl<_Settings$SaveEvent>(this, _$identity);
+_$Settings$ThemeChangedEventCopyWith<_Settings$ThemeChangedEvent> get copyWith => __$Settings$ThemeChangedEventCopyWithImpl<_Settings$ThemeChangedEvent>(this, _$identity);
 
 
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Settings$SaveEvent&&(identical(other.settings, settings) || other.settings == settings));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Settings$ThemeChangedEvent&&(identical(other.theme, theme) || other.theme == theme));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,settings);
+    return Object.hash(runtimeType,theme);
 }
 
 @override
 String toString() {
-    return 'SettingsEvent.save(settings: $settings)';
+    return 'SettingsEvent.themeChanged(theme: $theme)';
 }
 
 
 }
 
 /// @nodoc
-abstract mixin class _$Settings$SaveEventCopyWith<$Res> implements $SettingsEventCopyWith<$Res> {
-  factory _$Settings$SaveEventCopyWith(_Settings$SaveEvent value, $Res Function(_Settings$SaveEvent) _then) = __$Settings$SaveEventCopyWithImpl;
-@override @useResult
+abstract mixin class _$Settings$ThemeChangedEventCopyWith<$Res> implements $SettingsEventCopyWith<$Res> {
+  factory _$Settings$ThemeChangedEventCopyWith(_Settings$ThemeChangedEvent value, $Res Function(_Settings$ThemeChangedEvent) _then) = __$Settings$ThemeChangedEventCopyWithImpl;
+@useResult
 $Res call({
- AppSettings settings
+ ThemeChoice theme
 });
 
 
@@ -251,24 +239,260 @@ $Res call({
 
 }
 /// @nodoc
-class __$Settings$SaveEventCopyWithImpl<$Res>
-    implements _$Settings$SaveEventCopyWith<$Res> {
-  __$Settings$SaveEventCopyWithImpl(this._self, this._then);
+class __$Settings$ThemeChangedEventCopyWithImpl<$Res>
+    implements _$Settings$ThemeChangedEventCopyWith<$Res> {
+  __$Settings$ThemeChangedEventCopyWithImpl(this._self, this._then);
 
-  final _Settings$SaveEvent _self;
-  final $Res Function(_Settings$SaveEvent) _then;
+  final _Settings$ThemeChangedEvent _self;
+  final $Res Function(_Settings$ThemeChangedEvent) _then;
 
 /// Create a copy of SettingsEvent
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? settings = null,}) {
-  return _then(_Settings$SaveEvent(
-null == settings ? _self.settings : settings // ignore: cast_nullable_to_non_nullable
-as AppSettings,
+@pragma('vm:prefer-inline') $Res call({Object? theme = null,}) {
+  return _then(_Settings$ThemeChangedEvent(
+null == theme ? _self.theme : theme // ignore: cast_nullable_to_non_nullable
+as ThemeChoice,
   ));
 }
 
 
 }
+
+/// @nodoc
+
+
+class _Settings$ReadingSizeChangedEvent implements SettingsEvent {
+  const _Settings$ReadingSizeChangedEvent(this.readingSize);
+  
+
+ final  int readingSize;
+
+/// Create a copy of SettingsEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$Settings$ReadingSizeChangedEventCopyWith<_Settings$ReadingSizeChangedEvent> get copyWith => __$Settings$ReadingSizeChangedEventCopyWithImpl<_Settings$ReadingSizeChangedEvent>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Settings$ReadingSizeChangedEvent&&(identical(other.readingSize, readingSize) || other.readingSize == readingSize));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,readingSize);
+}
+
+@override
+String toString() {
+    return 'SettingsEvent.readingSizeChanged(readingSize: $readingSize)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$Settings$ReadingSizeChangedEventCopyWith<$Res> implements $SettingsEventCopyWith<$Res> {
+  factory _$Settings$ReadingSizeChangedEventCopyWith(_Settings$ReadingSizeChangedEvent value, $Res Function(_Settings$ReadingSizeChangedEvent) _then) = __$Settings$ReadingSizeChangedEventCopyWithImpl;
+@useResult
+$Res call({
+ int readingSize
+});
+
+
+
+
+}
+/// @nodoc
+class __$Settings$ReadingSizeChangedEventCopyWithImpl<$Res>
+    implements _$Settings$ReadingSizeChangedEventCopyWith<$Res> {
+  __$Settings$ReadingSizeChangedEventCopyWithImpl(this._self, this._then);
+
+  final _Settings$ReadingSizeChangedEvent _self;
+  final $Res Function(_Settings$ReadingSizeChangedEvent) _then;
+
+/// Create a copy of SettingsEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? readingSize = null,}) {
+  return _then(_Settings$ReadingSizeChangedEvent(
+null == readingSize ? _self.readingSize : readingSize // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class _Settings$SpeedChangedEvent implements SettingsEvent {
+  const _Settings$SpeedChangedEvent(this.speed);
+  
+
+ final  double speed;
+
+/// Create a copy of SettingsEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$Settings$SpeedChangedEventCopyWith<_Settings$SpeedChangedEvent> get copyWith => __$Settings$SpeedChangedEventCopyWithImpl<_Settings$SpeedChangedEvent>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Settings$SpeedChangedEvent&&(identical(other.speed, speed) || other.speed == speed));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,speed);
+}
+
+@override
+String toString() {
+    return 'SettingsEvent.speedChanged(speed: $speed)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$Settings$SpeedChangedEventCopyWith<$Res> implements $SettingsEventCopyWith<$Res> {
+  factory _$Settings$SpeedChangedEventCopyWith(_Settings$SpeedChangedEvent value, $Res Function(_Settings$SpeedChangedEvent) _then) = __$Settings$SpeedChangedEventCopyWithImpl;
+@useResult
+$Res call({
+ double speed
+});
+
+
+
+
+}
+/// @nodoc
+class __$Settings$SpeedChangedEventCopyWithImpl<$Res>
+    implements _$Settings$SpeedChangedEventCopyWith<$Res> {
+  __$Settings$SpeedChangedEventCopyWithImpl(this._self, this._then);
+
+  final _Settings$SpeedChangedEvent _self;
+  final $Res Function(_Settings$SpeedChangedEvent) _then;
+
+/// Create a copy of SettingsEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? speed = null,}) {
+  return _then(_Settings$SpeedChangedEvent(
+null == speed ? _self.speed : speed // ignore: cast_nullable_to_non_nullable
+as double,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class _Settings$DefaultVoiceChangedEvent implements SettingsEvent {
+  const _Settings$DefaultVoiceChangedEvent(this.voice);
+  
+
+ final  int voice;
+
+/// Create a copy of SettingsEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$Settings$DefaultVoiceChangedEventCopyWith<_Settings$DefaultVoiceChangedEvent> get copyWith => __$Settings$DefaultVoiceChangedEventCopyWithImpl<_Settings$DefaultVoiceChangedEvent>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Settings$DefaultVoiceChangedEvent&&(identical(other.voice, voice) || other.voice == voice));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,voice);
+}
+
+@override
+String toString() {
+    return 'SettingsEvent.defaultVoiceChanged(voice: $voice)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$Settings$DefaultVoiceChangedEventCopyWith<$Res> implements $SettingsEventCopyWith<$Res> {
+  factory _$Settings$DefaultVoiceChangedEventCopyWith(_Settings$DefaultVoiceChangedEvent value, $Res Function(_Settings$DefaultVoiceChangedEvent) _then) = __$Settings$DefaultVoiceChangedEventCopyWithImpl;
+@useResult
+$Res call({
+ int voice
+});
+
+
+
+
+}
+/// @nodoc
+class __$Settings$DefaultVoiceChangedEventCopyWithImpl<$Res>
+    implements _$Settings$DefaultVoiceChangedEventCopyWith<$Res> {
+  __$Settings$DefaultVoiceChangedEventCopyWithImpl(this._self, this._then);
+
+  final _Settings$DefaultVoiceChangedEvent _self;
+  final $Res Function(_Settings$DefaultVoiceChangedEvent) _then;
+
+/// Create a copy of SettingsEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? voice = null,}) {
+  return _then(_Settings$DefaultVoiceChangedEvent(
+null == voice ? _self.voice : voice // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class _Settings$VoiceChosenEvent implements SettingsEvent {
+  const _Settings$VoiceChosenEvent();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Settings$VoiceChosenEvent);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'SettingsEvent.voiceChosen()';
+}
+
+
+}
+
+
+
 
 /// @nodoc
 mixin _$SettingsState {

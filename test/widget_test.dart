@@ -39,18 +39,16 @@ void main() {
 
     final context = await _pumpApp(
       tester,
-      settings: const AppSettings.defaults().copyWith(theme: ThemeMode.light),
+      settings: const AppSettings.defaults().copyWith(theme: ThemeChoice.light),
     );
 
     expect(context.colors.background, AppColors.light.background);
   });
 
-  testWidgets('saving another theme repaints the app', (tester) async {
+  testWidgets('changing the theme repaints the app', (tester) async {
     final dependencies = await pumpApp(tester);
 
-    dependencies.settingsBloc.add(
-      SettingsEvent.save(const AppSettings.defaults().copyWith(theme: ThemeMode.dark)),
-    );
+    dependencies.settingsBloc.add(const SettingsEvent.themeChanged(ThemeChoice.dark));
     await tester.pumpAndSettle();
 
     final context = tester.element(find.byType(HomeScreen));
