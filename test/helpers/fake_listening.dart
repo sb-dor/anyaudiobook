@@ -47,7 +47,12 @@ ListeningBloc fakeListeningBloc({
   speed: speed,
 );
 
-/// Narrates in silence: a sentence is over when the test says so.
+/// Narrates in silence: a sentence begins to sound, and is over, when the test says so.
+///
+/// It keeps to what the real one promises of [pauseAfterSentence]: given while playing or preparing,
+/// the sentence of the state is read to its end, whether or not it sounds yet, and only then comes
+/// the pause. A pause from outside, another voice, language, speed or folder leave the order as it
+/// is; [jumpTo], [open], [pause] and [play] forget it, the last one also while playing.
 class FakeNarrator implements IBookNarrator {
   final StreamController<NarrationState> _states = StreamController<NarrationState>.broadcast(
     onCancel: () async {},
@@ -64,7 +69,12 @@ class FakeNarrator implements IBookNarrator {
   int voice = 0;
   String language = 'na';
   double speed = 1;
-  bool _pausesAfterSentence = false;
+
+  /// Whether it pauses once the current sentence is over.
+  bool pausesAfterSentence = false;
+
+  /// The sentences that began to sound, in order.
+  final List<int> heard = <int>[];
 
   bool get isListenedTo => _states.hasListener || _lengths.hasListener;
 
@@ -97,6 +107,7 @@ class FakeNarrator implements IBookNarrator {
     required double speed,
   }) {
     calls.add('open');
+    pausesAfterSentence = false;
     this
       ..sentences = sentences
       ..voice = voice
@@ -108,6 +119,7 @@ class FakeNarrator implements IBookNarrator {
   @override
   void play() {
     calls.add('play');
+    pausesAfterSentence = false;
     if (voices == null || sentences.isEmpty || _isWanted) return;
     final sentence = state.status == NarrationStatus.finished ? 0 : state.sentence;
     show(sentence, NarrationStatus.preparing);
@@ -116,14 +128,14 @@ class FakeNarrator implements IBookNarrator {
   @override
   void pause() {
     calls.add('pause');
-    _pausesAfterSentence = false;
+    pausesAfterSentence = false;
     if (_isWanted) show(state.sentence, NarrationStatus.paused);
   }
 
   @override
   void jumpTo(int sentence) {
     calls.add('jumpTo $sentence');
-    _pausesAfterSentence = false;
+    pausesAfterSentence = false;
     show(sentence, _isWanted ? NarrationStatus.preparing : NarrationStatus.paused);
   }
 
@@ -139,24 +151,34 @@ class FakeNarrator implements IBookNarrator {
   @override
   void pauseAfterSentence() {
     calls.add('pauseAfterSentence');
-    _pausesAfterSentence = true;
+    if (_isWanted) pausesAfterSentence = true;
   }
 
   @override
   Future<void> close() async {}
 
-  /// The sentence it stands at begins to sound.
-  void sound() => show(state.sentence, NarrationStatus.playing);
+  /// The sentence it stands at begins to sound, if it is to play at all.
+  void sound() {
+    if (!_isWanted) return;
+    heard.add(state.sentence);
+    show(state.sentence, NarrationStatus.playing);
+  }
 
-  /// The sentence that sounds is over.
+  /// The sentence is over, or cannot be spoken when it did not sound yet.
   void end() {
+    if (!_isWanted) return;
     final next = state.sentence + 1;
     if (next == sentences.length) {
       show(state.sentence, NarrationStatus.finished);
     } else {
-      show(next, _pausesAfterSentence ? NarrationStatus.paused : NarrationStatus.playing);
+      show(next, pausesAfterSentence ? NarrationStatus.paused : NarrationStatus.playing);
     }
-    _pausesAfterSentence = false;
+    pausesAfterSentence = false;
+  }
+
+  /// The system pauses the sound by itself.
+  void holdFromOutside() {
+    if (_isWanted) show(state.sentence, NarrationStatus.paused);
   }
 
   void tellLength(int sentence, Duration length) => _lengths.add((sentence, length));

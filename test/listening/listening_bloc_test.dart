@@ -614,15 +614,127 @@ void main() {
         ..add(const ListeningEvent.sleepTimerSet(quarter));
       rig.async.elapse(const Duration(minutes: 16));
       expect(rig.narrator.count('pauseAfterSentence'), 1);
+      rig.add(const ListeningEvent.nextSentence());
+      expect(rig.narrator.pausesAfterSentence, isTrue);
       rig
-        ..add(const ListeningEvent.nextSentence())
-        ..sounds();
-      // The narrator would pause at once before the sentence has truly started.
-      expect(rig.narrator.count('pauseAfterSentence'), 1);
-      rig.async.elapse(const Duration(seconds: 1));
-      expect(rig.narrator.count('pauseAfterSentence'), 2);
-      rig.ends();
+        ..sounds()
+        ..ends();
       expect(rig.at, (2, NarrationStatus.paused));
+    });
+
+    /// The last sentence of the chapter, 3, is read from its start to its end, and then all is quiet.
+    void expectLastSentenceRead(_Rig rig, {Duration start = const Duration(milliseconds: 100)}) {
+      rig.narrator.heard.clear();
+      expect(rig.at, (3, NarrationStatus.preparing));
+      expect(rig.narrator.pausesAfterSentence, isTrue);
+      rig.async.elapse(start);
+      rig.sounds();
+      rig.async.elapse(const Duration(seconds: 3));
+      expect(rig.at, (3, NarrationStatus.playing));
+      expect(rig.data.sleepTimer, isNotNull);
+      rig.ends();
+      expect(rig.at, (4, NarrationStatus.paused));
+      expect(rig.narrator.heard, [3]);
+      expect(rig.data.sleepTimer, isNull);
+    }
+
+    listening('set while paused on the last sentence lets Play read it', place: 3, (rig) {
+      rig
+        ..add(const ListeningEvent.voicesChanged(_voices))
+        ..add(const ListeningEvent.open(1))
+        ..add(const ListeningEvent.sleepTimerSet(SleepAtChapterEnd()))
+        ..add(const ListeningEvent.play());
+      expectLastSentenceRead(rig);
+    });
+
+    listening('lets Play read the last sentence after a pause and a step to it', place: 2, (rig) {
+      rig
+        ..playBook()
+        ..add(const ListeningEvent.sleepTimerSet(SleepAtChapterEnd()))
+        ..add(const ListeningEvent.pause())
+        ..add(const ListeningEvent.nextSentence())
+        ..add(const ListeningEvent.play());
+      expectLastSentenceRead(rig);
+    });
+
+    listening('lets the last sentence be read after a call that came before it', place: 2, (rig) {
+      rig
+        ..playBook()
+        ..add(const ListeningEvent.sleepTimerSet(SleepAtChapterEnd()))
+        ..add(const ListeningEvent.nextSentence())
+        ..interrupt(SoundInterruption.began);
+      expect(rig.at, (3, NarrationStatus.paused));
+      rig.interrupt(SoundInterruption.over);
+      expectLastSentenceRead(rig);
+    });
+
+    listening('set just after a jump to the last sentence lets it be read', (rig) {
+      rig
+        ..playBook()
+        ..add(const ListeningEvent.jumpTo(3))
+        ..add(const ListeningEvent.sleepTimerSet(SleepAtChapterEnd()));
+      expectLastSentenceRead(rig);
+    });
+
+    listening('waits for a last sentence that is slow to start', (rig) {
+      rig
+        ..playBook()
+        ..add(const ListeningEvent.sleepTimerSet(SleepAtChapterEnd()))
+        ..add(const ListeningEvent.jumpTo(3));
+      expectLastSentenceRead(rig, start: const Duration(seconds: 5));
+    });
+
+    listening('that is up does not go along to another book', (rig) {
+      rig
+        ..playBook()
+        ..add(const ListeningEvent.sleepTimerSet(quarter));
+      rig.async.elapse(const Duration(minutes: 16));
+      rig.add(const ListeningEvent.open(2, play: true));
+      expect(rig.data.sleepTimer, isNull);
+      expect(rig.narrator.pausesAfterSentence, isFalse);
+      rig
+        ..sounds()
+        ..ends(2);
+      expect(rig.at, (8, NarrationStatus.playing));
+    });
+
+    listening('goes along to another book with the time that is left', (rig) {
+      rig
+        ..playBook()
+        ..add(const ListeningEvent.sleepTimerSet(quarter));
+      rig.async.elapse(const Duration(minutes: 10));
+      rig
+        ..add(const ListeningEvent.open(2, play: true))
+        ..sounds();
+      expect(rig.data.sleepTimer, quarter);
+      rig.async.elapse(const Duration(minutes: 4));
+      expect(rig.narrator.pausesAfterSentence, isFalse);
+      rig.async.elapse(const Duration(minutes: 2));
+      expect(rig.narrator.pausesAfterSentence, isTrue);
+    });
+
+    listening('counts a last sentence that cannot be spoken as read', place: 3, (rig) {
+      rig
+        ..add(const ListeningEvent.voicesChanged(_voices))
+        ..add(const ListeningEvent.open(1))
+        ..add(const ListeningEvent.sleepTimerSet(SleepAtChapterEnd()))
+        ..add(const ListeningEvent.play())
+        ..ends();
+      expect(rig.at, (4, NarrationStatus.paused));
+      expect(rig.data.sleepTimer, isNull);
+    });
+
+    listening('keeps its order through another voice and a pause by the system', place: 3, (rig) {
+      rig
+        ..playBook()
+        ..add(const ListeningEvent.sleepTimerSet(SleepAtChapterEnd()))
+        ..add(const ListeningEvent.voiceChanged(8));
+      expect(rig.narrator.count('pauseAfterSentence'), 1);
+      rig.narrator.holdFromOutside();
+      rig.async.flushMicrotasks();
+      expect(rig.data.sleepTimer, const SleepAtChapterEnd());
+      rig.add(const ListeningEvent.play());
+      expectLastSentenceRead(rig);
     });
 
     listening('does not run into the next chapter when its last sentence was too short', place: 2, (
@@ -656,10 +768,23 @@ void main() {
       rig
         ..playBook()
         ..add(const ListeningEvent.sleepTimerSet(SleepAtChapterEnd()))
-        ..add(const ListeningEvent.sleepTimerSet(null))
-        ..sounds()
-        ..ends();
+        ..add(const ListeningEvent.sleepTimerSet(null));
+      expect(rig.narrator.pausesAfterSentence, isFalse);
+      rig.ends();
       expect(rig.at, (4, NarrationStatus.playing));
+      // And it was not read again.
+      expect(rig.narrator.heard, [3]);
+      expect(rig.narrator.calls, isNot(contains('jumpTo 3')));
+    });
+
+    listening('switched off when the voice has just stopped leaves it so', place: 3, (rig) {
+      rig
+        ..playBook()
+        ..add(const ListeningEvent.sleepTimerSet(SleepAtChapterEnd()));
+      rig.narrator.end();
+      rig.add(const ListeningEvent.sleepTimerSet(null));
+      expect(rig.at, (4, NarrationStatus.paused));
+      expect(rig.data.sleepTimer, isNull);
     });
 
     listening('waits for a call to end', place: 3, (rig) {
@@ -670,9 +795,8 @@ void main() {
       expect(rig.data.sleepTimer, const SleepAtChapterEnd());
       rig
         ..interrupt(SoundInterruption.over)
-        ..sounds();
-      rig.async.elapse(const Duration(seconds: 1));
-      rig.ends();
+        ..sounds()
+        ..ends();
       expect(rig.at, (4, NarrationStatus.paused));
       expect(rig.data.sleepTimer, isNull);
     });

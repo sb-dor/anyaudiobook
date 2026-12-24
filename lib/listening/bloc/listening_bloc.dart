@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:anyaudiobook/listening/data/listening_repository.dart';
 import 'package:anyaudiobook/listening/data/place_writer.dart';
 import 'package:anyaudiobook/listening/models/listening_book.dart';
-import 'package:anyaudiobook/listening/models/sleep_countdown.dart';
 import 'package:anyaudiobook/listening/models/sleep_timer.dart';
+import 'package:anyaudiobook/listening/models/sleep_watch.dart';
 import 'package:anyaudiobook/narration/data/book_narrator.dart';
 import 'package:anyaudiobook/narration/data/media_controls.dart';
 import 'package:anyaudiobook/narration/data/sound_session.dart';
@@ -131,7 +131,7 @@ abstract class ListeningData with _$ListeningData {
   );
 
   /// Whether the listener has asked for the voice, also while a sentence is being prepared.
-  bool get isPlaying => status == NarrationStatus.playing || status == NarrationStatus.preparing;
+  bool get isPlaying => _isWanted(status);
 }
 
 /// States of [ListeningBloc].
@@ -153,14 +153,14 @@ sealed class ListeningState with _$ListeningState {
       Listening$ErrorState;
 }
 
+bool _isWanted(NarrationStatus status) =>
+    status == NarrationStatus.playing || status == NarrationStatus.preparing;
+
 /// Measured with English sentences; the lengths of the book's own ones correct it.
 const double _usualLettersPerSecond = 13;
 
 /// How much speech outweighs the estimate from before.
 const Duration _speechToTrust = Duration(minutes: 1);
-
-/// How long a sentence that was just given to the player may take to sound.
-const Duration _timeToStart = Duration(milliseconds: 400);
 
 /// Listening to a book: for the whole app, as the voice goes on behind every screen.
 ///
@@ -221,12 +221,7 @@ final class ListeningBloc extends Bloc<ListeningEvent, ListeningState> {
   final ISoundSession _sound;
   late final List<StreamSubscription<void>> _subscriptions;
   late final PlaceWriter _places = PlaceWriter(save: _repository.savePlace, onError: addError);
-  late final SleepCountdown _countdown = SleepCountdown(
-    onOver: () => add(const ListeningEvent.sleepDue()),
-  );
-
-  /// Runs while a sentence starts to sound that the sleep timer has to stop after.
-  Timer? _starting;
+  late final SleepWatch _sleep = SleepWatch(onDue: () => add(const ListeningEvent.sleepDue()));
 
   /// Opens a book.
   Future<void> _listening$OpenEvent(
@@ -394,19 +389,14 @@ final class ListeningBloc extends Bloc<ListeningEvent, ListeningState> {
     _Listening$SleepTimerSetEvent event,
     Emitter<ListeningState> emit,
   ) async {
-    _starting?.cancel();
-    _countdown.set(switch (event.timer) {
-      SleepAfter(:final duration) => duration,
-      SleepAtChapterEnd() || null => null,
-    });
-    final data = state.data;
-    final set = data.copyWith(sleepTimer: event.timer);
-    if (data.pausesAfterSentence && !_isTimeToSleep(set)) {
-      // The narrator forgets the pause only with a jump: the sentence is read again.
-      _narrator.jumpTo(data.sentence);
-      return _follow(set.copyWith(pausesAfterSentence: false), emit);
-    }
-    _follow(set, emit);
+    _sleep.set(event.timer);
+    final data = state.data.copyWith(sleepTimer: event.timer);
+    final book = data.book;
+    if (book == null || !data.pausesAfterSentence) return _follow(data, emit);
+    if (_sleep.isDue(event.timer, book, data.sentence)) return _follow(data, emit);
+    // Playing goes on, and the narrator forgets the pause. If it has paused just now, that stays.
+    if (_isWanted(_narrator.state.status)) _narrator.play();
+    _follow(data.copyWith(pausesAfterSentence: false), emit);
   }
 
   /// Closes the book.
@@ -416,7 +406,7 @@ final class ListeningBloc extends Bloc<ListeningEvent, ListeningState> {
   ) async {
     final book = state.data.book;
     if (book == null || (event.bookId ?? book.id) != book.id) return;
-    _countdown.set(null);
+    _sleep.set(null);
     emit(ListeningState.idle(data: _letGo().copyWith(sleepTimer: null)));
     await _sound.release(SoundUser.book);
   }
@@ -485,7 +475,7 @@ final class ListeningBloc extends Bloc<ListeningEvent, ListeningState> {
     // Refused, a book that waits for the end of a call waits on.
     if (!await _sound.take(SoundUser.book)) return;
     _narrator.play();
-    _follow(data.copyWith(goesOnAfterCall: false), emit);
+    _follow(data.copyWith(goesOnAfterCall: false, pausesAfterSentence: false), emit);
   }
 
   void _pause(Emitter<ListeningState> emit) {
@@ -493,8 +483,8 @@ final class ListeningBloc extends Bloc<ListeningEvent, ListeningState> {
     if (data.book == null) return;
     _narrator.pause();
     // The time was up. Listening again, perhaps the next day, is a new beginning.
-    final slept = _countdown.isOver;
-    if (slept) _countdown.set(null);
+    final slept = _sleep.isTimeUp;
+    if (slept) _sleep.set(null);
     _follow(
       data.copyWith(
         goesOnAfterCall: false,
@@ -517,7 +507,7 @@ final class ListeningBloc extends Bloc<ListeningEvent, ListeningState> {
   void _jump(int sentence, Emitter<ListeningState> emit) {
     if (state.data.book == null) return;
     _narrator.jumpTo(sentence);
-    // The narrator has forgotten the pause: it is told again when the new sentence sounds.
+    // The narrator has forgotten the pause, and is told again if it is still time.
     _follow(state.data.copyWith(pausesAfterSentence: false), emit, jumped: true);
   }
 
@@ -545,63 +535,45 @@ final class ListeningBloc extends Bloc<ListeningEvent, ListeningState> {
         (!data.isPlaying && next.isPlaying)) {
       _places.write(book.id, sentence, finished: finished);
     }
-    // By itself, and not because of a jump.
-    final leftChapter =
-        !jumped &&
-        data.isPlaying &&
-        sentence > data.sentence &&
-        book.chapterOf(sentence) != book.chapterOf(data.sentence);
-    next = _sleepLookedAt(next, leftChapter: leftChapter, wasPlaying: data.status == status);
+    next = _sleepLookedAt(next, book, from: data, jumped: jumped);
     next = next.copyWith(onLockScreen: next.onLockScreen || next.isPlaying);
     _showOnLockScreen(next);
     if (_sounds(state.data) && !_sounds(next)) _sound.standBy(SoundUser.book);
     return next;
   }
 
-  /// [data] after the sleep timer has had its say. [wasPlaying] tells that the sentence is not one
-  /// that was only just given to the player.
+  /// [data] after the sleep timer has had its say. [from] is where the voice was before.
   ListeningData _sleepLookedAt(
-    ListeningData data, {
-    required bool leftChapter,
-    required bool wasPlaying,
+    ListeningData data,
+    ListeningBook book, {
+    required ListeningData from,
+    required bool jumped,
   }) {
-    if (data.status != NarrationStatus.playing) _countdown.hold();
-    if (!data.isPlaying) {
-      _starting?.cancel();
-      if (!data.pausesAfterSentence) return data;
-      // The narrator has paused as it was told.
-      return _asleep(data);
+    final step = _sleep.look(
+      timer: data.sleepTimer,
+      isTold: data.pausesAfterSentence,
+      book: book,
+      from: NarrationState(sentence: from.sentence, status: from.status),
+      now: NarrationState(sentence: data.sentence, status: data.status),
+      jumped: jumped,
+    );
+    switch (step) {
+      case SleepStep.wait:
+        return data;
+      case SleepStep.lastSentence:
+        _narrator.pauseAfterSentence();
+        return data.copyWith(pausesAfterSentence: true);
+      case SleepStep.stop:
+        _narrator.pause();
+      case SleepStep.asleep:
     }
-    if (data.pausesAfterSentence || data.sleepTimer == null) return data;
-    if (leftChapter && data.sleepTimer is SleepAtChapterEnd) {
-      // Its last sentence could not be spoken, or was over before it was seen to sound.
-      _narrator.pause();
-      return _asleep(data.copyWith(status: NarrationStatus.paused));
-    }
-    if (data.status != NarrationStatus.playing) return data;
-    _countdown.run();
-    if (!_isTimeToSleep(data)) return data;
-    _starting?.cancel();
-    if (!wasPlaying) {
-      // Told before the sentence sounds, the narrator would pause at once.
-      _starting = Timer(_timeToStart, () => add(const ListeningEvent.sleepDue()));
-      return data;
-    }
-    _narrator.pauseAfterSentence();
-    return data.copyWith(pausesAfterSentence: true);
+    _sleep.set(null);
+    return data.copyWith(
+      status: _narrator.state.status,
+      sleepTimer: null,
+      pausesAfterSentence: false,
+    );
   }
-
-  ListeningData _asleep(ListeningData data) {
-    _countdown.set(null);
-    return data.copyWith(sleepTimer: null, pausesAfterSentence: false);
-  }
-
-  /// Whether the voice is to stop after the sentence it reads.
-  bool _isTimeToSleep(ListeningData data) => switch (data.sleepTimer) {
-    SleepAfter() => _countdown.isOver,
-    SleepAtChapterEnd() => data.book?.endsChapter(data.sentence) ?? false,
-    null => false,
-  };
 
   /// Whether the book has the sound of the device, or waits for it during a call.
   bool _sounds(ListeningData data) => data.isPlaying || data.goesOnAfterCall;
@@ -609,14 +581,16 @@ final class ListeningBloc extends Bloc<ListeningEvent, ListeningState> {
   /// Silences the open book and saves its place. The data is that of no book.
   ListeningData _letGo() {
     final data = _followed(state.data);
-    _starting?.cancel();
-    _countdown.hold();
+    _sleep.hold();
+    // Then the next book is a new beginning.
+    final isTimeUp = _sleep.isTimeUp;
+    if (isTimeUp) _sleep.set(null);
     _narrator.open(sentences: const <String>[], at: 0, voice: 0, language: 'na', speed: data.speed);
     final none = data.copyWith(
       book: null,
       sentence: 0,
       status: NarrationStatus.paused,
-      sleepTimer: data.sleepTimer is SleepAfter ? data.sleepTimer : null,
+      sleepTimer: data.sleepTimer is SleepAfter && !isTimeUp ? data.sleepTimer : null,
       goesOnAfterCall: false,
       pausesAfterSentence: false,
       onLockScreen: false,
@@ -654,8 +628,7 @@ final class ListeningBloc extends Bloc<ListeningEvent, ListeningState> {
   /// the database is closed after this.
   @override
   Future<void> close() async {
-    _starting?.cancel();
-    _countdown.hold();
+    _sleep.hold();
     for (final subscription in _subscriptions) {
       unawaited(subscription.cancel());
     }
