@@ -5,118 +5,16 @@ import 'package:anyaudiobook/voice_download/data/file_downloader.dart';
 import 'package:background_downloader/background_downloader.dart' as bd;
 import 'package:flutter_test/flutter_test.dart';
 
-/// The package as the downloader sees it: what it is asked, and what a test lets it tell.
-class _FakePackage extends Fake implements bd.FileDownloader {
-  /// What was asked, in order: `enqueue`, `resume`, `pause`, `cancel`, `reset`.
-  final List<String> calls = <String>[];
-  final List<bd.DownloadTask> enqueued = <bd.DownloadTask>[];
-
-  /// The tasks it has that run or wait, and those that can go on.
-  final Set<String> active = <String>{};
-  final Set<String> resumable = <String>{};
-
-  /// Whether the word of a pause comes before the answer to it, as for a file that still queues.
-  bool tellsPauseFirst = false;
-
-  /// Whether a pause takes at once; a task that waits for its next try cannot be paused.
-  bool pauses = true;
-
-  Object? configured;
-
-  late bd.TaskStatusCallback _onStatus;
-  late bd.TaskProgressCallback _onProgress;
-
-  @override
-  bd.FileDownloader registerCallbacks({
-    String group = 'default',
-    bd.TaskStatusCallback? taskStatusCallback,
-    bd.TaskProgressCallback? taskProgressCallback,
-    bd.TaskNotificationTapCallback? taskNotificationTapCallback,
-  }) {
-    _onStatus = taskStatusCallback!;
-    _onProgress = taskProgressCallback!;
-    return this;
-  }
-
-  @override
-  Future<List<(String, String)>> configure({
-    Object? globalConfig,
-    Object? androidConfig,
-    Object? iOSConfig,
-    Object? desktopConfig,
-  }) async {
-    configured = (globalConfig, iOSConfig);
-    return <(String, String)>[];
-  }
-
-  @override
-  Future<void> resumeFromBackground() async {}
-
-  @override
-  Future<bool> enqueue(bd.Task task) async {
-    calls.add('enqueue');
-    enqueued.add(task as bd.DownloadTask);
-    active.add(task.taskId);
-    return true;
-  }
-
-  @override
-  Future<bool> resume(bd.Task task) async {
-    if (!resumable.remove(task.taskId)) return false;
-    calls.add('resume');
-    active.add(task.taskId);
-    return true;
-  }
-
-  @override
-  Future<bd.Task?> taskForId(String taskId) async =>
-      active.contains(taskId) ? bd.DownloadTask(taskId: taskId, url: 'https://voices.test') : null;
-
-  @override
-  Future<bool> pause(bd.Task task) async {
-    calls.add('pause');
-    if (!pauses || !active.remove(task.taskId)) return false;
-    resumable.add(task.taskId);
-    if (tellsPauseFirst) tell(bd.TaskStatus.paused);
-    return true;
-  }
-
-  @override
-  Future<bool> cancelTaskWithId(String taskId) async {
-    calls.add('cancel');
-    active.remove(taskId);
-    resumable.remove(taskId);
-    return true;
-  }
-
-  @override
-  Future<int> reset({String group = 'default'}) async {
-    calls.add('reset');
-    final count = active.length + resumable.length;
-    active.clear();
-    resumable.clear();
-    return count;
-  }
-
-  void tell(bd.TaskStatus status, [bd.TaskException? exception]) {
-    if (status.isFinalState) active.remove(_id);
-    _onStatus(bd.TaskStatusUpdate(_task, status, exception));
-  }
-
-  void tellProgress(double progress) => _onProgress(bd.TaskProgressUpdate(_task, progress));
-
-  static const String _id = 'voices/one.bin';
-  static final bd.DownloadTask _task = bd.DownloadTask(taskId: _id, url: 'https://voices.test');
-}
+import '../helpers/fake_background_package.dart';
 
 void main() {
   late Directory support;
-  late _FakePackage package;
+  late FakeBackgroundPackage package;
   late BackgroundFileDownloader downloader;
 
   setUp(() {
     support = Directory.systemTemp.createTempSync('file_downloader_test');
-    package = _FakePackage();
+    package = FakeBackgroundPackage();
     downloader = BackgroundFileDownloader(
       supportDirectory: support.path,
       partialFolder: 'voices/partial',
@@ -252,7 +150,7 @@ void main() {
     await downloader.pause();
     package
       ..resumable.clear()
-      ..tell(bd.TaskStatus.failed, bd.TaskResumeException('cannot resume'));
+      ..tell(bd.TaskStatus.failed, exception: bd.TaskResumeException('cannot resume'));
     await pumpEventQueue();
     expect(told, isEmpty);
     await downloader.resume();
@@ -266,17 +164,30 @@ void main() {
   ]) {
     test('a file that cannot go on after ${refusal.exceptionType} starts again, once', () async {
       final told = await start();
-      package.tell(bd.TaskStatus.failed, refusal);
+      package.tell(bd.TaskStatus.failed, exception: refusal);
       await pumpEventQueue();
       expect(package.calls, <String>['enqueue', 'cancel', 'enqueue']);
       expect(told, isEmpty);
 
-      package.tell(bd.TaskStatus.failed, refusal);
+      package.tell(bd.TaskStatus.failed, exception: refusal);
       await pumpEventQueue();
       expect(package.calls, hasLength(3));
       expect(told, <Object>[isA<FileDownloadException>(), 'done']);
     });
   }
+
+  test('an address that is over again after something has arrived is given up again', () async {
+    // On iOS, two pauses of more than an hour in one run of the app.
+    final told = await start();
+    for (var pauses = 0; pauses < 2; pauses++) {
+      package
+        ..tellProgress(.5)
+        ..tell(bd.TaskStatus.failed, exception: bd.TaskHttpException('Forbidden', 403));
+      await pumpEventQueue();
+    }
+    expect(package.calls, <String>['enqueue', 'cancel', 'enqueue', 'cancel', 'enqueue']);
+    expect(told, <Object>[.5, .5]);
+  });
 
   for (final (exception, expected) in <(bd.TaskException, Matcher)>[
     (
@@ -297,7 +208,7 @@ void main() {
   ]) {
     test('${exception.exceptionType} "${exception.description}" is told as it is', () async {
       final told = await start();
-      package.tell(bd.TaskStatus.failed, exception);
+      package.tell(bd.TaskStatus.failed, exception: exception);
       await pumpEventQueue();
       expect(told, <Object>[expected, 'done']);
     });
@@ -311,7 +222,7 @@ void main() {
     expect(package.calls, <String>['enqueue', 'reset']);
 
     final next = await start();
-    package._onStatus(bd.TaskStatusUpdate(_FakePackage._task, bd.TaskStatus.canceled));
+    package.tell(bd.TaskStatus.canceled);
     await pumpEventQueue();
     expect(next, isEmpty);
     expect(package.calls, <String>['enqueue', 'reset', 'enqueue']);

@@ -80,12 +80,14 @@ const String _paused = 'paused';
 
 /// [IVoiceDownloadRepository] over a folder of the app and its preferences.
 final class VoiceDownloadRepositoryImpl implements IVoiceDownloadRepository {
+  /// [files] and [hash], which gives the SHA-256 of the file at a path, are for tests.
   const VoiceDownloadRepositoryImpl({
     required this._downloader,
     required this._preferences,
     required this._supportDirectory,
     required this._baseUrl,
     this._files = voiceFiles,
+    this._hash = hashOfFile,
   });
 
   final IFileDownloader _downloader;
@@ -93,6 +95,7 @@ final class VoiceDownloadRepositoryImpl implements IVoiceDownloadRepository {
   final String _supportDirectory;
   final String _baseUrl;
   final List<VoiceFile> _files;
+  final Future<String> Function(String path) _hash;
 
   @override
   Future<String?> readyDirectory() => _hidingPaths(() async {
@@ -127,6 +130,8 @@ final class VoiceDownloadRepositoryImpl implements IVoiceDownloadRepository {
 
   Future<void> _run(_DownloadRun run) async {
     try {
+      // Before anything is waited for: a pause that comes right after this must win.
+      unawaited(_downloader.resume());
       await _preferences.setString(_markKey, _running);
       final missing = <VoiceFile>[];
       for (final file in _files) {
@@ -150,17 +155,15 @@ final class VoiceDownloadRepositoryImpl implements IVoiceDownloadRepository {
       await _delete(Directory('$_supportDirectory/$partialVoicesFolder'));
     } on Object catch (error, stackTrace) {
       if (run.isStopped) return;
+      // The others wait for the next start. Before the listening ends and the failure is told: a new
+      // start that comes after it must win.
+      unawaited(_downloader.pause());
       await run.stop();
       // The next start would fetch the wrong file for nothing.
       if (error case VoiceDownloadException(problem: VoiceDownloadProblem.damaged)) {
         await _forgetDownload();
       }
       run.controller.addError(_translated(error), stackTrace);
-      try {
-        await _downloader.pause();
-      } on Object catch (error, stackTrace) {
-        run.controller.addError(error, stackTrace);
-      }
     } finally {
       unawaited(run.controller.close());
     }
@@ -168,9 +171,20 @@ final class VoiceDownloadRepositoryImpl implements IVoiceDownloadRepository {
 
   /// Fetches [file], a second time when the first one is wrong.
   Future<void> _fetch(VoiceFile file, _DownloadRun run) async {
-    for (var attempt = 1; attempt <= 2; attempt++) {
+    for (var fetched = 0; ; fetched++) {
+      // Right before the deleting, also the first time: the system may have finished the file since
+      // the look at all of them.
+      final isRight = await _isRight(file);
+      if (run.isStopped) return;
+      if (isRight) {
+        run.checked(file);
+        return _tell(run);
+      }
+      if (fetched > 0) run.lost(file);
       // A wrong or a short one may stand there.
       await _delete(_place(file));
+      if (run.isStopped) return;
+      if (fetched == 2) throw const VoiceDownloadException(VoiceDownloadProblem.damaged);
       final arrival = _downloader.download(
         Uri.parse('$_baseUrl/${file.name}'),
         to: '$_folder/${file.name}',
@@ -180,14 +194,7 @@ final class VoiceDownloadRepositoryImpl implements IVoiceDownloadRepository {
         unawaited(_tell(run));
       });
       if (run.isStopped) return;
-      if (await _isRight(file)) {
-        run.checked(file);
-        return _tell(run);
-      }
-      run.lost(file);
     }
-    await _delete(_place(file));
-    throw const VoiceDownloadException(VoiceDownloadProblem.damaged);
   }
 
   /// Tells the count and stores it now and then.
@@ -238,14 +245,15 @@ final class VoiceDownloadRepositoryImpl implements IVoiceDownloadRepository {
     final key = '$_checkedKey${file.name}';
     final check = '${file.sha256} ${stat.size} ${stat.modified.millisecondsSinceEpoch}';
     if (_preferences.get(key) == check) return true;
-    if (await _hashOf(path) != file.sha256) return false;
+    if (await _hash(path) != file.sha256) return false;
     await _preferences.setString(key, check);
     return true;
   }
 }
 
-/// Static, so that nothing of the repository goes to the other isolate with it.
-Future<String> _hashOf(String path) =>
+/// The SHA-256 of the file at [path], in hexadecimal digits. Outside the repository, so that nothing
+/// of it goes to the other isolate.
+Future<String> hashOfFile(String path) =>
     Isolate.run(() async => '${await sha256.bind(File(path).openRead()).first}');
 
 Future<void> _delete(FileSystemEntity entity) async {

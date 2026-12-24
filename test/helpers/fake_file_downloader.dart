@@ -23,6 +23,13 @@ class FakeFileDownloader implements IFileDownloader {
       <String, StreamController<FileProgress>>{};
   final Map<String, String> _places = <String, String>{};
 
+  final Map<int, Completer<void>> _waiting = <int, Completer<void>>{};
+
+  /// Waits until [count] files have been asked for in all.
+  Future<void> asked(int count) => requested.length >= count
+      ? Future<void>.value()
+      : _waiting.putIfAbsent(count, Completer<void>.new).future;
+
   /// The names of the files that are on their way and listened to.
   Iterable<String> get arriving => _arriving.keys;
 
@@ -39,6 +46,7 @@ class FakeFileDownloader implements IFileDownloader {
     controller.onCancel = () {
       if (_arriving[name] == controller) _arriving.remove(name);
     };
+    _waiting.remove(requested.length)?.complete();
     return controller.stream;
   }
 
