@@ -43,11 +43,15 @@ final class SoundSession implements ISoundSession {
   SoundSession({
     required this._onError,
     @visibleForTesting Future<AudioSession> Function() open = _instance,
+    @visibleForTesting this._isInCall = _isPhoneInCall,
   }) {
     _session = _setUp(open);
   }
 
   final void Function(Object error, StackTrace stackTrace) _onError;
+
+  /// Asked on Android only.
+  final Future<bool> Function() _isInCall;
 
   /// `null` when it could not be set up: then the players do as they like.
   late final Future<AudioSession?> _session;
@@ -64,6 +68,9 @@ final class SoundSession implements ISoundSession {
   bool _isInterrupted = false;
 
   static Future<AudioSession> _instance() => AudioSession.instance;
+
+  static Future<bool> _isPhoneInCall() async =>
+      await AndroidAudioManager().getMode() != AndroidAudioHardwareMode.normal;
 
   Future<AudioSession?> _setUp(Future<AudioSession> Function() open) async {
     try {
@@ -95,21 +102,43 @@ final class SoundSession implements ISoundSession {
 
   @override
   Future<bool> take(SoundUser user) async {
-    _users.add(user);
+    final isNew = _users.add(user);
     _isTaken = true;
     final session = await _session;
     if (session == null) return true;
-    // On Android the package asks the system only once until the sound is given back, and says yes
-    // to every later request, even in a call.
-    if (_isInterrupted && _isAndroid) await _giveBack(session);
-    final granted = await _ask(session);
-    if (granted) {
-      _isInterrupted = false;
-    } else {
-      _users.remove(user);
-      if (_isAndroid) await _giveBack(session);
+    final wasInterrupted = _isInterrupted;
+    if (wasInterrupted && _isAndroid) {
+      if (await _hasCall()) {
+        // To ask again is to give up the place in the queue: nobody would tell of the call's end.
+        if (isNew) _users.remove(user);
+        return false;
+      }
+      // The package asks the system only once until the sound is given back, and says yes to every
+      // later request, even while another app has it.
+      await _giveBack(session);
     }
-    return granted;
+    if (await _ask(session)) {
+      _isInterrupted = false;
+      return true;
+    }
+    if (_isAndroid) {
+      _users.remove(user);
+      _isInterrupted = false;
+      await _giveBack(session);
+      if (wasInterrupted) _interruptions.add(SoundInterruption.lost);
+    } else if (isNew) {
+      _users.remove(user);
+    }
+    return false;
+  }
+
+  Future<bool> _hasCall() async {
+    try {
+      return await _isInCall();
+    } on Object catch (error, stackTrace) {
+      _onError(error, stackTrace);
+      return false;
+    }
   }
 
   Future<bool> _ask(AudioSession session) async {

@@ -416,7 +416,7 @@ void main() {
       expect(rig.at, (0, NarrationStatus.paused));
     });
 
-    listening('refuses the sound: the book stays paused', (rig) {
+    listening('refuses the sound: the book still goes on after it', (rig) {
       rig.playBook();
       rig.sound.free = false;
       rig
@@ -424,6 +424,21 @@ void main() {
         ..add(const ListeningEvent.play());
       expect(rig.at, (0, NarrationStatus.paused));
       expect(rig.narrator.count('play'), 1);
+      expect(rig.controls.shown?.playing, isTrue);
+      rig.sound.free = true;
+      rig.interrupt(SoundInterruption.over);
+      expect(rig.at, (0, NarrationStatus.preparing));
+    });
+
+    listening('refuses the sound: a paused book stays paused', (rig) {
+      rig
+        ..playBook()
+        ..add(const ListeningEvent.pause());
+      rig.sound.free = false;
+      rig
+        ..add(const ListeningEvent.play())
+        ..interrupt(SoundInterruption.over);
+      expect(rig.at, (0, NarrationStatus.paused));
       expect(rig.controls.shown?.playing, isFalse);
     });
 

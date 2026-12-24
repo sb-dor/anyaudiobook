@@ -482,7 +482,9 @@ final class ListeningBloc extends Bloc<ListeningEvent, ListeningState> {
     final data = state.data;
     if (data.book == null || !data.hasVoices || data.isPlaying) return;
     // Before the first sentence is ready: a call is told only to who has the sound.
-    if (await _sound.take(SoundUser.book)) _narrator.play();
+    // Refused, a book that waits for the end of a call waits on.
+    if (!await _sound.take(SoundUser.book)) return;
+    _narrator.play();
     _follow(data.copyWith(goesOnAfterCall: false), emit);
   }
 

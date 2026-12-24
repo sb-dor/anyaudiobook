@@ -53,11 +53,16 @@ void main() {
   late SoundSession session;
   late List<Object> errors;
   late List<SoundInterruption> told;
+  late bool inCall;
 
   Future<void> open(TargetPlatform platform) async {
     debugDefaultTargetPlatformOverride = platform;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    session = SoundSession(open: () async => device, onError: (error, _) => errors.add(error));
+    session = SoundSession(
+      open: () async => device,
+      isInCall: () async => inCall,
+      onError: (error, _) => errors.add(error),
+    );
     session.interruptions.listen(told.add);
     await pumpEventQueue();
   }
@@ -66,6 +71,7 @@ void main() {
     device = _FakeAudioSession();
     errors = <Object>[];
     told = <SoundInterruption>[];
+    inCall = false;
   });
 
   Future<void> interrupt(AudioInterruptionType type, {required bool begin}) async {
@@ -136,7 +142,25 @@ void main() {
     expect(told, [SoundInterruption.lost]);
   });
 
-  test('on Android is asked for anew during a call, as the package would not', () async {
+  test('on Android is not asked for in a call, or its end would not be told', () async {
+    await open(TargetPlatform.android);
+    await session.take(SoundUser.book);
+    await interrupt(AudioInterruptionType.pause, begin: true);
+    device.calls.clear();
+    inCall = true;
+    expect(await session.take(SoundUser.book), isFalse);
+    // The book still waits: a sample that cannot sound does not give the sound back.
+    expect(await session.take(SoundUser.sample), isFalse);
+    await session.release(SoundUser.sample);
+    expect(device.calls, isEmpty);
+
+    inCall = false;
+    await interrupt(AudioInterruptionType.pause, begin: false);
+    expect(told, [SoundInterruption.began, SoundInterruption.over]);
+    expect(await session.take(SoundUser.book), isTrue);
+  });
+
+  test('on Android is asked for anew when another app has it, as the package would not', () async {
     await open(TargetPlatform.android);
     await session.take(SoundUser.book);
     await interrupt(AudioInterruptionType.pause, begin: true);
@@ -146,6 +170,9 @@ void main() {
     expect(await session.take(SoundUser.book), isFalse);
     // The last one: or the package would say yes to the next request without asking.
     expect([for (final call in device.calls) call.split(',').first], ['false', 'true', 'false']);
+    // Nobody will tell that the sound is back.
+    await pumpEventQueue();
+    expect(told, [SoundInterruption.began, SoundInterruption.lost]);
 
     device
       ..calls.clear()
