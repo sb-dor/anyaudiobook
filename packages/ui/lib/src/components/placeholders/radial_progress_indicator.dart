@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:ui/src/theme/theme.dart';
 
 /// {@template radial_progress_indicator}
 /// RadialProgressIndicator widget
@@ -48,9 +49,7 @@ class _RadialProgressIndicatorState extends State<RadialProgressIndicator>
         child: CustomPaint(
           painter: _RadialProgressIndicatorPainter(
             animation: _curvedAnimation,
-            color:
-                Theme.of(context).tabBarTheme.indicatorColor ??
-                Theme.of(context).colorScheme.secondary,
+            color: context.colors.ink,
           ),
           child: Center(child: widget.child),
         ),
@@ -60,7 +59,7 @@ class _RadialProgressIndicatorState extends State<RadialProgressIndicator>
 }
 
 class _RadialProgressIndicatorPainter extends CustomPainter {
-  _RadialProgressIndicatorPainter({required Animation<double> animation, Color color = Colors.blue})
+  _RadialProgressIndicatorPainter({required Animation<double> animation, required Color color})
     : _animation = animation,
       _arcPaint = Paint()
         ..strokeCap = StrokeCap.round

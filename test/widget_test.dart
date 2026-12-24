@@ -4,6 +4,7 @@ import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/home/widgets/home_screen.dart';
 import 'package:anyaudiobook/initialization/models/dependencies.dart';
 import 'package:anyaudiobook/initialization/widget/app.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -48,6 +49,25 @@ void main() {
       expect(MediaQuery.textScalerOf(context).scale(10), 10 * app);
     });
   }
+
+  testWidgets('the licence page lists both font licences', (tester) async {
+    LicenseRegistry.reset();
+    addTearDown(LicenseRegistry.reset);
+    registerFontLicenses();
+
+    final entries = await tester.runAsync(() => LicenseRegistry.licenses.toList());
+
+    final texts = {
+      for (final entry in entries!)
+        entry.packages.single: entry.paragraphs.map((paragraph) => paragraph.text).join('\n'),
+    };
+    for (final (font, copyright) in const [
+      ('Onest', 'The Onest Project Authors'),
+      ('Literata', 'The Literata Project Authors'),
+    ]) {
+      expect(texts[font], allOf(contains(copyright), contains('SIL OPEN FONT LICENSE')));
+    }
+  });
 
   testWidgets('both fonts ship with the app', (tester) async {
     final manifest = await tester.runAsync(() => rootBundle.loadString('FontManifest.json'));

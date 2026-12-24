@@ -60,7 +60,7 @@ class _Segment extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final colors = context.colors;
     final radius = BorderRadius.circular(12);
     return MergeSemantics(
       child: Semantics(
@@ -74,10 +74,7 @@ class _Segment extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 2),
             child: Ink(
-              decoration: BoxDecoration(
-                color: selected ? theme.colorScheme.primary : null,
-                borderRadius: radius,
-              ),
+              decoration: BoxDecoration(color: selected ? colors.ink : null, borderRadius: radius),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 44),
                 child: Padding(
@@ -88,11 +85,11 @@ class _Segment extends StatelessWidget {
                     child: Text(
                       label,
                       textAlign: TextAlign.center,
-                      style: theme.textTheme.labelLarge?.copyWith(
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                         letterSpacing: 0,
-                        color: selected ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface,
+                        color: selected ? colors.surface : colors.ink,
                       ),
                     ),
                   ),

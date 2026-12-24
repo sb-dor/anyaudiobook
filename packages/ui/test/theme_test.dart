@@ -31,6 +31,22 @@ Future<void> _loadFont(String name) async {
   )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
 }
 
+/// The colours of everything [finder]'s render object paints, as 32-bit values: a `Paint` rounds
+/// the components of a [Color].
+Set<int> _paintedColors(WidgetTester tester, Finder finder) {
+  final colors = <int>{};
+  expect(
+    finder,
+    paints..everything((method, arguments) {
+      for (final argument in arguments) {
+        if (argument is Paint) colors.add(argument.color.toARGB32());
+      }
+      return true;
+    }),
+  );
+  return colors;
+}
+
 double _textWidth(String family, FontWeight weight) {
   final painter = TextPainter(
     text: TextSpan(
@@ -103,6 +119,72 @@ void main() {
         expect(theme.colorScheme.surface, colors.surface);
         expect(theme.colorScheme.onSurface, colors.ink);
         expect(theme.textTheme.bodyMedium?.fontFamily, 'packages/ui/Onest');
+      });
+    });
+  }
+
+  for (final (name, theme) in <(String, ThemeData)>[
+    ('day', AppThemeData.light()),
+    ('night', AppThemeData.dark()),
+  ]) {
+    group('$name Material defaults', () {
+      final colors = theme.extension<AppColors>()!;
+
+      for (final (widget, child) in <(String, Widget)>[
+        ('progress bar', const LinearProgressIndicator(value: .5)),
+        ('slider', Slider(value: .5, onChanged: (_) {})),
+      ]) {
+        testWidgets('the $widget shows its value apart from its track', (tester) async {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: theme,
+              home: Scaffold(body: child),
+            ),
+          );
+
+          final painted = _paintedColors(
+            tester,
+            find.byType(widget == 'slider' ? Slider : LinearProgressIndicator),
+          );
+          expect(painted, containsAll(<int>[colors.ink.toARGB32(), colors.line.toARGB32()]));
+        });
+      }
+
+      test('container roles are apart from the accent and readable', () {
+        final scheme = theme.colorScheme;
+        for (final (container, on) in <(Color, Color)>[
+          (scheme.primaryContainer, scheme.onPrimaryContainer),
+          (scheme.secondaryContainer, scheme.onSecondaryContainer),
+          (scheme.tertiaryContainer, scheme.onTertiaryContainer),
+          (scheme.errorContainer, scheme.onErrorContainer),
+          (scheme.surfaceContainerHighest, scheme.onSurface),
+        ]) {
+          expect(container, isNot(scheme.primary));
+          expect(_contrast(container, on), greaterThanOrEqualTo(4.5), reason: '$container $on');
+        }
+        // A snack bar: ink behind, text and action on it.
+        for (final on in <Color>[scheme.onInverseSurface, scheme.inversePrimary]) {
+          expect(_contrast(scheme.inverseSurface, on), greaterThanOrEqualTo(4.5), reason: '$on');
+        }
+      });
+
+      // Material draws the boundaries of controls with `outline` and dividers with
+      // `outlineVariant`.
+      test('outlines of controls are visible', () {
+        expect(_contrast(theme.colorScheme.outline, colors.surface), greaterThanOrEqualTo(3));
+        expect(theme.colorScheme.outlineVariant, colors.line);
+      });
+
+      testWidgets('the radial progress indicator is ink, as blue belongs to notes', (tester) async {
+        // A scheme with another accent: the colour must come from AppColors.
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme.copyWith(colorScheme: const ColorScheme.light()),
+            home: const Scaffold(body: RadialProgressIndicator()),
+          ),
+        );
+
+        expect(find.byType(RadialProgressIndicator), paints..arc(color: colors.ink));
       });
     });
   }

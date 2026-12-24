@@ -25,6 +25,11 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
+  # The licences of the fonts, shown on the licence page (`registerFontLicenses`).
+  assets:
+    - fonts/Onest-OFL.txt
+    - fonts/Literata-OFL.txt
+
   # Variable fonts under the SIL Open Font License (fonts/*-OFL.txt): one file covers every weight.
   # A style names them with `package: 'ui'` (`AppFonts`).
   fonts:

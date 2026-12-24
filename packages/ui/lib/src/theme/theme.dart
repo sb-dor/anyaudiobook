@@ -22,6 +22,8 @@ final ThemeData _appLightTheme = _theme(
   onPrimary: const Color(0xFFFFFFFF),
   error: const Color(0xFFB3261E),
   onError: const Color(0xFFFFFFFF),
+  errorContainer: const Color(0xFFF9DEDC),
+  onErrorContainer: const Color(0xFF410E0B),
 );
 
 final ThemeData _appDarkTheme = _theme(
@@ -30,6 +32,8 @@ final ThemeData _appDarkTheme = _theme(
   onPrimary: const Color(0xFF15191C),
   error: const Color(0xFFF2B8B5),
   onError: const Color(0xFF601410),
+  errorContainer: const Color(0xFF8C1D18),
+  onErrorContainer: const Color(0xFFF9DEDC),
 );
 
 /// Material widgets read the scheme: ink is the accent, so that neither the voice's yellow nor the
@@ -40,6 +44,8 @@ ThemeData _theme(
   required Color onPrimary,
   required Color error,
   required Color onError,
+  required Color errorContainer,
+  required Color onErrorContainer,
 }) => ThemeData(
   colorScheme: ColorScheme(
     brightness: brightness,
@@ -49,13 +55,33 @@ ThemeData _theme(
     onSecondary: onPrimary,
     error: error,
     onError: onError,
+    // Unset, a container falls back to its accent: a progress track would be as dark as its value.
+    primaryContainer: colors.line,
+    onPrimaryContainer: colors.ink,
+    secondaryContainer: colors.line,
+    onSecondaryContainer: colors.ink,
+    tertiaryContainer: colors.line,
+    onTertiaryContainer: colors.ink,
+    errorContainer: errorContainer,
+    onErrorContainer: onErrorContainer,
     surface: colors.surface,
+    surfaceContainerHighest: colors.line,
     onSurface: colors.ink,
     onSurfaceVariant: colors.muted,
-    outline: colors.line,
+    // Material draws the boundaries of controls with `outline` and dividers with the variant.
+    outline: colors.muted,
     outlineVariant: colors.line,
   ),
   scaffoldBackgroundColor: colors.background,
+  progressIndicatorTheme: ProgressIndicatorThemeData(
+    color: colors.ink,
+    linearTrackColor: colors.line,
+  ),
+  sliderTheme: SliderThemeData(
+    activeTrackColor: colors.ink,
+    inactiveTrackColor: colors.line,
+    thumbColor: colors.ink,
+  ),
   fontFamily: AppFonts.interface,
   package: AppFonts.package,
   extensions: <ThemeExtension<Object?>>[colors],

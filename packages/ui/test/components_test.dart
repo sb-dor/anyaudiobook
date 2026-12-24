@@ -66,6 +66,25 @@ void main() {
       });
     }
 
+    testWidgets('keeps its height on macOS, where Material shrinks controls', (tester) async {
+      final theme = AppThemeData.light().copyWith(
+        platform: TargetPlatform.macOS,
+        visualDensity: VisualDensity.compact,
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      );
+      for (final (button, height) in <(UiButton, double)>[
+        (UiButton.primary(label: 'Start', onPressed: () {}), 56),
+        (UiButton.secondary(label: 'Start', onPressed: () {}), 48),
+        (UiButton.icon(icon: Icons.add, label: 'Start', onPressed: () {}), 48),
+      ]) {
+        await _pump(tester, button, theme: theme);
+        await tester.pumpAndSettle();
+
+        final filled = find.descendant(of: find.byType(UiButton), matching: find.byType(Material));
+        expect(tester.getSize(filled.first).height, height);
+      }
+    });
+
     testWidgets('a long label wraps in a narrow window with large text', (tester) async {
       await _pump(
         tester,
@@ -134,6 +153,16 @@ void main() {
       });
     }
 
+    testWidgets('is decoration to a screen reader', (tester) async {
+      final handle = tester.ensureSemantics();
+      for (final width in <double>[48, 112]) {
+        await pumpCover(tester, width: width);
+
+        expect(find.bySemanticsLabel('Treasure Island'), findsNothing);
+      }
+      handle.dispose();
+    });
+
     testWidgets('a narrow cover has no title', (tester) async {
       await pumpCover(tester, width: 48);
 
@@ -199,6 +228,20 @@ void main() {
       }
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       handle.dispose();
+    });
+
+    testWidgets('takes its colours from AppColors, not from the scheme', (tester) async {
+      final theme = AppThemeData.light().copyWith(colorScheme: const ColorScheme.light());
+      await _pump(tester, segmented(1, (_) {}), theme: theme);
+
+      final fills = [
+        for (final ink in tester.widgetList<Ink>(find.byType(Ink)))
+          (ink.decoration! as BoxDecoration).color,
+      ];
+      expect(fills, [AppColors.light.ink, null]);
+      Color? textColor(String label) => tester.widget<Text>(find.text(label)).style?.color;
+      expect(textColor('Notes'), AppColors.light.surface);
+      expect(textColor('Chapters'), AppColors.light.ink);
     });
 
     testWidgets('fits long names in a narrow window with large text', (tester) async {

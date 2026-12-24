@@ -3,8 +3,11 @@ import 'package:anyaudiobook/_core/widget/app_error.dart';
 import 'package:anyaudiobook/initialization/data/initialization.dart';
 import 'package:anyaudiobook/initialization/widget/app.dart';
 import 'package:flutter/widgets.dart';
+import 'package:ui/ui.dart' show registerFontLicenses;
 
 void main() => appZone(() async {
+  // Here, and not in a startup step: a retried start would add them a second time.
+  registerFontLicenses();
   $initializeApp(
     onSuccess: (dependencies) async => runApp(dependencies.inject(child: const App())),
     // The startup already reported the error.
