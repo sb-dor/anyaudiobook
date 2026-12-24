@@ -13,6 +13,9 @@ const Set<String> _headingNames = <String>{
   'nagłówek 1', 'rubrik 1', 'başlık 1', '标题 1', '見出し 1',
 };
 
+/// The longest line of styles based on one another that is followed.
+const int _maxStyleChain = 20;
+
 /// What holds no text of the book: properties, deleted and moved-away text, and the copy of a
 /// text box kept for old editors.
 const Set<String> _unread = <String>{'pPr', 'rPr', 'del', 'moveFrom', 'Fallback'};
@@ -50,14 +53,31 @@ RawBook readDocx(Uint8List bytes) {
 
 /// The ids of the styles of the first heading level. The ids differ with the language of the
 /// editor; the names and outline levels say what they are.
-Set<String> _headingStyles(MarkupElement? styles) => <String>{
-  'heading1',
-  for (final style in styles?.elements('style') ?? const Iterable<MarkupElement>.empty())
-    if (style.attributes['styleId'] case final String id
-        when _headingNames.contains(style.child('name')?.attributes['val']?.toLowerCase()) ||
-            _isTopOutline(style.child('pPr')))
-      id.toLowerCase(),
-};
+Set<String> _headingStyles(MarkupElement? styles) {
+  final byId = <String, MarkupElement>{
+    for (final style in styles?.elements('style') ?? const Iterable<MarkupElement>.empty())
+      if (style.attributes['styleId'] case final String id) id: style,
+  };
+
+  // A style without a level of its own has that of the style it is based on.
+  bool isHeading(MarkupElement first) {
+    MarkupElement? style = first;
+    for (var steps = 0; style != null && steps < _maxStyleChain; steps++) {
+      if (_headingNames.contains(style.child('name')?.attributes['val']?.toLowerCase()))
+        return true;
+      final level = style.child('pPr')?.child('outlineLvl')?.attributes['val'];
+      if (level != null) return level == '0';
+      style = byId[style.child('basedOn')?.attributes['val']];
+    }
+    return false;
+  }
+
+  return <String>{
+    'heading1',
+    for (final MapEntry(:key, :value) in byId.entries)
+      if (isHeading(value)) key.toLowerCase(),
+  };
+}
 
 bool _isTopOutline(MarkupElement? properties) =>
     properties?.child('outlineLvl')?.attributes['val'] == '0';

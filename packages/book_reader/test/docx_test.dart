@@ -52,6 +52,29 @@ void main() {
       expect(titles(book), ['Один', 'Два', 'Три']);
     });
 
+    test('takes a style based on Heading 1 for one, unless it has its own level', () {
+      const w = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+      String style(String id, String inside) => '<w:style w:styleId="$id">$inside</w:style>';
+      String basedOn(String id) => '<w:basedOn w:val="$id"/>';
+      final bytes = zip({
+        'word/document.xml':
+            '<w:document $w><w:body>'
+            '${paragraph('One', style: 'child')}${paragraph('First.')}'
+            '${paragraph('Two', style: 'grandchild')}${paragraph('Second.')}'
+            '${paragraph('Sub', style: 'lower')}${paragraph('Third.', style: 'loop')}'
+            '</w:body></w:document>',
+        'word/styles.xml':
+            '<w:styles $w>'
+            '${style('h', '<w:name w:val="heading 1"/>')}'
+            '${style('child', basedOn('h'))}'
+            '${style('grandchild', basedOn('child'))}'
+            '${style('lower', '${basedOn('h')}<w:pPr><w:outlineLvl w:val="1"/></w:pPr>')}'
+            '${style('loop', basedOn('loop'))}'
+            '</w:styles>',
+      });
+      expect(titles(read(bytes)), ['One', 'Two']);
+    });
+
     test('joins the runs of a paragraph, keeps tabs, breaks, tables and links', () {
       final book = read(
         docx(
