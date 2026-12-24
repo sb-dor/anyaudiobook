@@ -14,6 +14,7 @@ const Set<String> projectPackages = <String>{
   'telemetry',
   'database',
   'api_client',
+  'book_reader',
 };
 
 /// Whether [error] is expected: the user or the outside world caused it and the UI shows it. It is
