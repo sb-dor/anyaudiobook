@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:book_reader/book_reader.dart';
+import 'package:enough_convert/windows.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'book_files.dart';
@@ -36,6 +37,14 @@ void main() {
         expect(book.language, 'ru');
       });
     }
+
+    test('takes a single-byte text with a few high bytes for no UTF-8', () {
+      final text = '${'He went on. ' * 30}She didn’t mind — not at all.';
+      for (final bytes in [const Windows1252Codec().encode(text), cp1251(text)]) {
+        final book = read(Uint8List.fromList(bytes));
+        expect(sentencesOf(book.chapters.single).last, 'She didn’t mind — not at all.');
+      }
+    });
 
     test('reads Windows-1251 with stray zero bytes', () {
       final book = read(Uint8List.fromList([...cp1251('Он ушёл.'), 0, ...cp1251(' Да.')]));

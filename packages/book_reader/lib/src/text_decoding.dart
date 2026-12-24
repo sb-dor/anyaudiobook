@@ -39,12 +39,23 @@ String? decodeByMark(Uint8List bytes) {
   return null;
 }
 
-/// [bytes] as UTF-8, or as Windows-1251 when more than one in a hundred of its characters are no
-/// UTF-8: a stray byte or a cut last letter leaves a UTF-8 text what it is.
+/// [bytes] as UTF-8, else as Windows-1251.
+///
+/// A stray byte or a cut last letter leaves a UTF-8 text what it is: strays are let through when
+/// they are under one in a hundred characters and fewer than the letters that are good UTF-8 of
+/// several bytes. A single-byte text with a few dashes and quotes has none of those.
 String _utf8OrWindows1251(Uint8List bytes) {
   final text = utf8.decode(bytes, allowMalformed: true);
-  final strays = '\uFFFD'.allMatches(text).length;
-  return strays * 100 <= text.length
+  var strays = 0;
+  var multibyte = 0;
+  for (final unit in text.codeUnits) {
+    if (unit == 0xFFFD) {
+      strays++;
+    } else if (unit > 0x7F) {
+      multibyte++;
+    }
+  }
+  return strays == 0 || (strays * 100 <= text.length && multibyte > strays)
       ? text
       : _singleByte(const Windows1251Codec(allowInvalid: true), bytes);
 }
