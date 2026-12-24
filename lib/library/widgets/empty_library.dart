@@ -117,30 +117,60 @@ class _Drawing extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     return ExcludeSemantics(
-      child: Container(
-        width: 168,
-        height: 236,
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          border: Border.all(color: colors.muted, width: 2),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.end,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 10,
-          children: <Widget>[
-            for (final (index, width) in _lines.indexed)
-              FractionallySizedBox(
-                widthFactor: width,
-                child: SizedBox(
-                  height: 6,
-                  child: ColoredBox(color: index == 2 ? colors.voice : colors.line),
+      child: CustomPaint(
+        foregroundPainter: _DashedOutline(colors.muted),
+        child: Container(
+          width: 168,
+          height: 236,
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 10,
+            children: <Widget>[
+              for (final (index, width) in _lines.indexed)
+                FractionallySizedBox(
+                  widthFactor: width,
+                  child: SizedBox(
+                    height: 6,
+                    child: ColoredBox(color: index == 2 ? colors.voice : colors.line),
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// A rounded rectangle drawn in dashes.
+class _DashedOutline extends CustomPainter {
+  const _DashedOutline(this.color);
+
+  final Color color;
+
+  static const double _width = 2;
+  static const double _dash = 6;
+  static const double _gap = 4;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final outline = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius((Offset.zero & size).deflate(_width / 2), const Radius.circular(8)),
+      );
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = _width;
+    for (final metric in outline.computeMetrics()) {
+      for (var at = 0.0; at < metric.length; at += _dash + _gap) {
+        canvas.drawPath(metric.extractPath(at, at + _dash), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedOutline oldDelegate) => oldDelegate.color != color;
 }
