@@ -10,10 +10,7 @@ class TitledScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // The wide layout with tabs on the left has a larger title.
-    final layout = ListeningLayout.of(
-      MediaQuery.sizeOf(context),
-      features: MediaQuery.displayFeaturesOf(context),
-    );
+    final layout = context.listeningLayout;
     return Scaffold(
       body: SafeArea(
         child: Align(

@@ -29,10 +29,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final place = ListeningLayout.of(
-      MediaQuery.sizeOf(context),
-      features: MediaQuery.displayFeaturesOf(context),
-    ).tabs;
+    final place = context.listeningLayout.tabs;
     return ListenableBuilder(
       listenable: widget.tab,
       builder: (context, _) {

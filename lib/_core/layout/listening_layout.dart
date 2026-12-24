@@ -1,4 +1,6 @@
-import 'dart:ui';
+import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
+
+import 'package:flutter/widgets.dart';
 
 /// How the listening screen arranges the text and what goes with it.
 enum ListeningPanes {
@@ -89,4 +91,11 @@ final class ListeningLayout {
     }
     return null;
   }
+}
+
+/// `context.listeningLayout`: the layout of the window this context is in. Rebuilds on every change
+/// of the window's size or folds, so read it in a screen's root, not in small widgets.
+extension ListeningLayoutContext on BuildContext {
+  ListeningLayout get listeningLayout =>
+      ListeningLayout.of(MediaQuery.sizeOf(this), features: MediaQuery.displayFeaturesOf(this));
 }

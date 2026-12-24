@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:anyaudiobook/_core/layout/listening_layout.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _textOnly = ListeningPanes.textOnly;
@@ -140,5 +141,33 @@ void main() {
       expect(layout.panes, _textOnly);
       expect(layout.fold, isNull);
     });
+  });
+
+  testWidgets('a context gives the layout of its window, folds included', (tester) async {
+    const fold = Rect.fromLTWH(0, 350, 800, 0);
+    late ListeningLayout layout;
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(
+          size: Size(800, 700),
+          displayFeatures: [
+            DisplayFeature(
+              bounds: fold,
+              type: DisplayFeatureType.fold,
+              state: DisplayFeatureState.postureHalfOpened,
+            ),
+          ],
+        ),
+        child: Builder(
+          builder: (context) {
+            layout = context.listeningLayout;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+
+    expect(layout.panes, ListeningPanes.foldAcross);
+    expect(layout.fold, fold);
   });
 }
