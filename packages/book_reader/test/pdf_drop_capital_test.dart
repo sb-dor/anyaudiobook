@@ -29,6 +29,22 @@ void main() {
       'Old Martin was the first to rise. It was in the dark and he was all there was to it, as a '
       'man of his years is.';
 
+  test('a drop capital that starts lower than its first line is read with its word', () {
+    final paragraphs = paragraphsOf([
+      pageOf([
+        line('T', 109, left: 51, width: 23, height: 29),
+        line('HE morning came slowly over the hills, and the', 102, left: 79, width: 241),
+        line('village lay quiet under a thin and silver mist that', 116, left: 78, width: 242),
+        line('one had expected so late in the spring of that year.', 130, left: 78, width: 242),
+        line('Old Martin was the first to rise, as was his habit.', 144, left: 65, width: 256),
+      ]),
+    ]);
+    expect(paragraphs, [
+      'THE morning came slowly over the hills, and the village lay quiet under a thin and silver mist that one had expected so late in the spring of that year.',
+      'Old Martin was the first to rise, as was his habit.',
+    ]);
+  });
+
   for (final (name, apart) in [('one line with', false), ('a piece beside', true)]) {
     group('a drop capital given as $name its first line', () {
       test('is read with its word, the lines beside it in their order', () {

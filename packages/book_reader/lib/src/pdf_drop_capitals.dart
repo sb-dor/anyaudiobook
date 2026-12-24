@@ -21,19 +21,21 @@ List<PdfLine> withDropCapitals(List<PdfLine> lines, double body, PdfWords words)
       final beside =
           line.left >= capital.right - 2 &&
           line.left < capital.right + body * 3 &&
-          line.top > capital.top - body / 2 &&
+          line.top > capital.top - body &&
           line.top < capital.top + body;
       if (beside && (first == null || line.top < first.top)) first = line;
     }
     if (first == null) continue;
+    final top = capital.top < first.top ? capital.top : first.top;
     result
       ..remove(first)
       ..[result.indexOf(capital)] = PdfLine(
         text: '${capital.text.trim()} ${first.text.trim()}',
         left: capital.left,
-        top: capital.top < first.top ? capital.top : first.top,
+        top: top,
         width: first.right - capital.left,
-        height: capital.height,
+        // As far down as the capital reaches: the lines beside it end there.
+        height: capital.top + capital.height - top,
       );
   }
 

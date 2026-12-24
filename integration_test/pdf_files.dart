@@ -1,8 +1,16 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-/// A line of a [pdfBytes] page: its text, [x] and [y] from the bottom left corner, in points.
-typedef PdfTestLine = ({double x, double y, String text});
+/// A line of a [pdfBytes] page: its text, [x] and [y] of its baseline from the bottom left corner
+/// of the page as it is shown, in points, and the size of its type.
+final class PdfTestLine {
+  const PdfTestLine(this.x, this.y, this.text, [this.size = 12]);
+
+  final double x;
+  final double y;
+  final String text;
+  final double size;
+}
 
 /// A line of the outline: what it says, the page it points at (from 0) and the lines under it.
 final class PdfTestEntry {
@@ -13,9 +21,10 @@ final class PdfTestEntry {
   final List<PdfTestEntry> entries;
 }
 
-/// A PDF written as text, its pages 400 by 600 points, in Helvetica of 12 points. Only ASCII text.
+/// A PDF written as text, its pages 400 by 600 points, in Helvetica. Only ASCII text; other
+/// characters of WinAnsi are written as PDF escapes, `\227` for a dash.
 ///
-/// [rotate] turns every page: the lines are then drawn turned the other way, to stand upright on
+/// [rotate] turns every page by 90, 180 or 270 degrees: the lines are then drawn turned the other way, to stand upright on
 /// the page as it is shown. [locked] asks for a password that no one has.
 Uint8List pdfBytes(
   List<List<PdfTestLine>> pages, {
@@ -31,12 +40,14 @@ Uint8List pdfBytes(
     final content = next++;
     pageIds.add(page);
     final stream = [
-      for (final (:x, :y, :text) in lines)
-        // Turned a quarter, the page as shown is 600 wide and 400 high.
-        if (rotate == 90)
-          'BT /F1 12 Tf 0 1 -1 0 ${400 - y} $x Tm ($text) Tj ET'
-        else
-          'BT /F1 12 Tf $x $y Td ($text) Tj ET',
+      for (final PdfTestLine(:x, :y, :text, :size) in lines)
+        // The matrix that turns the text back; turned a quarter, the page is shown 600 wide.
+        'BT /F1 $size Tf ${switch (rotate) {
+          90 => '0 1 -1 0 ${400 - y} $x',
+          180 => '-1 0 0 -1 ${400 - x} ${600 - y}',
+          270 => '0 -1 1 0 $y ${600 - x}',
+          _ => '1 0 0 1 $x $y',
+        }} Tm ($text) Tj ET',
     ].join('\n');
     objects[page] =
         '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 600] /Rotate $rotate '

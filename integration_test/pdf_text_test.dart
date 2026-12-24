@@ -10,7 +10,7 @@ import 'pdf_files.dart';
 
 /// A page of [texts], one under the other.
 List<PdfTestLine> page(List<String> texts) => [
-  for (final (index, text) in texts.indexed) (x: 50, y: 500 - index * 14, text: text),
+  for (final (index, text) in texts.indexed) PdfTestLine(50, 500 - index * 14, text),
 ];
 
 List<String> textsOf(PdfPageLines page) => [for (final line in page.lines) line.text];
@@ -60,11 +60,11 @@ void main() {
       file(
         pdfBytes([
           [
-            (x: 50, y: 500, text: 'He was re-'),
-            (x: 50, y: 486, text: 'markable, and well-'),
-            (x: 50, y: 472, text: 'Known to all.'),
-            (x: 50, y: 400, text: 'On the left'),
-            (x: 250, y: 400, text: 'On the right'),
+            const PdfTestLine(50, 500, 'He was re-'),
+            const PdfTestLine(50, 486, 'markable, and well-'),
+            const PdfTestLine(50, 472, 'Known to all.'),
+            const PdfTestLine(50, 400, 'On the left'),
+            const PdfTestLine(250, 400, 'On the right'),
           ],
         ]),
       ),
@@ -79,18 +79,69 @@ void main() {
     ]);
   });
 
-  testWidgets('places the lines of a rotated page as it is shown', (_) async {
+  for (final (angle, width, height) in [(90, 600, 400), (180, 400, 600), (270, 600, 400)]) {
+    testWidgets('places the lines of a page turned $angle degrees as it is shown', (_) async {
+      // Near the top of the page as shown.
+      final y = height - 100.0;
+      final content = await source.read(
+        file(
+          pdfBytes([
+            [
+              PdfTestLine(50, y, 'Upright on a turned page'),
+              PdfTestLine(50, y - 14, 'and under it.'),
+            ],
+          ], rotate: angle),
+        ),
+      );
+
+      final shown = content.pages.single;
+      expect((shown.width, shown.height), (width, height));
+      expect(textsOf(shown), ['Upright on a turned page', 'and under it.']);
+      final [top, bottom] = shown.lines;
+      expect(top.left, closeTo(50, 2));
+      expect(top.top, inInclusiveRange(86, 96));
+      expect(top.width, greaterThan(top.height));
+      expect(bottom.top, greaterThan(top.top));
+    });
+  }
+
+  testWidgets('keeps a dash that starts a line with the words after it', (_) async {
     final content = await source.read(
-      file(pdfBytes([page(['Upright on a turned page', 'and under it.'])], rotate: 90)),
+      file(pdfBytes([page([r'\227 No, said the man.'])])),
     );
 
-    final shown = content.pages.single;
-    expect((shown.width, shown.height), (600, 400));
-    expect(textsOf(shown), ['Upright on a turned page', 'and under it.']);
-    final [top, bottom] = shown.lines;
-    expect(top.left, closeTo(50, 2));
-    expect(top.width, greaterThan(top.height));
-    expect(bottom.top, greaterThan(top.top));
+    expect(textsOf(content.pages.single), ['\u2014 No, said the man.']);
+  });
+
+  testWidgets('reads a page typeset like a novel, with a drop capital', (_) async {
+    final content = await source.read(
+      file(
+        pdfBytes([
+          const [
+            PdfTestLine(130, 540, 'CHAPTER ONE', 20),
+            PdfTestLine(50, 462, 'T', 40),
+            PdfTestLine(78, 490, 'HE morning came slowly over the hills, and the whole', 11),
+            PdfTestLine(78, 476, 'village lay quiet under a thin and silver mist that no', 11),
+            PdfTestLine(78, 462, 'one had expected so late in the spring of that year.', 11),
+            PdfTestLine(64, 448, 'Old Martin was the first to rise. He opened the door and', 11),
+            PdfTestLine(50, 434, 'looked at the sky for a long while, as was his habit then.', 11),
+            PdfTestLine(64, 420, r'\227 No, said the man, and that was all.', 11),
+            PdfTestLine(185, 396, '* * *', 11),
+            PdfTestLine(50, 372, 'They walked to the river together, past the mill.', 11),
+          ],
+        ]),
+      ),
+    );
+
+    final book = pdfBook(content.pages, content.outline, fileName: 'book.pdf');
+
+    expect([for (final paragraph in book.chapters.single.paragraphs) paragraph.join(' ')], [
+      'CHAPTER ONE',
+      'THE morning came slowly over the hills, and the whole village lay quiet under a thin and silver mist that no one had expected so late in the spring of that year.',
+      'Old Martin was the first to rise. He opened the door and looked at the sky for a long while, as was his habit then.',
+      '\u2014 No, said the man, and that was all.',
+      'They walked to the river together, past the mill.',
+    ]);
   });
 
   testWidgets('gives the outline with the lines under each', (_) async {

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:book_reader/book_reader.dart';
 import 'package:pdfrx/pdfrx.dart';
 
@@ -37,6 +39,9 @@ const int _securityError = 5;
 
 /// How far an outline is followed down.
 const int _outlineDepth = 8;
+
+/// The least height a gap is measured by: a dash is a fraction of a point high.
+const double _minHeight = 8;
 
 /// The characters PDFium gives for a hyphen that cuts a word at a line end.
 const Set<int> _lineHyphens = <int>{0x02, 0xFFFE};
@@ -120,7 +125,7 @@ Future<List<PdfLine>> _lines(PdfPage page) async {
         final shown = rect.rotate(page.rotation.index, page);
         final glyphTop = page.height - shown.top;
         final glyphBottom = page.height - shown.bottom;
-        if (boxed && shown.left - right > (bottom - top) * 2) end();
+        if (boxed && shown.left - right > math.max(bottom - top, _minHeight) * 2) end();
         if (!boxed) {
           (left, top, right, bottom) = (shown.left, glyphTop, shown.right, glyphBottom);
           boxed = true;
