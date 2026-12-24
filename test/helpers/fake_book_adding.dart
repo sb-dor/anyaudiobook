@@ -76,11 +76,15 @@ class FakeBookFilePicker implements IBookFilePicker {
 
   int cancels = 0;
 
+  /// What the last pick gave to be told of a copy by, to tell it late.
+  void Function()? onCopying;
+
   final List<PickedBook> discarded = <PickedBook>[];
 
   @override
   Future<PickedBook?> pick({void Function()? onCopying}) async {
     picks++;
+    this.onCopying = onCopying;
     if (copies) onCopying?.call();
     await gate?.future;
     if (failure case final Exception error) throw error;

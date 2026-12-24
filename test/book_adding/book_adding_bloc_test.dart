@@ -223,6 +223,18 @@ void main() {
     expect(repository.saved, isEmpty);
   });
 
+  test('a copy that starts after the bloc was closed is stopped', () async {
+    picker.gate = Completer<void>();
+    await add(const BookAddingEvent.pick());
+    await bloc.close();
+    expect(picker.cancels, 0);
+
+    picker.onCopying!();
+
+    expect(picker.cancels, 1);
+    picker.gate!.complete();
+  });
+
   test('a file chosen after the bloc was closed is not read', () async {
     picker.gate = Completer<void>();
     bloc.add(const BookAddingEvent.pick());

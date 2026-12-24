@@ -169,7 +169,12 @@ final class BookAddingBloc extends Bloc<BookAddingEvent, BookAddingState> {
     try {
       file = await _picker.pick(
         onCopying: () {
-          if (!isClosed) add(BookAddingEvent.copying(number));
+          // The page was left while the picker was up: nobody would see the copy or could stop it.
+          if (isClosed) {
+            unawaited(_picker.cancel());
+          } else {
+            add(BookAddingEvent.copying(number));
+          }
         },
       );
     } on Object catch (error, stackTrace) {
