@@ -231,6 +231,55 @@ void main() {
     });
   });
 
+  group('a quotation under lines indented far', () {
+    const quote = [
+      'I have been thinking about the house by the water and',
+      'what you said of it. It was never ours to keep, and we',
+      'knew that when we came.',
+    ];
+
+    test('keeps its lines together, and its signature apart', () {
+      final paragraphs = paragraphsOf([
+        pageOf([
+          line(
+            'She took the letter from the drawer and read it to them',
+            100,
+            left: 76,
+            width: 244,
+          ),
+          line('without once looking up:', 114, width: 140),
+          line(quote[0], 138, left: 65, width: 230),
+          line(quote[1], 152, left: 65, width: 230),
+          line(quote[2], 166, left: 65, width: 130),
+          line('Your Anna', 180, left: 260, width: 60),
+          line('He did not answer her for a long while after that, and', 204, left: 76, width: 244),
+          line('nobody else would.', 218, width: 110),
+        ]),
+      ]);
+      expect(paragraphs, [
+        'She took the letter from the drawer and read it to them without once looking up:',
+        quote.join(' '),
+        'Your Anna',
+        'He did not answer her for a long while after that, and nobody else would.',
+      ]);
+    });
+
+    test('takes its margin from most of its lines', () {
+      final paragraphs = paragraphsOf([
+        pageOf([
+          line('He read it to them:', 100, width: 140),
+          line(quote[0], 124, left: 65, width: 230),
+          line(quote[1], 138, left: 65, width: 230),
+          line('and then some more of the same was said there and', 152, left: 65, width: 230),
+          line(quote[2], 166, left: 65, width: 130),
+          line('— so it was.', 180, left: 72, width: 70),
+          line('He did not answer her for a long while after that.', 204, left: 76, width: 244),
+        ]),
+      ]);
+      expect(paragraphs[1], startsWith('${quote[0]} ${quote[1]} and then'));
+    });
+  });
+
   group('a footnote', () {
     List<PdfPageLines> book(String last, String next) => [
       pageOf([
@@ -242,8 +291,9 @@ void main() {
           468.4,
           width: 194,
           height: 7.3,
+          size: 8,
         ),
-        line('the one who carried it.', 478.4, width: 71, height: 5.7),
+        line('the one who carried it.', 478.4, width: 71, height: 5.7, size: 8),
       ]),
       pageOf([line(next, 62), line('turned it over.', 76, width: 70)]),
     ];
@@ -272,8 +322,8 @@ void main() {
         pageOf([
           line('They walked to the river together, past the mill, and', 410),
           line('the stranger waited there with a letter for the whole', 424),
-          line('1 A kind of letter that was sealed with wax and was', 456, height: 8.6),
-          line('not read by the one who carried it.', 467, width: 160, height: 8.6),
+          line('1 A kind of letter that was sealed with wax and was', 456, height: 8.6, size: 9.4),
+          line('not read by the one who carried it.', 467, width: 160, height: 8.6, size: 9.4),
         ]),
         pageOf([line('village to hear. Martin turned it over.', 62)]),
       ]);
@@ -287,13 +337,13 @@ void main() {
       final paragraphs = paragraphsOf([
         pageOf([
           line('She unfolded the paper and read what it said to them.', 382),
-          line('Dear friends, I write to you from the far side of', 420, height: 8.2),
-          line('the mountains, where the snow has not yet gone from', 431, height: 8.2),
-          line('the passes and the mules will not go. We are all', 442, height: 8.2),
+          line('Dear friends, I write to you from the far side of', 420, height: 8.2, size: 9),
+          line('the mountains, where the snow has not yet gone from', 431, height: 8.2, size: 9),
+          line('the passes and the mules will not go. We are all', 442, height: 8.2, size: 9),
         ]),
         pageOf([
-          line('well, and wait for the spring to open the road home', 62, height: 8.2),
-          line('to you. Think of us.', 73, width: 110, height: 8.2),
+          line('well, and wait for the spring to open the road home', 62, height: 8.2, size: 9),
+          line('to you. Think of us.', 73, width: 110, height: 8.2, size: 9),
           line('Nobody said a word when she had done with it.', 110),
         ]),
       ]);
@@ -302,6 +352,63 @@ void main() {
         'Dear friends, I write to you from the far side of the mountains, where the snow has not yet gone from the passes and the mules will not go. We are all well, and wait for the spring to open the road home to you. Think of us.',
         'Nobody said a word when she had done with it.',
       ]);
+    });
+
+    test('is found by its mark though a raised mark makes its box as high as the text', () {
+      final paragraphs = paragraphsOf([
+        pageOf([
+          line('They walked to the river together, past the mill, and', 410),
+          line('the stranger waited there with a letter for the whole', 424),
+          line('1 A kind of letter that was sealed with wax and was', 456, size: 9),
+          line('not read by the one who carried it.', 467, width: 160, height: 8.6, size: 9),
+        ]),
+        pageOf([line('village to hear. Martin turned it over.', 62)]),
+      ]);
+      expect(paragraphs.first, endsWith('for the whole village to hear. Martin turned it over.'));
+    });
+
+    for (final mark in ['[1]', '¹']) {
+      test('is found by the mark "$mark"', () {
+        final paragraphs = paragraphsOf([
+          pageOf([
+            line('They walked to the river together, past the mill, and', 410),
+            line('the stranger waited there with a letter for the whole', 424),
+            line('$mark A kind of letter.', 456, width: 100, height: 8.6, size: 9),
+          ]),
+          pageOf([line('village to hear. Martin turned it over.', 62)]),
+        ]);
+        expect(paragraphs.last, '$mark A kind of letter.');
+      });
+    }
+
+    for (final date in ['12 June 1914.', '12 июня 1914 г.']) {
+      test('is not the date "$date" under a letter', () {
+        final paragraphs = paragraphsOf([
+          pageOf([
+            line('We are all well and wait for the spring to come to us', 410),
+            line('and open the road home', 424, width: 150),
+            line(date, 456, left: 180, width: 100, height: 8.6, size: 9),
+          ]),
+          pageOf([line('Nobody said a word when she had done with it.', 62)]),
+        ]);
+        expect(paragraphs[1], startsWith(date));
+      });
+    }
+
+    test('without a mark is found though the next page opens with a line of low letters', () {
+      final paragraphs = paragraphsOf([
+        pageOf([
+          line('They walked to the river together, past the mill, and', 410),
+          line('the stranger waited there with a letter for the whole', 424),
+          line('This was the old mill, which burnt down in the winter', 456, height: 7.3, size: 8),
+          line('of that year and was never built again.', 466, width: 140, height: 7.3, size: 8),
+        ]),
+        pageOf([
+          line('summer. Martin ran over to see us now,', 62, height: 7.8),
+          line('as was his way.', 76, width: 90),
+        ]),
+      ]);
+      expect(paragraphs.first, contains('for the whole summer. Martin'));
     });
 
     test('is not a short last line in low letters', () {

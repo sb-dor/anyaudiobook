@@ -81,7 +81,14 @@ final class _Typesetter {
     if (rich) {
       for (final (index, page) in _pages.indexed) {
         page.lines.add(
-          line('Page ${index + 1} of ${_pages.length}', 504, left: 150, width: 60, height: 6.1),
+          line(
+            'Page ${index + 1} of ${_pages.length}',
+            504,
+            left: 150,
+            width: 60,
+            height: 6.1,
+            size: 9,
+          ),
         );
       }
     }
@@ -103,7 +110,7 @@ final class _Typesetter {
 
   String _dialogue() => '“${_sentence(1 + _random.nextInt(4))}”';
 
-  void _add(String text, double left, double width, {double? height, double? top}) {
+  void _add(String text, double left, double width, {double? height, double? top, double? size}) {
     final (boxHeight, offset) = _box(text);
     final jitter = _random.nextInt(3) * 0.2;
     _lines.add(
@@ -113,13 +120,14 @@ final class _Typesetter {
         left: left,
         width: width,
         height: height ?? boxHeight,
+        size: size,
       ),
     );
   }
 
   void _open(int chapter) {
     final number = const ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'][chapter - 1];
-    _add('CHAPTER $number', 110, 140, height: 15, top: 80);
+    _add('CHAPTER $number', 110, 140, height: 15, top: 80, size: 20);
     _paragraphs.add('CHAPTER $number');
     _y = 150;
     final rest = 'he ${_word()} ${_word()} ${_sentence(30).toLowerCase()} ${_sentence(9)}';
@@ -206,7 +214,7 @@ final class _Typesetter {
       if (dropCapital && row == 0) {
         _add('${set[0]} ${set.substring(1)}', margin + 1, width - 1, height: 31.6, top: _y);
       } else {
-        _add(set, left, width, height: size == 1 ? null : _box(set).$1 * size);
+        _add(set, left, width, height: size == 1 ? null : _box(set).$1 * size, size: 11 * size);
       }
       _y += linePitch;
       row++;
@@ -237,8 +245,24 @@ final class _Typesetter {
       final note = '$_noteNumber $text';
       final at = note.lastIndexOf(' ', min(50, note.length - 1));
       _lines
-        ..add(line(note.substring(0, at), 468.4, width: 230, height: rich ? 8.6 : 7.3))
-        ..add(line(note.substring(at + 1), 479.4, width: 90, height: rich ? 6.7 : 5.7));
+        ..add(
+          line(
+            note.substring(0, at),
+            468.4,
+            width: 230,
+            height: rich ? 8.6 : 7.3,
+            size: rich ? 9.4 : 8,
+          ),
+        )
+        ..add(
+          line(
+            note.substring(at + 1),
+            479.4,
+            width: 90,
+            height: rich ? 6.7 : 5.7,
+            size: rich ? 9.4 : 8,
+          ),
+        );
       _notes.add(note);
       _note = null;
     }

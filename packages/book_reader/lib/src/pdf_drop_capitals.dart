@@ -6,7 +6,6 @@ const double dropCapitalHeight = 1.8;
 
 final RegExp _capitalAlone = RegExp(r'^[“"\x27«„(]?\p{Lu}$', unicode: true);
 final RegExp _capitalStart = RegExp(r'^[“"\x27«„(]?\p{Lu}', unicode: true);
-final RegExp _lowerStart = RegExp(r'^\p{Ll}', unicode: true);
 final RegExp _capitalFirst = RegExp(r'^([“"\x27«„(]?\p{Lu}) (\S.*)$', unicode: true);
 
 /// The [lines] of a page, each drop capital made one with its word. [body] is the height of the
@@ -65,32 +64,31 @@ List<PdfLine> withDropCapitals(List<PdfLine> lines, double body, PdfWords words)
   return result;
 }
 
-/// The [lines] of a page, or of one of its columns, with each raised capital taken down to the
-/// line it opens: large type that the next line, in the text's own, goes on from in small letters.
+/// The [lines] of a page, or of one of its columns, with each line that a raised capital opens
+/// taken down to the box of its type: its ink is far higher than its letters are, and the next
+/// line does not stand beside it.
 List<PdfLine> withRaisedCapitals(List<PdfLine> lines, double body, PdfWords words) {
   final result = <PdfLine>[...lines];
   for (var i = 0; i + 1 < lines.length; i++) {
     final line = lines[i];
     final next = lines[i + 1];
     final text = line.text.trim();
+    final size = line.size;
     final bottom = line.top + line.height;
     final opens =
-        line.height > body * 1.4 &&
-        next.height <= body * 1.2 &&
+        size != null &&
+        size <= body * 1.2 &&
+        line.height > size * 1.4 &&
         next.top > bottom - body / 2 &&
-        next.top < bottom + body &&
-        (next.left - line.left).abs() <= body * 2 &&
-        line.right >= next.right - body * 2 &&
-        _capitalStart.hasMatch(text) &&
-        _lowerStart.hasMatch(next.text.trim());
+        _capitalStart.hasMatch(text);
     if (!opens) continue;
     final match = _capitalFirst.firstMatch(text);
     result[i] = PdfLine(
       text: match == null ? text : words.withCapital(match[1]!, match[2]!),
       left: line.left,
-      top: bottom - next.height,
+      top: bottom - size * 0.9,
       width: line.width,
-      height: next.height,
+      height: size * 0.9,
       size: line.size,
     );
   }

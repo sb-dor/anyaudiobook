@@ -67,6 +67,13 @@ PdfLine join(List<PdfLine> row) {
   );
 }
 
+/// The size of the type of the text: that of the middle one of [lines]; their height where none
+/// has a size.
+double bodySize(Iterable<PdfLine> lines) {
+  final sizes = <double>[for (final line in lines) ?line.size];
+  return median(sizes.isEmpty ? <double>[for (final line in lines) line.height] : sizes);
+}
+
 double median(List<double> values) {
   if (values.isEmpty) return 0;
   values.sort();

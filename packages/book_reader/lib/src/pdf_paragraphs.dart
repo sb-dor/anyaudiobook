@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:book_reader/src/pdf_book.dart';
 import 'package:book_reader/src/pdf_drop_capitals.dart';
 import 'package:book_reader/src/pdf_footnotes.dart';
@@ -14,12 +16,29 @@ final RegExp _lowerStart = RegExp(r'^\p{Ll}', unicode: true);
 /// own.
 const double _inset = 24;
 
+/// Type over this share of that of the text is large: a heading.
+const double _largeType = 1.25;
+
 /// How a line stands to the margins of the text it is part of: [indent] from the left one, [short]
 /// of the right one. [inset] tells the quotations apart, 0 for the text around them.
 typedef _Place = ({double indent, double short, int inset});
 
+/// The one of [indents] that most of them are near, the smallest of those.
+double _mostShared(List<double> indents, double body) {
+  var best = 0.0;
+  var most = 0;
+  for (final indent in indents..sort()) {
+    final near = indents.where((other) => (other - indent).abs() < body / 2).length;
+    if (near > most) {
+      best = indent;
+      most = near;
+    }
+  }
+  return best;
+}
+
 /// Where each of [lines] stands. A quotation is three lines or more that keep in from both sides,
-/// two of them full and going on in the same place.
+/// two of them full and going on in the same place, where most of them start.
 List<_Place> _places(List<(Block, int)> lines, _Sizes sizes) {
   final places = <_Place>[
     for (final (block, index) in lines)
@@ -35,13 +54,14 @@ List<_Place> _places(List<(Block, int)> lines, _Sizes sizes) {
   var found = 0;
   while (from < places.length) {
     var to = from;
-    var left = double.infinity;
     var right = double.infinity;
-    while (to < places.length && places[to].indent >= _inset) {
-      if (places[to].indent < left) left = places[to].indent;
+    while (to < places.length && places[to].indent >= _inset && places[to].short >= _inset) {
       if (places[to].short < right) right = places[to].short;
       to++;
     }
+    final left = _mostShared(<double>[
+      for (var i = from; i < to; i++) places[i].indent,
+    ], sizes.body);
     bool isFull(int i) => places[i].short - right <= sizes.body * 2;
     bool isBase(int i) => places[i].indent - left < sizes.body / 2;
     // Lines of verse begin with capitals: prose goes on in small letters.
@@ -54,7 +74,7 @@ List<_Place> _places(List<(Block, int)> lines, _Sizes sizes) {
           isBase(i + 2) &&
           (_lowerStart.hasMatch(text(i + 1)) || _lowerStart.hasMatch(text(i + 2)));
     }
-    if (isProse && right >= _inset) {
+    if (isProse) {
       found++;
       for (var i = from; i < to; i++) {
         places[i] = (indent: places[i].indent - left, short: places[i].short - right, inset: found);
@@ -72,14 +92,12 @@ String wordsOf(String text) => _word.allMatches(text.toLowerCase()).map((m) => m
 final class _Sizes {
   factory _Sizes.of(List<Block> blocks) {
     final pitches = <double>[];
-    final heights = <double>[];
     final lefts = <(int, int), List<double>>{};
     final rights = <(int, int), List<double>>{};
     for (final (:page, :column, :lines, pageHeight: _) in blocks) {
       var left = lines.first.left;
       var right = lines.first.right;
       for (final (index, line) in lines.indexed) {
-        heights.add(line.height);
         if (line.left < left) left = line.left;
         if (line.right > right) right = line.right;
         if (index > 0 && line.top > lines[index - 1].top) {
@@ -90,7 +108,7 @@ final class _Sizes {
       (lefts[(page % 2, column)] ??= <double>[]).add(left);
       (rights[(page % 2, column)] ??= <double>[]).add(right);
     }
-    final body = median(heights);
+    final body = bodySize(blocks.expand((block) => block.lines));
     return _Sizes._(
       body: body,
       pitch: pitches.length < 3 ? body * 1.2 : median(pitches),
@@ -101,7 +119,7 @@ final class _Sizes {
 
   _Sizes._({required this.body, required this.pitch, required this.lefts, required this.rights});
 
-  /// The height of a line of text.
+  /// The size of the type of the text.
   final double body;
 
   /// From the top of a line to the top of the next.
@@ -203,10 +221,14 @@ final class Paragraphs {
       final newBlock = index == 0;
       // A line that starts above the foot of a drop capital stands beside it.
       final beside = !newBlock && line.top < _capitalBottom - 1;
+      final size = line.size;
+      final lastSize = last.size;
       final taller =
           !beside &&
-          (line.height > body * 1.4 || last.height > body * 1.4) &&
-          (line.height - last.height).abs() > body * 0.2;
+          size != null &&
+          lastSize != null &&
+          math.max(size, lastSize) > body * _largeType &&
+          (size - lastSize).abs() > body * 0.2;
       final indented =
           !beside &&
           place.indent > body * 0.8 &&
@@ -223,8 +245,9 @@ final class Paragraphs {
       // A word cut in two is not parted, unless the type changes.
       if (before.endsWith('\u00AD') || PdfWords.isCut(before)) {
         starts =
-            line.height > body * 1.4 ||
-            (line.height < body * smallType && line.top - last.top > sizes.pitch * 1.3);
+            size != null &&
+            (size > body * _largeType ||
+                (size < body * smallType && line.top - last.top > sizes.pitch * 1.3));
       }
     }
 

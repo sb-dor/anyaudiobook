@@ -1,16 +1,23 @@
 import 'package:book_reader/src/pdf_book.dart';
 import 'package:book_reader/src/pdf_words.dart';
 
-/// Text this much smaller than the body text, or more, is in smaller type. The box of a line of low
-/// letters is as small, so the size alone tells nothing.
-const double smallType = 0.85;
-
-/// With a number or mark at its start, type a little smaller than the text is that of a note:
-/// 9 points in 10.5.
-const double _markedType = 0.92;
+/// Type under this share of that of the text is smaller: 9 points in 10.5 are.
+const double smallType = 0.9;
 
 /// A footnote starts with its number or mark.
-final RegExp _mark = RegExp(r'^(\d{1,3}|[*†‡§])[\s.)\]]*[\p{L}“"«(]', unicode: true);
+final RegExp _mark = RegExp(
+  r'^(\[\d{1,3}\]|[¹²³⁰⁴-⁹]+|\d{1,3}|[*†‡§])[\s.)\]]*[\p{L}“"«(]',
+  unicode: true,
+);
+
+/// A day and its month, as under a letter, start no footnote.
+final RegExp _date = RegExp(
+  r'^\d{1,2}\s+(?:january|february|march|april|may|june|july|august|september|october|november|'
+  'december|января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)'
+  r'(?:,?\s*\d{4}|\.?$)',
+  caseSensitive: false,
+  unicode: true,
+);
 
 /// Where the footnotes of [lines], a page or a column from the top, start; the length of [lines]
 /// when it has none. They stand at the bottom in smaller type, after a gap, and start with a mark
@@ -23,33 +30,23 @@ int footnoteStart(
   required double pitch,
   required double pageHeight,
 }) {
-  /// Where the run of lines under [height] at the bottom starts.
-  int under(double height) {
-    var from = lines.length;
-    while (from > 1 && lines[from - 1].height < height) {
-      from--;
-    }
-    return from;
-  }
+  bool isSmall(double? size) => size != null && size < body * smallType;
 
-  final small = under(body * smallType);
-  final goesOn = _isSmall(next, body: body, pitch: pitch);
-  for (var i = under(body * _markedType); i < lines.length; i++) {
+  // The run of small type at the bottom; a line without letters does not end it.
+  var from = lines.length;
+  while (from > 1 && (lines[from - 1].size == null || isSmall(lines[from - 1].size))) {
+    from--;
+  }
+  final goesOn = isSmall(next.where((line) => line.size != null).firstOrNull?.size);
+  for (var i = from; i < lines.length; i++) {
     final line = lines[i];
+    final text = line.text.trim();
     if (line.top < pageHeight / 2 || line.top - lines[i - 1].top <= pitch * 1.3) continue;
-    if (_mark.hasMatch(line.text.trim())) return i;
+    if (_mark.hasMatch(text) && !_date.hasMatch(text)) return i;
     final close = i + 1 < lines.length && lines[i + 1].top - line.top < pitch * smallType;
-    if (i >= small && close && !goesOn) return i;
+    if (isSmall(line.size) && close && !goesOn) return i;
   }
   return lines.length;
-}
-
-/// Whether [lines], a page, open in small type: a low box, or lines set close together. It may be
-/// no more than the end of what ran over.
-bool _isSmall(List<PdfLine> lines, {required double body, required double pitch}) {
-  if (lines.isEmpty) return false;
-  return lines.first.height < body * smallType ||
-      (lines.length > 1 && lines[1].top - lines.first.top < pitch * smallType);
 }
 
 /// The footnotes that [lines] make, one for each mark.

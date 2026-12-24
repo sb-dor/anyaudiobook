@@ -106,10 +106,7 @@ typedef Block = ({int page, double pageHeight, int column, List<PdfLine> lines})
           if (line.text.trim().isNotEmpty) line,
       ],
   ];
-  final body = median(<double>[
-    for (final page in lines)
-      for (final line in page) line.height,
-  ]);
+  final body = bodySize(lines.expand((page) => page));
   final words = PdfWords(lines);
   final rows = <List<List<PdfLine>>>[
     for (final page in lines) rowsOf(withDropCapitals(page, body, words)),
