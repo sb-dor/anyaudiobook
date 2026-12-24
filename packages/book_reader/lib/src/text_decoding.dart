@@ -39,19 +39,20 @@ String? decodeByMark(Uint8List bytes) {
   return null;
 }
 
-/// The text of a plain text file: by its mark, else UTF-8, else Windows-1251.
-String decodeText(Uint8List bytes) {
-  if (decodeByMark(bytes) case final String text) return text;
-  try {
-    return utf8.decode(bytes);
-  } on FormatException {
-    return _singleByte(const Windows1251Codec(allowInvalid: true), bytes);
-  }
+/// [bytes] as UTF-8, or as Windows-1251 when more than one in a hundred of its characters are no
+/// UTF-8: a stray byte or a cut last letter leaves a UTF-8 text what it is.
+String _utf8OrWindows1251(Uint8List bytes) {
+  final text = utf8.decode(bytes, allowMalformed: true);
+  final strays = '\uFFFD'.allMatches(text).length;
+  return strays * 100 <= text.length
+      ? text
+      : _singleByte(const Windows1251Codec(allowInvalid: true), bytes);
 }
 
-/// The text of an XML file: by its mark, else by the encoding it declares, else UTF-8.
-///
-/// UTF-8 with a few stray bytes stays UTF-8; with many it is Windows-1251 that says otherwise.
+/// The text of a plain text file: by its mark, else UTF-8, else Windows-1251.
+String decodeText(Uint8List bytes) => decodeByMark(bytes) ?? _utf8OrWindows1251(bytes);
+
+/// The text of an XML file: by its mark, else by the encoding it declares, else as a plain text.
 String decodeXml(Uint8List bytes) {
   if (decodeByMark(bytes) case final String text) return text;
   if (bytes case [0x3C, 0, ...]) return _utf16(bytes, Endian.little, 0);
@@ -61,11 +62,7 @@ String decodeXml(Uint8List bytes) {
   final declared = _declaration.firstMatch(head)?.group(1)?.toLowerCase();
   if (_declarable[declared] case final Encoding encoding) return _singleByte(encoding, bytes);
 
-  final text = utf8.decode(bytes, allowMalformed: true);
-  final strays = '\uFFFD'.allMatches(text).length;
-  return strays * 100 <= text.length
-      ? text
-      : _singleByte(const Windows1251Codec(allowInvalid: true), bytes);
+  return _utf8OrWindows1251(bytes);
 }
 
 String _utf16(Uint8List bytes, Endian endian, int offset) {

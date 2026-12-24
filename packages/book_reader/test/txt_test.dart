@@ -52,13 +52,59 @@ void main() {
       expect(sentencesOf(book.chapters.single), ['Hello.']);
     });
 
-    test('cuts paragraphs at blank lines, joining the lines between', () {
-      final book = readText('One\ntwo.\n \t\nThree.\n\n\nFour.\n');
-      expect(book.chapters.single.paragraphs, [
-        ['One two.'],
-        ['Three.'],
-        ['Four.'],
-      ]);
+    test('joins the lines of a hard-wrapped text, parted by blank lines', () {
+      final book = readText(
+        'CHAPTER I\n\n'
+        'It is a truth universally acknowledged, that a single man in\n'
+        'possession of a good fortune, must be in want of a wife. However\n'
+        'little known the feelings or views of such a man may be on his\n'
+        'first entering a neighbourhood.\n \t\n'
+        '"My dear Mr. Bennet," said his lady to him one day, "have you\n'
+        'heard that Netherfield Park is let at last?" Mr. Bennet replied\n'
+        'that he had not.\n\n\n'
+        'She said no more.\n',
+      );
+      expect(titles(book), ['CHAPTER I']);
+      final paragraphs = book.chapters.single.paragraphs;
+      expect(paragraphs, hasLength(4));
+      expect(paragraphs[1], hasLength(2));
+      expect(paragraphs[1].first, contains('man in possession of'));
+      expect(paragraphs[2].last, 'Mr. Bennet replied that he had not.');
+    });
+
+    test('takes every line for a paragraph when blank lines stand only around headings', () {
+      final long = 'She walked on and on, and the road ran ahead of her between the fields. ' * 3;
+      final book = readText('Chapter 1\n\n$long\nHe waited\n$long\n\nChapter 2\n\n$long\nEnd');
+      expect(book.chapters[0].paragraphs, hasLength(4));
+      expect(book.chapters[0].paragraphs[2], ['He waited']);
+      expect(book.chapters[1].paragraphs, hasLength(3));
+    });
+
+    test('keeps lines of dialogue apart', () {
+      for (final lines in [
+        ['— Ты куда?', '— Домой.', '— Так рано?', '— Пора.'],
+        [
+          '"I never thought that you would come back to this house," he said.',
+          '"Neither did I, and I am not at all sure that I ought to have," said she.',
+          '"Then why are you standing on my doorstep in the pouring rain today?"',
+          '"Because there is nowhere else in the whole world for me to stand."',
+        ],
+      ]) {
+        final book = readText('${lines.join('\n')}\n\nThe end.');
+        expect(book.chapters.single.paragraphs, hasLength(5), reason: lines.first);
+      }
+    });
+
+    test('reads UTF-8 with a stray byte or a cut last letter as UTF-8', () {
+      final text = utf8Bytes('Глава 1\n\n${'Он ушёл и не вернулся. ' * 20}');
+      for (final bytes in [
+        Uint8List.fromList([...text.take(60), 0xFF, ...text.skip(60)]),
+        Uint8List.fromList([...text, 0xD0]),
+      ]) {
+        final book = read(bytes);
+        expect(titles(book), ['Глава 1']);
+        expect(sentencesOf(book.chapters.single).last, startsWith('Он ушёл и не вернулся.'));
+      }
     });
 
     test('makes every line a paragraph when there are no blank lines', () {

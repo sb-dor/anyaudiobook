@@ -123,9 +123,12 @@ in each chapter paragraphs of sentences.
   copy-protected.
 - **FB2** (also `.fb2.zip`): chapters from top-level `section`s. Encoding from the XML header.
 - **DOCX**: chapters from paragraphs with a Heading 1 style, otherwise one chapter.
-- **TXT**: UTF-8, UTF-16 with a mark, otherwise Windows-1251. Paragraphs at blank lines, or at each
-  line when there are no blank lines. Chapters at lines that start with "Chapter" or "Глава" and a
-  number; otherwise one chapter.
+- **TXT**: UTF-8 (a few stray bytes allowed), UTF-16 with a mark, otherwise Windows-1251. Blank
+  lines separate paragraphs, and the lines between them are joined only when the file looks
+  hard-wrapped: most of them are of similar length, about 50 to 90 characters, and they are not one
+  line per sentence of dialogue. Otherwise, and without blank lines, every line is a paragraph.
+  Decided for the whole file. Chapters at lines that start with "Chapter" or "Глава" and a number;
+  otherwise one chapter.
 - **PDF**: text per page. Lines joined into paragraphs, words split by a hyphen at a line end
   rejoined, lines that repeat at the top or bottom of most pages (headers, page numbers) dropped.
   Chapters from the outline, otherwise one chapter.
