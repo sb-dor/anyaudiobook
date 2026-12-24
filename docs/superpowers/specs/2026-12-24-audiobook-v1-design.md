@@ -292,9 +292,10 @@ measures it on a real phone before anything else is built, in a release build:
 
 If it fails: try 3 quality steps, then 2 threads against 4, then come back to the owner with
 numbers and Piper as the alternative. The owner decided on 24 December 2026, with no phone at hand,
-that the parts without a voice (plan tasks 2 to 8, up to the library) are built first. Nothing from
-the voice download on starts until the voice passes on a real phone. If only one kind of phone is at hand, work goes on after that one passes, and the other is
-measured before a release. If one passes and the other fails, the owner decides.
+that the whole app is built before the phone test, after the voice had passed on the Mac, simulators and
+emulators (`docs/voice-test.md`). The phone test comes when a phone is at hand, and before any release; what it
+shows may still change the engine settings or the engine. If only one kind of phone is at hand, the other is
+measured before a release too. If one passes and the other fails, the owner decides.
 
 ## Left to the builder
 
