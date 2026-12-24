@@ -100,12 +100,22 @@ final class IsolateWorker<Request extends Object, Response extends Object?> {
   bool get isClosed => _closed;
 
   /// Sends [request]; completes with the handler's result.
-  Future<Response> request(Request request) {
+  ///
+  /// Fails with a [TimeoutException] when the answer takes longer than [timeout], which counts the
+  /// requests before it too. The handler goes on: if it is stuck, [close] the worker.
+  Future<Response> request(Request request, {Duration? timeout}) {
     if (_closed) return Future<Response>.error(StateError('The worker is closed'));
     final id = _nextId++;
     final completer = _pending[id] = Completer<Response>();
     _commands.send((id, request));
-    return completer.future;
+    if (timeout == null) return completer.future;
+    return completer.future.timeout(
+      timeout,
+      onTimeout: () {
+        _pending.remove(id);
+        throw TimeoutException('No answer to request $id', timeout);
+      },
+    );
   }
 
   void _answer(int id, Object? value) => _pending.remove(id)?.complete(value as Response);

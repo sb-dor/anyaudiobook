@@ -82,6 +82,18 @@ void main() {
     await worker.close();
   });
 
+  test('a request that is not answered in time fails, and its late answer is dropped', () async {
+    final worker = await IsolateWorker.spawn(_slowly);
+    addTearDown(worker.close);
+
+    await expectLater(
+      worker.request(7, timeout: const Duration(milliseconds: 1)),
+      throwsA(isA<TimeoutException>()),
+    );
+    expect(worker.isClosed, isFalse);
+    expect(await worker.request(8, timeout: const Duration(seconds: 10)), 8);
+  });
+
   test('close lets the running request finish', () async {
     final worker = await IsolateWorker.spawn(_slowly);
 
