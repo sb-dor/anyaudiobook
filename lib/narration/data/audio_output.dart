@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:anyaudiobook/narration/data/speech_maker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 
 /// Sounds the sentences it is given, one after another.
@@ -40,6 +41,16 @@ abstract interface class IAudioOutput {
 
 /// So many heard files stay in the player.
 const int _heardToKeep = 2;
+
+/// A player that has not moved so long after a file began, or should have ended, is started again.
+/// A healthy one on a Mac has moved after about 50 ms.
+const Duration _timeToMove = Duration(milliseconds: 500);
+
+/// So often it is started at one file before that file counts as refused.
+const int _triesToMove = 5;
+
+/// So many files in a row at which it stands end the playing: then it is not the files.
+const int _standingFilesToHold = 3;
 
 /// Plays the sentences as one playlist of `just_audio`.
 ///
@@ -87,6 +98,21 @@ final class AudioOutput implements IAudioOutput {
   /// The first file that the player stopped over during that change.
   PlayerException? _failedMeanwhile;
 
+  /// The file that was last looked at for movement, how often the player was asked about it, and
+  /// whether it was seen to move.
+  _Piece? _watched;
+  int _timesAsked = 0;
+  bool _hasMoved = false;
+
+  /// Runs until the player is asked whether it moves.
+  Timer? _untilAsked;
+
+  /// Whether it is being asked: its events tell a position made up by `just_audio` meanwhile.
+  bool _asking = false;
+
+  /// At how many files it stood since one moved.
+  int _standingFiles = 0;
+
   @override
   Stream<int> get started => _started.stream;
 
@@ -109,7 +135,7 @@ final class AudioOutput implements IAudioOutput {
       } else if (queue.isOver) {
         try {
           await _load(queue, <_Piece>[piece]);
-        } on Object {
+        } on SpeechException {
           _tellDry(queue);
           rethrow;
         }
@@ -164,6 +190,7 @@ final class AudioOutput implements IAudioOutput {
   Future<void> play() {
     _wanted = true;
     _interrupted = false;
+    _standingFiles = 0;
     return _enqueue(() async => _playPlayer());
   }
 
@@ -181,6 +208,7 @@ final class AudioOutput implements IAudioOutput {
   Future<void> close() async {
     _queue = _Queue();
     _wanted = false;
+    _untilAsked?.cancel();
     for (final subscription in _subscriptions) {
       unawaited(subscription.cancel());
     }
@@ -213,6 +241,7 @@ final class AudioOutput implements IAudioOutput {
     queue
       ..pieces = pieces
       ..isOver = false;
+    _watched = null;
     try {
       await _change(() => _player.setAudioSources([for (final piece in pieces) piece.source]));
     } on Object {
@@ -249,6 +278,7 @@ final class AudioOutput implements IAudioOutput {
   /// Looks at what the player does now, and tells what is new.
   void _look() {
     if (_player.playing != _expected) _onPlayerDecided(playing: _player.playing);
+    _watch();
     final event = _player.playbackEvent;
     final queue = _queue;
     final index = event.currentIndex;
@@ -269,6 +299,95 @@ final class AudioOutput implements IAudioOutput {
     }
   }
 
+  /// The file that should be heard now, if there is one.
+  _Piece? get _current {
+    final event = _player.playbackEvent;
+    final index = event.currentIndex;
+    final isPlaying = _player.playing && event.processingState == ProcessingState.ready;
+    if (!isPlaying || event.duration == Duration.zero) return null;
+    if (_queue.isOver || index == null || index >= _queue.pieces.length) return null;
+    return _queue.pieces[index];
+  }
+
+  /// Sees to it that a new file is really heard.
+  ///
+  /// On macOS and iOS the player can stand still for good, and call that playing, when a file is
+  /// added in the moment the last one ends (`just_audio` 0.10.6). A file that moves mostly tells so at
+  /// once; if not, the player is asked, once a file.
+  void _watch() {
+    if (_changing || _asking) return;
+    if (defaultTargetPlatform != TargetPlatform.macOS &&
+        defaultTargetPlatform != TargetPlatform.iOS) {
+      return;
+    }
+    final piece = _current;
+    if (piece == null) {
+      _untilAsked?.cancel();
+      _untilAsked = null;
+      return;
+    }
+    if (!identical(piece, _watched)) {
+      _untilAsked?.cancel();
+      _untilAsked = null;
+      _watched = piece;
+      _timesAsked = 0;
+      _hasMoved = false;
+    }
+    if (_player.playbackEvent.updatePosition > Duration.zero) _onMoved();
+    if (_hasMoved || _untilAsked != null) return;
+    _untilAsked = Timer(_timeUntilAsked, () {
+      _untilAsked = null;
+      unawaited(_enqueue(() => _ask(piece)).onError<Object>(_onError));
+    });
+  }
+
+  void _onMoved() {
+    _hasMoved = true;
+    _standingFiles = 0;
+    _untilAsked?.cancel();
+    _untilAsked = null;
+  }
+
+  /// A short file is asked for only when it should be over: it may end in the middle of the asking.
+  Duration get _timeUntilAsked {
+    final length = (_player.playbackEvent.duration ?? Duration.zero) * (1 / _player.speed);
+    return length < _timeToMove * 2 ? length + _timeToMove : _timeToMove;
+  }
+
+  /// Starts the player again, which one that plays does not notice, and looks whether it has moved
+  /// at [piece].
+  Future<void> _ask(_Piece piece) async {
+    if (!identical(piece, _current)) return;
+    // Starting it can make it load for a moment, and then there is no answer: that counts too.
+    if (++_timesAsked > _triesToMove) return _onStanding();
+    _asking = true;
+    try {
+      // Sets the rate of the native player, the very thing that is 0 when it stands, and has it take
+      // down its position. Only a change of the playlist makes it tell that one.
+      await _player.setSpeed(_player.speed);
+      final end = _queue.pieces.length;
+      if (!identical(piece, _current)) return;
+      await _change(() => _player.removeAudioSourceRange(end, end));
+    } finally {
+      _asking = false;
+    }
+    if (!identical(piece, _current)) return _watch();
+    if (_player.playbackEvent.updatePosition > Duration.zero) return _onMoved();
+    return _timesAsked < _triesToMove ? _watch() : _onStanding();
+  }
+
+  /// Starting the player again did not help.
+  void _onStanding() {
+    _standingFiles++;
+    if (_standingFiles < _standingFilesToHold) {
+      return _onRefused(_player.playbackEvent.currentIndex);
+    }
+    _onError(const SpeechException(SpeechProblem.playback), StackTrace.current);
+    _watched = null; // playing tries it again
+    unawaited(_pausePlayer().onError<Object>(_onError));
+    _onPlayerDecided(playing: false);
+  }
+
   /// The player stopped at [index]: goes on with what it was given too late to notice, or tells that
   /// there is nothing left.
   void _goOnAfter(_Queue queue, int index) {
@@ -282,7 +401,8 @@ final class AudioOutput implements IAudioOutput {
           final [_, ...others] = queue.pieces;
           try {
             await _load(queue, queue.pieces);
-          } on SpeechException catch (error, stackTrace) {
+          } on Object catch (error, stackTrace) {
+            // Not only a refused file: whoever waits for the end must hear of it.
             _onError(error, stackTrace);
             queue.pieces = others;
           }
