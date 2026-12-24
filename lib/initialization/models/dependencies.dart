@@ -7,6 +7,7 @@ import 'package:anyaudiobook/book_details/data/book_details_repository.dart';
 import 'package:anyaudiobook/initialization/widget/dependencies_scope.dart';
 import 'package:anyaudiobook/library/data/library_repository.dart';
 import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
+import 'package:anyaudiobook/voice_download/bloc/voice_download_bloc.dart';
 import 'package:database/database.dart';
 import 'package:flutter/widgets.dart';
 import 'package:l/l.dart';
@@ -33,6 +34,9 @@ class Dependencies {
 
   /// The theme, reading size, speed and voice the user chose.
   late final SettingsBloc settingsBloc;
+
+  /// The voices on this device and their download.
+  late final VoiceDownloadBloc voiceDownloadBloc;
 
   /// The books, their text, notes and saved places.
   late final AppDatabase database;

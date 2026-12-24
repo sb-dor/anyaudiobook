@@ -3,6 +3,7 @@ import 'package:anyaudiobook/initialization/widget/app.dart';
 import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
 import 'package:anyaudiobook/settings/data/settings_repository.dart';
 import 'package:anyaudiobook/settings/models/app_settings.dart';
+import 'package:anyaudiobook/voice_download/bloc/voice_download_bloc.dart';
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart' show Bloc;
@@ -13,6 +14,7 @@ import 'fake_book_deletion.dart';
 import 'fake_book_details.dart';
 import 'fake_library.dart';
 import 'fake_preferences.dart';
+import 'fake_voice_download.dart';
 
 /// Gives the test window a size in logical pixels, on a screen of the same size.
 void setWindow(WidgetTester tester, Size size) {
@@ -35,6 +37,7 @@ Future<Dependencies> pumpApp(
   FakeBookFilePicker? picker,
   FakeBookDetailsRepository? details,
   FakeBookDeletionRepository? deletion,
+  FakeVoiceDownloadRepository? voices,
 }) async {
   // The queue of the app: one event at a time in each bloc.
   final transformer = Bloc.transformer;
@@ -45,8 +48,12 @@ Future<Dependencies> pumpApp(
     initialState: SettingsState.idle(data: settings),
   );
   addTearDown(bloc.close);
+  final voiceDownloadBloc = VoiceDownloadBloc(repository: voices ?? FakeVoiceDownloadRepository())
+    ..add(const VoiceDownloadEvent.check());
+  addTearDown(voiceDownloadBloc.close);
   final dependencies = Dependencies()
     ..settingsBloc = bloc
+    ..voiceDownloadBloc = voiceDownloadBloc
     ..libraryRepository = library ?? FakeLibraryRepository()
     ..bookAddingRepository = adding ?? FakeBookAddingRepository()
     ..bookFilePicker = picker ?? FakeBookFilePicker(null)

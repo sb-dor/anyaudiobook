@@ -551,4 +551,67 @@ class GeneratedLocalizationEn extends GeneratedLocalization {
 
   @override
   String get bookNotDeleted => 'The book was not deleted: something went wrong. Try again.';
+
+  @override
+  String voicesOnTheWay(String voice) {
+    return '$voice is on the way';
+  }
+
+  @override
+  String voicesArrived(int done, int total) {
+    return '$done of $total MB';
+  }
+
+  @override
+  String voicesArrivedPercent(int percent) {
+    String _temp0 = intl.Intl.pluralLogic(
+      percent,
+      locale: localeName,
+      other: '$percent percent downloaded',
+      one: '$percent percent downloaded',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get voicesPause => 'Pause';
+
+  @override
+  String get voicesResume => 'Resume';
+
+  @override
+  String get voicesCarryOn =>
+      'If the connection drops, the download carries on from here. After it finishes, listening needs no internet.';
+
+  @override
+  String get voicesPickBook => 'You can pick a book while you wait.';
+
+  @override
+  String voicesNoSpacePhone(int size) {
+    return 'The voices need $size MB. Free up some space on this phone, then try again. What has already arrived is kept.';
+  }
+
+  @override
+  String voicesNoSpaceTablet(int size) {
+    return 'The voices need $size MB. Free up some space on this tablet, then try again. What has already arrived is kept.';
+  }
+
+  @override
+  String voicesNoSpaceMac(int size) {
+    return 'The voices need $size MB. Free up some space on this Mac, then try again. What has already arrived is kept.';
+  }
+
+  @override
+  String get voicesStoppedTitle => 'The download has stopped';
+
+  @override
+  String get voicesStoppedText =>
+      'Check the internet connection, then try again. What has already arrived is kept.';
+
+  @override
+  String get voicesDamagedTitle => 'The voices arrived damaged';
+
+  @override
+  String get voicesDamagedText =>
+      'A part of them came through wrong twice. Try again: only that part is downloaded anew.';
 }

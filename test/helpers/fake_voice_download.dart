@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:anyaudiobook/voice_download/data/voice_download_repository.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'sizes.dart';
 
 /// A repository a test drives by hand: what is added to [arrival] is what the download tells.
 class FakeVoiceDownloadRepository implements IVoiceDownloadRepository {
@@ -71,4 +74,12 @@ class FakeVoiceDownloadRepository implements IVoiceDownloadRepository {
     calls.add(name);
     if (failure case final Exception error) throw error;
   }
+}
+
+/// [settle] after a download has ended or was removed. The bloc then waits for a subscription to be
+/// cancelled, which the SDK answers outside the fake time of a widget test: without a turn of the
+/// real event loop the bloc would wait for ever, and the test with it.
+Future<void> settleDownload(WidgetTester tester) async {
+  await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+  await settle(tester);
 }

@@ -1102,6 +1102,90 @@ abstract class GeneratedLocalization {
   /// In en, this message translates to:
   /// **'The book was not deleted: something went wrong. Try again.'**
   String get bookNotDeleted;
+
+  /// No description provided for @voicesOnTheWay.
+  ///
+  /// In en, this message translates to:
+  /// **'{voice} is on the way'**
+  String voicesOnTheWay(String voice);
+
+  /// No description provided for @voicesArrived.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total} MB'**
+  String voicesArrived(int done, int total);
+
+  /// No description provided for @voicesArrivedPercent.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent, plural, one{{percent} percent downloaded} other{{percent} percent downloaded}}'**
+  String voicesArrivedPercent(int percent);
+
+  /// No description provided for @voicesPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get voicesPause;
+
+  /// No description provided for @voicesResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get voicesResume;
+
+  /// No description provided for @voicesCarryOn.
+  ///
+  /// In en, this message translates to:
+  /// **'If the connection drops, the download carries on from here. After it finishes, listening needs no internet.'**
+  String get voicesCarryOn;
+
+  /// No description provided for @voicesPickBook.
+  ///
+  /// In en, this message translates to:
+  /// **'You can pick a book while you wait.'**
+  String get voicesPickBook;
+
+  /// No description provided for @voicesNoSpacePhone.
+  ///
+  /// In en, this message translates to:
+  /// **'The voices need {size} MB. Free up some space on this phone, then try again. What has already arrived is kept.'**
+  String voicesNoSpacePhone(int size);
+
+  /// No description provided for @voicesNoSpaceTablet.
+  ///
+  /// In en, this message translates to:
+  /// **'The voices need {size} MB. Free up some space on this tablet, then try again. What has already arrived is kept.'**
+  String voicesNoSpaceTablet(int size);
+
+  /// No description provided for @voicesNoSpaceMac.
+  ///
+  /// In en, this message translates to:
+  /// **'The voices need {size} MB. Free up some space on this Mac, then try again. What has already arrived is kept.'**
+  String voicesNoSpaceMac(int size);
+
+  /// No description provided for @voicesStoppedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The download has stopped'**
+  String get voicesStoppedTitle;
+
+  /// No description provided for @voicesStoppedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the internet connection, then try again. What has already arrived is kept.'**
+  String get voicesStoppedText;
+
+  /// No description provided for @voicesDamagedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The voices arrived damaged'**
+  String get voicesDamagedTitle;
+
+  /// No description provided for @voicesDamagedText.
+  ///
+  /// In en, this message translates to:
+  /// **'A part of them came through wrong twice. Try again: only that part is downloaded anew.'**
+  String get voicesDamagedText;
 }
 
 class _GeneratedLocalizationDelegate extends LocalizationsDelegate<GeneratedLocalization> {

@@ -551,4 +551,69 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
 
   @override
   String get bookNotDeleted => 'Книга не удалена: что-то пошло не так. Попробуйте ещё раз.';
+
+  @override
+  String voicesOnTheWay(String voice) {
+    return '$voice уже в пути';
+  }
+
+  @override
+  String voicesArrived(int done, int total) {
+    return '$done из $total МБ';
+  }
+
+  @override
+  String voicesArrivedPercent(int percent) {
+    String _temp0 = intl.Intl.pluralLogic(
+      percent,
+      locale: localeName,
+      other: 'Загружено $percent процента',
+      many: 'Загружено $percent процентов',
+      few: 'Загружено $percent процента',
+      one: 'Загружен $percent процент',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get voicesPause => 'Пауза';
+
+  @override
+  String get voicesResume => 'Продолжить';
+
+  @override
+  String get voicesCarryOn =>
+      'Если связь прервётся, загрузка продолжится с этого места. А когда она закончится, слушать можно будет без интернета.';
+
+  @override
+  String get voicesPickBook => 'Пока голоса загружаются, можно выбрать книгу.';
+
+  @override
+  String voicesNoSpacePhone(int size) {
+    return 'Для голосов нужно $size МБ. Освободите место на этом телефоне и попробуйте ещё раз. Всё, что уже загружено, сохранится.';
+  }
+
+  @override
+  String voicesNoSpaceTablet(int size) {
+    return 'Для голосов нужно $size МБ. Освободите место на этом планшете и попробуйте ещё раз. Всё, что уже загружено, сохранится.';
+  }
+
+  @override
+  String voicesNoSpaceMac(int size) {
+    return 'Для голосов нужно $size МБ. Освободите место на этом Mac и попробуйте ещё раз. Всё, что уже загружено, сохранится.';
+  }
+
+  @override
+  String get voicesStoppedTitle => 'Загрузка остановилась';
+
+  @override
+  String get voicesStoppedText =>
+      'Проверьте подключение к интернету и попробуйте ещё раз. Всё, что уже загружено, сохранится.';
+
+  @override
+  String get voicesDamagedTitle => 'Голоса загрузились с ошибкой';
+
+  @override
+  String get voicesDamagedText =>
+      'Одна из частей дважды пришла повреждённой. Попробуйте ещё раз: заново загрузится только она.';
 }

@@ -26,6 +26,8 @@ changed for them, not which files changed. See `docs/rules/configuration.md`, "C
   touched.
 - A long press or right click on a book (or Shift+F10, the Menu key, Control+Return, or a screen
   reader's actions) offers its details and deleting it.
+- The voices can be downloaded from the Voices tab: the download goes on in the background and after
+  a lost connection, can be paused, and says what to do when something is in its way.
 
 ## [1.0.0] - 2026-12-24
 

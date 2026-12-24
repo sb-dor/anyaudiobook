@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older. The voices are 145 MB that can be downloaded again: they would fill the
+     25 MB an app may back up, and the books would be left out. -->
+<full-backup-content>
+    <exclude domain="file" path="voices" />
+</full-backup-content>

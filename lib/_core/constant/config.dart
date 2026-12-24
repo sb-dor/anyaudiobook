@@ -52,6 +52,15 @@ abstract final class Config {
   /// e.g. 1 hour
   static const Duration cacheLifetime = Duration(hours: 1);
 
+  // --- VOICES --- //
+
+  /// The address the files of the voices stand under (`voiceFiles`): a fixed version of the model.
+  /// Another one is for trying the download against a server of one's own.
+  static const String voiceBaseUrl = String.fromEnvironment(
+    'VOICE_BASE_URL',
+    defaultValue: 'https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4',
+  );
+
   // --- DATABASE --- //
 
   /// Database file name by default.

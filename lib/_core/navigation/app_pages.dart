@@ -6,6 +6,7 @@ import 'package:anyaudiobook/home/widgets/home_config_widget.dart';
 import 'package:anyaudiobook/library/widgets/library_config_widget.dart';
 import 'package:anyaudiobook/listening/widgets/listening_screen.dart';
 import 'package:anyaudiobook/notes/widgets/notes_screen.dart';
+import 'package:anyaudiobook/voice_download/widgets/voice_download_config_widget.dart';
 import 'package:anyaudiobook/voices/widgets/voices_screen.dart';
 import 'package:book_reader/book_reader.dart';
 import 'package:material_ui/material_ui.dart';
@@ -76,6 +77,17 @@ final class VoicesPage extends AppPage {
         arguments: null,
         child: const VoicesScreen(),
         key: const ValueKey<String>('voices'),
+      );
+}
+
+/// The voices on their way to this device.
+final class VoiceDownloadPage extends AppPage {
+  const VoiceDownloadPage()
+    : super(
+        name: 'voiceDownload',
+        arguments: null,
+        child: const VoiceDownloadConfigWidget(),
+        key: const ValueKey<String>('voiceDownload'),
       );
 }
 

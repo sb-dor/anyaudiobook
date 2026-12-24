@@ -15,6 +15,9 @@ import 'package:anyaudiobook/initialization/models/dependencies.dart';
 import 'package:anyaudiobook/library/data/library_repository.dart';
 import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
 import 'package:anyaudiobook/settings/data/settings_repository.dart';
+import 'package:anyaudiobook/voice_download/bloc/voice_download_bloc.dart';
+import 'package:anyaudiobook/voice_download/data/background_file_downloader.dart';
+import 'package:anyaudiobook/voice_download/data/voice_download_repository.dart';
 import 'package:database/database.dart';
 import 'package:flutter/foundation.dart';
 import 'package:l/l.dart';
@@ -94,6 +97,21 @@ final Map<String, InitializationStep> _initializationSteps = <String, Initializa
       repository: repository,
       initialState: SettingsState.idle(data: await repository.load()),
     );
+  },
+  // The look at the files goes on behind the first frame.
+  'Voices': (dependencies) async {
+    final supportDirectory = await _folder(getApplicationSupportDirectory);
+    dependencies.voiceDownloadBloc = VoiceDownloadBloc(
+      repository: VoiceDownloadRepositoryImpl(
+        downloader: BackgroundFileDownloader(
+          supportDirectory: supportDirectory,
+          partialFolder: partialVoicesFolder,
+        ),
+        preferences: dependencies.sharedPreferences,
+        supportDirectory: supportDirectory,
+        baseUrl: Config.voiceBaseUrl,
+      ),
+    )..add(const VoiceDownloadEvent.check());
   },
   // No later step can fail and leave it open. The file is opened on its own isolate, in the folder
   // only the app sees.

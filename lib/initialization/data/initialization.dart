@@ -52,6 +52,7 @@ Future<Dependencies> $initializeApp({
 Future<void> $disposeApp(Dependencies dependencies) async {
   // Close what the dependencies own, in reverse order of creation.
   await dependencies.database.close();
+  await dependencies.voiceDownloadBloc.close();
   await dependencies.settingsBloc.close();
   // Last: the closing above may still report.
   await dependencies.closeErrorLog();
