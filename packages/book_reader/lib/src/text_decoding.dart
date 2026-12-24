@@ -18,6 +18,17 @@ const Map<String, Encoding> _declarable = <String, Encoding>{
 
 final RegExp _declaration = RegExp('^\\s*<\\?xml[^>]*?encoding\\s*=\\s*["\']([A-Za-z0-9_-]+)["\']');
 
+/// [bytes] in a single-byte [encoding]. A zero byte, which the decoders of `enough_convert` crash
+/// on, is read as a space.
+String _singleByte(Encoding encoding, Uint8List bytes) => encoding.decode(
+  bytes.contains(0)
+      ? Uint8List.fromList(<int>[
+          for (final byte in bytes)
+            if (byte == 0) 0x20 else byte,
+        ])
+      : bytes,
+);
+
 /// The text of [bytes] that start with a mark of UTF-8 or UTF-16, without it; `null` with none.
 String? decodeByMark(Uint8List bytes) {
   if (bytes case [0xEF, 0xBB, 0xBF, ...]) {
@@ -34,7 +45,7 @@ String decodeText(Uint8List bytes) {
   try {
     return utf8.decode(bytes);
   } on FormatException {
-    return const Windows1251Codec(allowInvalid: true).decode(bytes);
+    return _singleByte(const Windows1251Codec(allowInvalid: true), bytes);
   }
 }
 
@@ -48,13 +59,13 @@ String decodeXml(Uint8List bytes) {
 
   final head = String.fromCharCodes(bytes, 0, bytes.length < 200 ? bytes.length : 200);
   final declared = _declaration.firstMatch(head)?.group(1)?.toLowerCase();
-  if (_declarable[declared] case final Encoding encoding) return encoding.decode(bytes);
+  if (_declarable[declared] case final Encoding encoding) return _singleByte(encoding, bytes);
 
   final text = utf8.decode(bytes, allowMalformed: true);
   final strays = '\uFFFD'.allMatches(text).length;
   return strays * 100 <= text.length
       ? text
-      : const Windows1251Codec(allowInvalid: true).decode(bytes);
+      : _singleByte(const Windows1251Codec(allowInvalid: true), bytes);
 }
 
 String _utf16(Uint8List bytes, Endian endian, int offset) {

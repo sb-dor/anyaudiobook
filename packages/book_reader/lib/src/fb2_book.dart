@@ -82,9 +82,10 @@ RawChapter _chapter(MarkupElement section, List<String> opening) {
     null => const <String>[],
   };
   final title = StringBuffer();
+  var previous = '';
   for (final line in heading) {
-    if (title.isNotEmpty) title.write(_endsWithMark.hasMatch('$title') ? ' ' : '. ');
-    title.write(line.trim());
+    if (title.isNotEmpty) title.write(_endsWithMark.hasMatch(previous) ? ' ' : '. ');
+    title.write(previous = line.trim());
   }
   // The opening goes after the title, so that the title is still found at the start.
   final paragraphs = paragraphsOf(section, skip: _skip)..insertAll(heading.length, opening);

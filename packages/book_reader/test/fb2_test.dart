@@ -136,6 +136,19 @@ void main() {
       expect(sentencesOf(book.chapters.single), ['&j; &x;']);
     });
 
+    test('cuts out the document type, whole or broken, in one pass', () {
+      final subset =
+          '<!DOCTYPE FictionBook [<!-- ] > --><!ENTITY a "]>"> ${'<!ENTITY ' * 100000}]>';
+      final book = read(utf8Bytes(fb2('<p>Раз.</p>').replaceFirst('?>', '?>$subset')));
+      expect(sentencesOf(book.chapters.single), ['Раз.']);
+      for (final broken in [
+        '<!DOCTYPE a [${'<!ENTITY ' * 100000}',
+        '<a><!DOCTYPE a></a>${'<!DOCTYPE a [<!ENTITY ' * 100000}',
+      ]) {
+        expect(() => read(utf8Bytes(broken)), throwsProblem(BookProblem.damaged));
+      }
+    });
+
     test('says no text for a book of spaces', () {
       expect(() => readFb2(section('', '<p>   </p>')), throwsProblem(BookProblem.noText));
     });

@@ -253,6 +253,12 @@ List<RawChapter> _chaptersByTable(
       if (place(entry) case final int start) (entry, start) else ...placed(entry.entries),
   ];
 
+  // The length of the text before each paragraph.
+  final before = <int>[0];
+  for (final paragraph in paragraphs) {
+    before.add(before.last + paragraph.length);
+  }
+
   final starts = <(int, int, String)>[];
   void choose(List<_Entry> entries, int end) {
     final level = placed(entries);
@@ -260,11 +266,9 @@ List<RawChapter> _chaptersByTable(
       starts.add((start, starts.length, entry.title));
       if (entry.entries.isEmpty) continue;
       final next = index + 1 < level.length ? level[index + 1].$2 : end;
-      var length = 0;
-      for (var i = start; i < next; i++) {
-        length += paragraphs[i].length;
+      if (level.length == 1 || before[next] - before[start] > _longPart) {
+        choose(entry.entries, next);
       }
-      if (level.length == 1 || length > _longPart) choose(entry.entries, next);
     }
   }
 

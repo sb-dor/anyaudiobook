@@ -75,7 +75,7 @@ MarkupElement parseXml(String source) {
   var nodes = 0;
 
   for (final event in parseEvents(
-    source.trimLeft(),
+    _withoutDoctype(source.trimLeft()),
     entityMapping: const XmlDefaultEntityMapping.html5(),
     validateNesting: true,
     validateDocument: true,
@@ -104,6 +104,39 @@ MarkupElement parseXml(String source) {
     }
   }
   return root!;
+}
+
+const String _doctype = '<!DOCTYPE';
+
+/// [source] without its document type. Nothing in one is ever used, and the parser takes
+/// quadratic time on a broken one, so it is cut out here, in one pass.
+String _withoutDoctype(String source) {
+  final start = source.indexOf(_doctype);
+  if (start < 0) return source;
+  String? quote;
+  var brackets = 0;
+  for (var i = start + _doctype.length; i < source.length; i++) {
+    final char = source[i];
+    if (quote != null) {
+      if (char == quote) quote = null;
+    } else if (source.startsWith('<!--', i)) {
+      final end = source.indexOf('-->', i + 4);
+      if (end < 0) break;
+      i = end + 2;
+    } else if (char == '"' || char == "'") {
+      quote = char;
+    } else if (char == '[') {
+      brackets++;
+    } else if (char == ']') {
+      brackets--;
+    } else if (char == '>' && brackets <= 0) {
+      final rest = source.substring(i + 1);
+      // A second one is no XML, and the parser must not meet it.
+      if (rest.contains(_doctype)) break;
+      return source.substring(0, start) + rest;
+    }
+  }
+  throw const FormatException('broken document type');
 }
 
 /// A page of a book: XHTML as it should be, or the tag soup it sometimes is.
@@ -143,7 +176,14 @@ MarkupElement _convert(dom.Element source, int depth) {
   return element;
 }
 
-final RegExp _tag = RegExp('<(/?)([A-Za-z][A-Za-z0-9:-]*)[^<>]*?(/?)>');
+/// The longest name of a tag or an attribute in a page of HTML, and the longest value written
+/// without quotes.
+const int _maxNameLength = 256;
+const int _maxBareValueLength = 4096;
+
+/// The most tags in a page of HTML that has tables: content misplaced in one costs the HTML
+/// parser quadratic time.
+const int _maxTagsWithTables = 50000;
 
 /// Elements with no content, and those the HTML parser closes by itself: neither adds depth.
 const Set<String> _flatTags = <String>{
@@ -169,24 +209,30 @@ const Set<String> _formattingTags = <String>{
   'u', //
 };
 
-/// The HTML parser takes quadratic time and memory for endless nesting and for formatting left
-/// open over many paragraphs, so both are bounded before it runs.
+final RegExp _tagStart = RegExp('<(/?)(?=[A-Za-z])');
+
+/// The HTML parser takes quadratic time or memory for some kinds of broken pages: endless
+/// nesting, formatting left open over many blocks, endless names and misplaced content in tables.
+/// All are bounded here, in one pass, before it runs.
 void _checkTagSoup(String source) {
   final open = <String, int>{};
   var depth = 0;
   var formatting = 0;
   var reopened = 0;
-  for (final match in _tag.allMatches(source)) {
-    final name = match[2]!.toLowerCase();
+  var tags = 0;
+  var tables = false;
+  for (final (:name, :closing, :empty) in _tags(source)) {
+    tags++;
+    tables = tables || name == 'table';
     if (_flatTags.contains(name)) {
       reopened += formatting;
-    } else if (match[1] == '/') {
+    } else if (closing) {
       final count = open[name] ?? 0;
       if (count == 0) continue;
       open[name] = count - 1;
       depth--;
       if (_formattingTags.contains(name)) formatting--;
-    } else if (match[3] != '/') {
+    } else if (!empty) {
       open[name] = (open[name] ?? 0) + 1;
       depth++;
       if (_formattingTags.contains(name)) {
@@ -195,8 +241,54 @@ void _checkTagSoup(String source) {
         reopened += formatting;
       }
     }
-    if (depth > _maxDepth || reopened > _maxNodes ~/ 3) {
+    if (depth > _maxDepth || reopened > _maxNodes ~/ 3 || (tables && tags > _maxTagsWithTables)) {
       throw const BookProblemException(BookProblem.damaged);
     }
+  }
+}
+
+/// The tags of [source]: the name of each in lower case, whether it closes, and whether it is
+/// written empty (`<a/>`). Throws for a name longer than [_maxNameLength].
+Iterable<({String name, bool closing, bool empty})> _tags(String source) sync* {
+  // A quote with no second one stays ordinary, and is not looked for again.
+  final unpaired = <String>{};
+  var next = 0;
+  for (final start in _tagStart.allMatches(source)) {
+    if (start.start < next) continue;
+    String? name;
+    // Where the name or value being read starts, and which of the two it is.
+    var word = start.end;
+    var isValue = false;
+    var i = start.end;
+    for (; i < source.length; i++) {
+      final char = source[i];
+      if (char == '<' || char == '>') break;
+      if (char == ' ' ||
+          char == '\n' ||
+          char == '\t' ||
+          char == '\r' ||
+          (char == '/' && !isValue)) {
+        name ??= source.substring(start.end, i).toLowerCase();
+        if (i > word) isValue = false;
+        word = i + 1;
+      } else if (char == '=' && !isValue) {
+        isValue = true;
+        word = i + 1;
+      } else if (isValue && i == word && (char == '"' || char == "'") && !unpaired.contains(char)) {
+        final end = source.indexOf(char, i + 1);
+        if (end < 0) {
+          unpaired.add(char);
+        } else {
+          i = end;
+          word = end + 1;
+          isValue = false;
+        }
+      } else if (i - word >= (isValue ? _maxBareValueLength : _maxNameLength)) {
+        throw const BookProblemException(BookProblem.damaged);
+      }
+    }
+    name ??= source.substring(start.end, i).toLowerCase();
+    next = i;
+    yield (name: name, closing: start[1] == '/', empty: source[i - 1] == '/');
   }
 }

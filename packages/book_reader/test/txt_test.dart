@@ -37,6 +37,11 @@ void main() {
       });
     }
 
+    test('reads Windows-1251 with stray zero bytes', () {
+      final book = read(Uint8List.fromList([...cp1251('Он ушёл.'), 0, ...cp1251(' Да.')]));
+      expect(sentencesOf(book.chapters.single), ['Он ушёл.', 'Да.']);
+    });
+
     test('is named by its file, has no author', () {
       final book = readText('Hello.', fileName: '/books/My story.v2.TXT');
       expect(book.title, 'My story.v2');

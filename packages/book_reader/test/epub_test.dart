@@ -272,6 +272,22 @@ void main() {
       );
     });
 
+    test('says damaged, at once, for HTML the parser would never finish', () {
+      for (final body in [
+        '<p>1 < 2</p><${'a' * 1000000}>x',
+        '<p>1 < 2</p><p ${'a' * 1000000}="1">x',
+        '<p>1 < 2<table>${'x<i></i>' * 100000}',
+      ]) {
+        expect(() => read(epub(documents: {'a.xhtml': body})), throwsProblem(BookProblem.damaged));
+      }
+    });
+
+    test('reads bad HTML with a very long attribute value', () {
+      final body = '<p>1 < 2<img src="data:${'A' * 100000}"><p>Next';
+      final book = read(epub(documents: {'a.xhtml': body}));
+      expect(sentencesOf(book.chapters.single), ['1 < 2', 'Next']);
+    });
+
     test('says damaged for an entry that unpacks to too much', () {
       final bomb = epub(documents: {'a.xhtml': xhtml('<p>${' ' * (65 << 20)}</p>')});
       expect(bomb.length, lessThan(1 << 20));
