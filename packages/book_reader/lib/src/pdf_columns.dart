@@ -4,6 +4,9 @@ import 'package:book_reader/src/pdf_rows.dart';
 /// The most lines of a page compared to find two columns; a page with more is not a printed one.
 const int _maxLines = 600;
 
+/// How far into the space between the columns a line of the right one may start.
+const double _slack = 1;
+
 /// [lines] of a page of [width] in the runs they are read in, each with its column: 0 for lines
 /// across the page, 1 and 2 for the left and right of two columns.
 ///
@@ -23,7 +26,7 @@ List<(int, List<PdfLine>)> columns(List<PdfLine> lines, double width) {
     ];
     final right = <PdfLine>[
       for (final line in lines)
-        if (line.left >= x) line,
+        if (line.left >= x - _slack) line,
     ];
     final smaller = left.length < right.length ? left.length : right.length;
     if (smaller < 3 || smaller <= best) continue;
@@ -33,14 +36,15 @@ List<(int, List<PdfLine>)> columns(List<PdfLine> lines, double width) {
     best = smaller;
   }
   if (gutter == null) return single;
+  final rightFrom = gutter - _slack;
 
   final across = <PdfLine>[
     for (final line in lines)
-      if (line.right > gutter && line.left < gutter) line,
+      if (line.right > gutter && line.left < rightFrom) line,
   ]..sort((a, b) => a.top.compareTo(b.top));
   final sides = <PdfLine>[
     for (final line in lines)
-      if (line.right <= gutter || line.left >= gutter) line,
+      if (line.right <= gutter || line.left >= rightFrom) line,
   ]..sort((a, b) => a.top.compareTo(b.top));
 
   final runs = <(int, List<PdfLine>)>[];
@@ -60,8 +64,8 @@ List<(int, List<PdfLine>)> columns(List<PdfLine> lines, double width) {
       to++;
     }
     final inBand = sides.sublist(from, to);
-    add(1, inBand.where((line) => line.left < gutter!));
-    add(2, inBand.where((line) => line.left >= gutter!));
+    add(1, inBand.where((line) => line.left < rightFrom));
+    add(2, inBand.where((line) => line.left >= rightFrom));
     from = to;
   }
 
