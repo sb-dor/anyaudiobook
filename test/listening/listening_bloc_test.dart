@@ -382,7 +382,7 @@ void main() {
       expect(rig.controls.shown?.playing, isTrue);
       expect(rig.sound.users, {SoundUser.book});
       rig.interrupt(SoundInterruption.over);
-      expect(rig.at, (0, NarrationStatus.preparing));
+      expect(rig.at, (0, NarrationStatus.playing));
     });
 
     listening('pauses a sentence that is still being prepared, and after a jump', (rig) {
@@ -425,7 +425,7 @@ void main() {
       expect(rig.narrator.count('play'), 1);
       expect(rig.controls.shown?.playing, isTrue);
       rig.interrupt(SoundInterruption.over);
-      expect(rig.at, (0, NarrationStatus.preparing));
+      expect(rig.at, (0, NarrationStatus.playing));
     });
 
     listening('lets a paused book wait for its end when Play is pressed', (rig) {
@@ -437,7 +437,7 @@ void main() {
       expect(rig.at, (0, NarrationStatus.paused));
       expect(rig.controls.shown?.playing, isTrue);
       rig.interrupt(SoundInterruption.over);
-      expect(rig.at, (0, NarrationStatus.preparing));
+      expect(rig.at, (0, NarrationStatus.playing));
     });
 
     listening('whose end nobody will tell leaves the book paused', (rig) {
@@ -847,7 +847,7 @@ void main() {
       rig.ends();
       expect(rig.at, (4, NarrationStatus.playing));
       // And it was not read again.
-      expect(rig.narrator.heard, [3]);
+      expect(rig.narrator.heard, [3, 4]);
       expect(rig.narrator.calls, isNot(contains('jumpTo 3')));
     });
 

@@ -54,6 +54,8 @@ ListeningBloc fakeListeningBloc({
 /// the sentence of the state is read to its end, whether or not it sounds yet, and only then comes
 /// the pause. A pause from outside, another voice, language, speed or folder leave the order as it
 /// is; [jumpTo], [open], [pause] and [play] forget it, the last one also while playing.
+///
+/// `test/listening/listening_narrator_test.dart` compares it with the real one.
 class FakeNarrator implements IBookNarrator {
   final StreamController<NarrationState> _states = StreamController<NarrationState>.broadcast(
     onCancel: () async {},
@@ -77,6 +79,12 @@ class FakeNarrator implements IBookNarrator {
   /// The sentences that began to sound, in order.
   final List<int> heard = <int>[];
 
+  /// Whether the sentence of the state is made: playing it is shown at once, before it sounds.
+  bool _isReady = false;
+
+  /// Whether it has begun to sound, and so goes on after a pause.
+  bool _hasSounded = false;
+
   bool get isListenedTo => _states.hasListener || _lengths.hasListener;
 
   int count(String call) => calls.where((made) => made == call).length;
@@ -97,13 +105,23 @@ class FakeNarrator implements IBookNarrator {
   void useVoices(String? directory) {
     if (directory == voices) return;
     voices = directory;
-    if (directory == null && _isWanted) show(state.sentence, NarrationStatus.paused);
+    if (directory == null) {
+      pausesAfterSentence = false;
+      if (_isWanted) show(state.sentence, NarrationStatus.paused);
+    }
     _startOver();
   }
 
   /// What was made is of no use any more: the sentence is made again.
   void _startOver() {
-    if (_isWanted) show(state.sentence, NarrationStatus.preparing);
+    if (state.status == NarrationStatus.finished) return _standAt(state.sentence, state.status);
+    _standAt(state.sentence, _isWanted ? NarrationStatus.preparing : NarrationStatus.paused);
+  }
+
+  /// Shows a sentence of which nothing is made.
+  void _standAt(int sentence, NarrationStatus status) {
+    _isReady = _hasSounded = false;
+    show(sentences.isEmpty ? 0 : sentence.clamp(0, sentences.length - 1), status);
   }
 
   @override
@@ -121,7 +139,7 @@ class FakeNarrator implements IBookNarrator {
       ..voice = voice
       ..language = language
       ..speed = speed;
-    show(at, NarrationStatus.paused);
+    _standAt(at, NarrationStatus.paused);
   }
 
   @override
@@ -129,8 +147,11 @@ class FakeNarrator implements IBookNarrator {
     calls.add('play');
     pausesAfterSentence = false;
     if (voices == null || sentences.isEmpty || _isWanted) return;
-    final sentence = state.status == NarrationStatus.finished ? 0 : state.sentence;
-    show(sentence, NarrationStatus.preparing);
+    if (state.status case NarrationStatus.finished || NarrationStatus.failed) {
+      final fromTop = state.status == NarrationStatus.finished;
+      return _standAt(fromTop ? 0 : state.sentence, NarrationStatus.preparing);
+    }
+    show(state.sentence, _isReady ? NarrationStatus.playing : NarrationStatus.preparing);
   }
 
   @override
@@ -144,7 +165,7 @@ class FakeNarrator implements IBookNarrator {
   void jumpTo(int sentence) {
     calls.add('jumpTo $sentence');
     pausesAfterSentence = false;
-    show(sentence, _isWanted ? NarrationStatus.preparing : NarrationStatus.paused);
+    _standAt(sentence, _isWanted ? NarrationStatus.preparing : NarrationStatus.paused);
   }
 
   @override
@@ -173,21 +194,36 @@ class FakeNarrator implements IBookNarrator {
   @override
   Future<void> close() async {}
 
+  /// The sentence it stands at is made and in the player, which has not started yet. The real one
+  /// shows that as playing already.
+  void ready() {
+    _isReady = true;
+    if (_isWanted) show(state.sentence, NarrationStatus.playing);
+  }
+
   /// The sentence it stands at begins to sound, if it is to play at all.
   void sound() {
     if (!_isWanted) return;
-    heard.add(state.sentence);
-    show(state.sentence, NarrationStatus.playing);
+    ready();
+    if (!_hasSounded) heard.add(state.sentence);
+    _hasSounded = true;
   }
 
-  /// The sentence is over, or cannot be spoken when it did not sound yet.
-  void end() {
+  /// The sentence is over, or cannot be spoken when it did not sound yet. The next one sounds at once,
+  /// unless it pauses there or is not made yet ([nextIsReady]).
+  void end({bool nextIsReady = true}) {
     if (!_isWanted) return;
     final next = state.sentence + 1;
     if (next == sentences.length) {
-      show(state.sentence, NarrationStatus.finished);
+      _standAt(state.sentence, NarrationStatus.finished);
     } else {
-      show(next, pausesAfterSentence ? NarrationStatus.paused : NarrationStatus.playing);
+      _standAt(next, switch (nextIsReady) {
+        _ when pausesAfterSentence => NarrationStatus.paused,
+        true => NarrationStatus.playing,
+        false => NarrationStatus.preparing,
+      });
+      _isReady = nextIsReady;
+      if (nextIsReady) sound();
     }
     pausesAfterSentence = false;
   }
