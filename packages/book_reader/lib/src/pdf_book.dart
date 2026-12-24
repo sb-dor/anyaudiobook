@@ -107,7 +107,7 @@ List<Block> _readingOrder(List<PdfPageLines> pages) {
   final rows = <List<List<PdfLine>>>[
     for (final page in lines) rowsOf(withDropCapitals(page, body, words)),
   ];
-  dropRunningRows(pages, rows);
+  dropRunningRows(pages, rows, body);
   return <Block>[
     for (final (index, page) in pages.indexed)
       for (final (column, lines) in columns(<PdfLine>[

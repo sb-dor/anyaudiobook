@@ -2,7 +2,7 @@ import 'package:book_reader/src/pdf_book.dart';
 
 /// A word, a compound with its hyphens or an apostrophe included.
 final RegExp _word = RegExp(
-  r'[\p{L}\p{M}\p{N}]+(?:[-\u2010\u2011’' + "'" + r'][\p{L}\p{M}\p{N}]+)*',
+  r'''[\p{L}\p{M}\p{N}]+(?:[-\u2010\u2011’'][\p{L}\p{M}\p{N}]+)*''',
   unicode: true,
 );
 final RegExp _firstWord = RegExp(r'^[\p{L}\p{M}\p{N}]+', unicode: true);
