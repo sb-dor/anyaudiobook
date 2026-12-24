@@ -74,17 +74,8 @@ class LibraryScreen extends StatelessWidget {
   }
 }
 
-void _open(BuildContext context, LibraryBook book, {bool play = false}) {
-  final page = ListeningPage(book.id, play: play);
-  // As AppNavigator.push has it, on the root navigator: two taps in one frame open one page.
-  AppNavigator.rootOf(context)?.change(
-    (pages) => [
-      for (final other in pages)
-        if (other != page) other,
-      page,
-    ],
-  );
-}
+void _open(BuildContext context, LibraryBook book, {bool play = false}) =>
+    AppNavigator.rootOf(context)?.show(ListeningPage(book.id, play: play));
 
 /// The title of the screen with what stands at its right.
 class _Header extends StatelessWidget {

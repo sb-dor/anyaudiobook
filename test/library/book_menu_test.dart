@@ -176,6 +176,39 @@ void main() {
     });
   }
 
+  // The macOS embedder reports a click with Control held as a primary one.
+  for (final (what, size, finder) in <(String, Size, Finder Function())>[
+    ('row', _phone, () => find.text(_other)),
+    ('cover', _wide, () => find.text(_other)),
+    ('Continue card', _phone, () => find.text(_current)),
+    ('Continue button', _phone, () => find.text('Continue')),
+    ('wide Continue card', _wide, () => find.text(_current).first),
+  ]) {
+    testWidgets('a Control-click on a $what opens the menu, not the book', (tester) async {
+      await open(tester, size);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.tap(finder(), kind: PointerDeviceKind.mouse);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await settle(tester);
+
+      expect(item('Delete book'), findsOneWidget);
+      expect(find.byType(ListeningScreen), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+  }
+
+  testWidgets('a click with Control held elsewhere than on a Mac opens the book', (tester) async {
+    await open(tester, _phone);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.tap(find.text(_other), kind: PointerDeviceKind.mouse);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await settle(tester);
+
+    expect(item('Delete book'), findsNothing);
+    expect(find.byType(ListeningScreen), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
   testWidgets('a long press on the Continue button opens the menu too', (tester) async {
     await open(tester, _phone);
 

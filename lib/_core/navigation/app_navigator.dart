@@ -52,14 +52,7 @@ class AppNavigator extends StatefulWidget {
   ) => maybeOf(context)?.change(fn);
 
   /// Shows [page] on top; a page already on the stack moves there (keys stay unique).
-  static void push(BuildContext context, AppPage page) => change(
-    context,
-    (pages) => <AppPage>[
-      for (final other in pages)
-        if (other != page) other,
-      page,
-    ],
-  );
+  static void push(BuildContext context, AppPage page) => maybeOf(context)?.show(page);
 
   /// Removes the top page.
   static void pop(BuildContext context) =>
@@ -149,6 +142,16 @@ class AppNavigatorState extends State<AppNavigator> {
   /// Replaces the stack with what [fn] returns for a copy of the current one.
   void change(AppNavigationState Function(AppNavigationState pages) fn) =>
       _show(fn(_state.toList()));
+
+  /// Shows [page] on top, as [AppNavigator.push] does; on the navigator of [AppNavigator.rootOf]
+  /// it covers the tabs. Two taps in one frame open one page.
+  void show(AppPage page) => change(
+    (pages) => <AppPage>[
+      for (final other in pages)
+        if (other != page) other,
+      page,
+    ],
+  );
 
   /// Runs the guards again on the current stack.
   void revalidate() => _show(_state);

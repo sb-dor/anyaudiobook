@@ -5,6 +5,8 @@ import 'package:anyaudiobook/_core/navigation/app_navigator.dart';
 import 'package:anyaudiobook/_core/navigation/app_pages.dart';
 import 'package:anyaudiobook/book_deletion/widgets/book_deletion_config_widget.dart';
 import 'package:anyaudiobook/library/models/library_book.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,9 +17,9 @@ typedef BookMenuBuilder = Widget Function(
   Map<CustomSemanticsAction, VoidCallback> actions,
 );
 
-/// What can be done with a book, from its row, cover or card. A long press or a right click opens
-/// the menu; so do the Menu key, Shift+F10 and Control+Return (the Mac's) while the book has the
-/// focus. A screen reader has the same as actions of the book itself. Nothing is added to the
+/// What can be done with a book, from its row, cover or card. A long press, a right click or a
+/// Mac's Control-click opens the menu; so do the Menu key, Shift+F10 and Control+Return (the
+/// Mac's) while the book has the focus. A screen reader has the same as actions of the book itself. Nothing is added to the
 /// screen.
 class BookMenu extends StatefulWidget {
   const BookMenu({required this.book, required this.builder, super.key});
@@ -35,16 +37,7 @@ class _BookMenuState extends State<BookMenu> {
   /// Opens the menu at [position] within the book, or below it.
   void _open([Offset? position]) => _menu.open(position: position);
 
-  void _showDetails() {
-    final page = BookDetailsPage(widget.book.id);
-    AppNavigator.rootOf(context)?.change(
-      (pages) => [
-        for (final other in pages)
-          if (other != page) other,
-        page,
-      ],
-    );
-  }
+  void _showDetails() => AppNavigator.rootOf(context)?.show(BookDetailsPage(widget.book.id));
 
   void _delete() => unawaited(
     BookDeletionConfigWidget.show(context, bookId: widget.book.id, title: widget.book.title),
@@ -80,20 +73,59 @@ class _BookMenuState extends State<BookMenu> {
           const SingleActivator(LogicalKeyboardKey.f10, shift: true): _open,
           const SingleActivator(LogicalKeyboardKey.enter, control: true): _open,
         },
-        child: GestureDetector(
+        child: RawGestureDetector(
+          gestures: <Type, GestureRecognizerFactory>{
+            _ControlClickRecognizer: GestureRecognizerFactoryWithHandlers<_ControlClickRecognizer>(
+              _ControlClickRecognizer.new,
+              (recognizer) => recognizer.onClick = _open,
+            ),
+          },
           // A screen reader has the actions themselves, and needs no menu.
           excludeFromSemantics: true,
-          onLongPressStart: (details) {
-            Feedback.forLongPress(context);
-            _open(details.localPosition);
-          },
-          onSecondaryTapUp: (details) => _open(details.localPosition),
-          child: widget.builder(context, <CustomSemanticsAction, VoidCallback>{
-            for (final (label, _, onPressed) in items)
-              CustomSemanticsAction(label: label): onPressed,
-          }),
+          child: GestureDetector(
+            excludeFromSemantics: true,
+            onLongPressStart: (details) {
+              Feedback.forLongPress(context);
+              _open(details.localPosition);
+            },
+            onSecondaryTapUp: (details) => _open(details.localPosition),
+            child: widget.builder(context, <CustomSemanticsAction, VoidCallback>{
+              for (final (label, _, onPressed) in items)
+                CustomSemanticsAction(label: label): onPressed,
+            }),
+          ),
         ),
       ),
     );
   }
+}
+
+/// A click with Control held, which on a Mac asks for the menu. Flutter's macOS view reports it as
+/// a primary click, so it is taken here, at once, before the book or a button on it can take it as
+/// their tap.
+class _ControlClickRecognizer extends OneSequenceGestureRecognizer {
+  void Function(Offset position)? onClick;
+
+  @override
+  bool isPointerAllowed(PointerDownEvent event) =>
+      defaultTargetPlatform == TargetPlatform.macOS &&
+      event.buttons == kPrimaryButton &&
+      HardwareKeyboard.instance.isControlPressed &&
+      super.isPointerAllowed(event);
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    super.addAllowedPointer(event);
+    resolve(GestureDisposition.accepted);
+    onClick?.call(event.localPosition);
+  }
+
+  @override
+  void handleEvent(PointerEvent event) => stopTrackingIfPointerNoLongerDown(event);
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {}
+
+  @override
+  String get debugDescription => 'control click';
 }
