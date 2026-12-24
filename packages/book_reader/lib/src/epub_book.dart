@@ -65,7 +65,7 @@ RawBook readEpub(Uint8List bytes) {
   final headings = <int>{};
   final places = <String, int>{};
   final pages = <({String? heading, int start, int end})>[];
-  for (final page in package.pages) {
+  for (final page in package.pages(listed: _pagesOf(entries).toSet())) {
     final root = parsePage(decodeXml(zip.read(page)!));
     final text = BlockText(skip: _skip, anchorsWanted: anchors[page] ?? const <String>{})
       ..add(root);
@@ -102,6 +102,14 @@ RawBook readEpub(Uint8List bytes) {
   );
 }
 
+/// The pages the lines of a table of contents point at.
+Iterable<String> _pagesOf(List<_Entry> entries) sync* {
+  for (final entry in entries) {
+    if (entry.page case final String page) yield page;
+    yield* _pagesOf(entry.entries);
+  }
+}
+
 /// Throws [BookProblem.locked] when anything but fonts is encrypted.
 void _checkEncryption(ZipBook zip) {
   final name = zip.find('META-INF/encryption.xml');
@@ -115,6 +123,9 @@ void _checkEncryption(ZipBook zip) {
   }
 }
 
+/// A file the package lists.
+typedef _Item = ({String href, String type, Set<String> properties});
+
 /// The package document: what the book is and which files are read in which order.
 final class _Package {
   _Package._(this._zip, this._path, this._root, this._items);
@@ -122,7 +133,7 @@ final class _Package {
   factory _Package.read(ZipBook zip) {
     final path = _packagePath(zip);
     final root = parseXml(decodeXml(zip.read(path)!));
-    final items = <String, ({String href, String type, Set<String> properties})>{
+    final items = <String, _Item>{
       for (final item
           in root.child('manifest')?.elements('item') ?? const Iterable<MarkupElement>.empty())
         if (item.attributes case {'id': final id, 'href': final href})
@@ -150,7 +161,7 @@ final class _Package {
   final ZipBook _zip;
   final String _path;
   final MarkupElement _root;
-  final Map<String, ({String href, String type, Set<String> properties})> _items;
+  final Map<String, _Item> _items;
 
   String? _metadata(String name) => _root
       .child('metadata')
@@ -165,9 +176,9 @@ final class _Package {
 
   String? get language => _metadata('language');
 
-  /// The pages of the reading order, without those aside from it (`linear="no"`), unless the
-  /// whole book is marked so.
-  late final List<String> pages = () {
+  /// The pages of the reading order. A page aside from it (`linear="no"`) is left out unless it
+  /// is [listed] in the table of contents or the whole book is marked so.
+  List<String> pages({required Set<String> listed}) {
     final all = <(String, bool)>[
       for (final reference
           in _root.child('spine')?.elements('itemref') ?? const Iterable<MarkupElement>.empty())
@@ -176,37 +187,49 @@ final class _Package {
           if (_zip.find(item.href, from: _path) case final String page)
             (page, reference.attributes['linear'] != 'no'),
     ];
-    final linear = <String>{
+    final anyLinear = all.any((page) => page.$2);
+    final result = <String>{
       for (final (page, isLinear) in all)
-        if (isLinear) page,
+        if (isLinear || !anyLinear || listed.contains(page)) page,
     };
-    final result = linear.isNotEmpty ? linear : <String>{for (final (page, _) in all) page};
     if (result.isEmpty) throw const BookProblemException(BookProblem.damaged);
     return result.toList();
-  }();
+  }
 
-  /// From the EPUB 3 navigation page, else from the EPUB 2 NCX; empty with neither.
+  /// From the EPUB 3 navigation page, else from the EPUB 2 NCX; empty with neither. A table that
+  /// cannot be read is gone without: the book itself may be whole.
   List<_Entry> tableOfContents() {
-    for (final item in _items.values) {
-      if (!item.properties.contains('nav')) continue;
-      final path = _zip.find(item.href, from: _path);
-      if (path == null) continue;
-      final navs = parsePage(decodeXml(_zip.read(path)!)).descendants('nav').toList();
-      final nav =
-          navs.where((nav) => nav.attributes['type']?.contains('toc') ?? false).firstOrNull ??
-          navs.firstOrNull;
-      final list = nav?.descendants('ol').firstOrNull;
-      final entries = list == null ? const <_Entry>[] : _listEntries(list, path);
-      if (entries.isNotEmpty) return entries;
-    }
-    for (final item in _items.values) {
-      if (item.type != 'application/x-dtbncx+xml') continue;
-      final path = _zip.find(item.href, from: _path);
-      if (path == null) continue;
-      final map = parseXml(decodeXml(_zip.read(path)!)).child('navMap');
-      if (map != null) return _pointEntries(map, path);
+    final sources = <(bool Function(_Item item), List<_Entry> Function(String path))>[
+      ((item) => item.properties.contains('nav'), _navEntries),
+      ((item) => item.type == 'application/x-dtbncx+xml', _ncxEntries),
+    ];
+    for (final (isTable, read) in sources) {
+      for (final item in _items.values.where(isTable)) {
+        final path = _zip.find(item.href, from: _path);
+        if (path == null) continue;
+        try {
+          final entries = read(path);
+          if (entries.isNotEmpty) return entries;
+        } on Exception {
+          continue;
+        }
+      }
     }
     return const <_Entry>[];
+  }
+
+  List<_Entry> _navEntries(String path) {
+    final navs = parsePage(decodeXml(_zip.read(path)!)).descendants('nav').toList();
+    final nav =
+        navs.where((nav) => nav.attributes['type']?.contains('toc') ?? false).firstOrNull ??
+        navs.firstOrNull;
+    final list = nav?.descendants('ol').firstOrNull;
+    return list == null ? const <_Entry>[] : _listEntries(list, path);
+  }
+
+  List<_Entry> _ncxEntries(String path) {
+    final map = parseXml(decodeXml(_zip.read(path)!)).child('navMap');
+    return map == null ? const <_Entry>[] : _pointEntries(map, path);
   }
 
   _Entry _entry(String title, String? href, String from, List<_Entry> entries) {

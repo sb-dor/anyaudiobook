@@ -128,6 +128,61 @@ void main() {
       expect(titles(book), ['Part I', 'A', 'B']);
     });
 
+    test('goes without a table of contents that cannot be read', () {
+      final entry = ncx(navPoint('one.xhtml', 'A'));
+      for (final broken in [
+        '',
+        entry.substring(0, entry.length ~/ 2),
+        '<ncx><navMap></ncx>',
+        'x',
+      ]) {
+        for (final book in [
+          read(epub(documents: two, ncx: broken)),
+          read(epub(documents: two, toc: broken)),
+        ]) {
+          expect(titles(book), ['One', 'Two'], reason: broken);
+        }
+      }
+    });
+
+    test('goes on to the next table when one is damaged in the zip', () {
+      final bytes = epub(documents: two, toc: nav(navItem('one.xhtml', 'A')));
+      final data = ByteData.sublistView(bytes);
+      for (var i = 0; i + 4 < bytes.length; i++) {
+        // The navigation page claims to be far shorter than it is.
+        final (size, name) = switch (data.getUint32(i, Endian.little)) {
+          0x04034b50 => (22, 30),
+          0x02014b50 => (24, 46),
+          _ => (0, 0),
+        };
+        if (size != 0 && String.fromCharCodes(bytes, i + name, i + name + 9) == 'nav.xhtml') {
+          data.setUint32(i + size, 10, Endian.little);
+        }
+      }
+      expect(titles(read(bytes)), ['One', 'Two']);
+    });
+
+    test('keeps a page aside from the reading order that the table points at', () {
+      final book = read(
+        epub(
+          documents: {
+            ...two,
+            'extra.xhtml': page('Extra', 'Aside.'),
+            'popup.xhtml': page('P', 'No.'),
+          },
+          spine: ['c0', 'c2?', 'c1', 'c3?'],
+          toc: nav(
+            navItem('one.xhtml', 'One') +
+                navItem('extra.xhtml', 'Extra') +
+                navItem('two.xhtml', 'Two'),
+          ),
+        ),
+      );
+      expect(titles(book), ['One', 'Extra', 'Two']);
+      expect(sentencesOf(book.chapters[1]), ['Extra', 'Aside.']);
+      expect(sentencesOf(book.chapters[2]), ['Two', 'Second.']);
+    });
+
     test('keeps scripts, styles, hidden pages and footnotes out', () {
       final book = read(
         epub(
