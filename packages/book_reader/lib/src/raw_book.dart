@@ -127,7 +127,8 @@ String _words(String text) {
 /// how many of these it says, so that they are not read again.
 ///
 /// Headings that hold the whole title and more ("Chapter 1", "The Start" for "The Start") are the
-/// fuller title; headings that are a part of the title are said by it.
+/// fuller title. Headings are said by the title when, joined in their order, they make it, and
+/// after that only a heading that repeats it whole.
 (String, int) _withHeadings(String title, List<String> headings) {
   final wanted = _words(title);
   if (wanted.isEmpty) return (title, 0);
@@ -143,8 +144,8 @@ String _words(String text) {
     }
     break;
   }
-  final spoken = _words(full);
-  while (said < headings.length && spoken.contains(_words(headings[said]))) {
+  final repeats = <String>{wanted, _words(full)};
+  while (said < headings.length && repeats.contains(_words(headings[said]))) {
     said++;
   }
   return (full, said);
