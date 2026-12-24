@@ -32,7 +32,7 @@ minutes, all with the screen off, never out of sound; first sound 0.5 s (en) and
 average, slowest sentence 1.64; peak memory 597 MB.
 
 That average is not Android's. Work was 0.12 to 0.20 until macOS lowered the priority of the emulator, which it
-did after one to two minutes with the emulator's screen off; from then on it was 0.6 to 1.5. The whole emulator
+did after one to two minutes with the emulator's screen off; from then on it was 0.5 to 1.6. The whole emulator
 became 4 to 5 times slower at that moment, a checksum outside the app too. Three minutes with the screen on
 stayed at 0.12 to 0.19. Android kept the app in its foreground group with the screen off. So: for work on an
 emulator, keep its screen on, or read only the first minute.
