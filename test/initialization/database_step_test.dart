@@ -5,16 +5,7 @@ import 'package:anyaudiobook/_core/widget/app_error.dart';
 import 'package:anyaudiobook/initialization/data/initialize_dependencies.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// What the app writes to the console of errors.
-class CapturedStderr implements Stdout {
-  final StringBuffer text = StringBuffer();
-
-  @override
-  void writeln([Object? object = '']) => text.writeln(object);
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
+import '../helpers/captured_stderr.dart';
 
 void main() {
   late Directory directory;
