@@ -15,14 +15,11 @@ sealed class VoiceDownloadEvent with _$VoiceDownloadEvent {
   /// under way.
   const factory VoiceDownloadEvent.check() = _VoiceDownload$CheckEvent;
 
-  /// Downloads the voices, or what is missing of them.
+  /// Downloads the voices, or what is missing of them; goes on with a paused download.
   const factory VoiceDownloadEvent.start() = _VoiceDownload$StartEvent;
 
   /// Holds the download.
   const factory VoiceDownloadEvent.pause() = _VoiceDownload$PauseEvent;
-
-  /// Goes on with a paused download.
-  const factory VoiceDownloadEvent.resume() = _VoiceDownload$ResumeEvent;
 
   /// Deletes the voices, or what has arrived of them.
   const factory VoiceDownloadEvent.remove() = _VoiceDownload$RemoveEvent;
@@ -90,7 +87,6 @@ final class VoiceDownloadBloc extends Bloc<VoiceDownloadEvent, VoiceDownloadStat
         final _VoiceDownload$CheckEvent event => _voiceDownload$CheckEvent(event, emit),
         final _VoiceDownload$StartEvent event => _voiceDownload$StartEvent(event, emit),
         final _VoiceDownload$PauseEvent event => _voiceDownload$PauseEvent(event, emit),
-        final _VoiceDownload$ResumeEvent event => _voiceDownload$ResumeEvent(event, emit),
         final _VoiceDownload$RemoveEvent event => _voiceDownload$RemoveEvent(event, emit),
         final _VoiceDownload$ProgressedEvent event => _voiceDownload$ProgressedEvent(event, emit),
         final _VoiceDownload$FinishedEvent event => _voiceDownload$FinishedEvent(event, emit),
@@ -155,8 +151,8 @@ final class VoiceDownloadBloc extends Bloc<VoiceDownloadEvent, VoiceDownloadStat
     switch (state.data) {
       case VoicesDownloading() || VoicesReady():
         return;
-      case VoicesPaused():
-        return _resume(emit);
+      case VoicesPaused(:final done):
+        _listen(done, emit);
       case VoicesMissing() || VoicesFailed():
         _listen(0, emit);
     }
@@ -169,42 +165,15 @@ final class VoiceDownloadBloc extends Bloc<VoiceDownloadEvent, VoiceDownloadStat
   ) async {
     final data = state.data;
     if (data is! VoicesDownloading) return;
+    final paused = VoicesOnDevice.paused(done: data.done, total: data.total);
     try {
-      emit(
-        VoiceDownloadState.idle(
-          data: VoicesOnDevice.paused(done: data.done, total: data.total),
-        ),
-      );
+      emit(VoiceDownloadState.idle(data: paused));
+      await _stopListening();
       await _repository.pause();
     } on Object catch (error, stackTrace) {
       addError(error, stackTrace);
-      emit(VoiceDownloadState.error(data: data, error: error));
-      emit(VoiceDownloadState.processing(data: data));
-    }
-  }
-
-  /// Goes on with a paused download.
-  Future<void> _voiceDownload$ResumeEvent(
-    _VoiceDownload$ResumeEvent event,
-    Emitter<VoiceDownloadState> emit,
-  ) => _resume(emit);
-
-  Future<void> _resume(Emitter<VoiceDownloadState> emit) async {
-    final data = state.data;
-    if (data is! VoicesPaused) return;
-    // Paused in an earlier run of the app: nobody listens to it yet.
-    if (_download == null) return _listen(data.done, emit);
-    try {
-      emit(
-        VoiceDownloadState.processing(
-          data: VoicesOnDevice.downloading(done: data.done, total: data.total),
-        ),
-      );
-      await _repository.resume();
-    } on Object catch (error, stackTrace) {
-      addError(error, stackTrace);
-      emit(VoiceDownloadState.error(data: data, error: error));
-      emit(VoiceDownloadState.idle(data: data));
+      emit(VoiceDownloadState.error(data: paused, error: error));
+      emit(VoiceDownloadState.idle(data: paused));
     }
   }
 
@@ -231,19 +200,14 @@ final class VoiceDownloadBloc extends Bloc<VoiceDownloadEvent, VoiceDownloadStat
     }
   }
 
-  /// Takes the count, also of what still arrives after a pause.
+  /// Takes the count.
   Future<void> _voiceDownload$ProgressedEvent(
     _VoiceDownload$ProgressedEvent event,
     Emitter<VoiceDownloadState> emit,
   ) async {
     if (event.download != _number) return;
-    switch (state.data) {
-      case final VoicesDownloading data:
-        emit(VoiceDownloadState.processing(data: data.copyWith(done: event.done)));
-      case final VoicesPaused data:
-        emit(VoiceDownloadState.idle(data: data.copyWith(done: event.done)));
-      case VoicesMissing() || VoicesReady() || VoicesFailed():
-        return;
+    if (state.data case final VoicesDownloading data) {
+      emit(VoiceDownloadState.processing(data: data.copyWith(done: event.done)));
     }
   }
 

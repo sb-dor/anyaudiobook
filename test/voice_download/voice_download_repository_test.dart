@@ -91,9 +91,9 @@ void main() {
       ]),
     );
 
-    downloader.progress('large.onnx', .5);
+    downloader.progress('large.onnx', 450);
     await run.at(450);
-    downloader.progress('small.bin', .5);
+    downloader.progress('small.bin', 50);
     await run.at(500);
     downloader.finish('small.bin', _small);
     await run.at(550);
@@ -211,7 +211,7 @@ void main() {
         VoiceDownloadProblem.noSpace,
       ),
     );
-    expect(downloader.pauses, 1, reason: 'the rest waits for the new start');
+    expect(downloader.stops, 1, reason: 'the rest waits for the new start');
 
     final second = _Run(repository().download());
     await downloader.asked(3);
@@ -242,38 +242,66 @@ void main() {
     expect(refused.error, isA<FileDownloadRefusedException>());
   });
 
-  test('a pause and a resume keep the count', () async {
-    final run = _Run(repository().download());
+  test('a pause keeps the count, though what was on its way is fetched again', () async {
+    final first = _Run(repository().download());
     await downloader.asked(2);
     downloader
-      ..progress('large.onnx', .5)
+      ..progress('large.onnx', 450)
       ..progress('small.bin', 0);
-    await run.at(450);
+    await first.at(450);
 
+    await first.subscription.cancel();
     await repository().pause();
-    expect(downloader.pauses, 1);
+    expect(downloader.stops, 1);
     expect(
       await repository().unfinished(),
       isA<UnfinishedDownload>().having((it) => it.paused, 'paused', isTrue),
     );
-    final resumes = downloader.resumes;
-    await repository().resume();
-    expect(downloader.resumes, resumes + 1);
+
+    final second = _Run(repository().download());
+    await downloader.asked(4);
     expect(
       await repository().unfinished(),
       isA<UnfinishedDownload>().having((it) => it.paused, 'paused', isFalse),
     );
-    downloader.progress('large.onnx', .6);
-    await run.at(540);
+    downloader
+      ..progress('small.bin', 0)
+      ..progress('large.onnx', 400);
+    await pumpEventQueue();
+    downloader.progress('large.onnx', 540);
+    await second.at(540);
+    expect(second.done.first, 450);
+    expect(second.done, orderedEquals(<int>[...second.done]..sort()));
+    await second.subscription.cancel();
+  });
 
-    expect(run.done, orderedEquals(<int>[...run.done]..sort()));
+  test('a count whose files are gone starts from what is there', () async {
+    // What the first version of the download had of a file is not a piece of it.
+    const large = VoiceFile(name: 'large.onnx', bytes: 78000000, sha256: '');
+    preferences = FakePreferences(<String, Object>{
+      'voices.download': 'running',
+      'voices.done': 60000000,
+    });
+    final run = _Run(
+      VoiceDownloadRepositoryImpl(
+        downloader: downloader,
+        preferences: preferences,
+        supportDirectory: support.path,
+        baseUrl: 'https://voices.test/pinned',
+        files: const <VoiceFile>[large],
+      ).download(),
+    );
+    await downloader.asked(1);
+    downloader.progress('large.onnx', 0);
+    await run.at(0);
+    expect(run.done, <int>[60000000, 0]);
     await run.subscription.cancel();
   });
 
   test('after a restart the count goes on from the last one', () async {
     final first = _Run(repository().download());
     await downloader.asked(2);
-    downloader.progress('large.onnx', .5);
+    downloader.progress('large.onnx', 450);
     await first.at(450);
     await repository().pause();
     await first.subscription.cancel();
@@ -284,10 +312,10 @@ void main() {
     await downloader.asked(2);
     expect(second.done, <int>[450]);
     // One of the two has not said yet how far it is.
-    downloader.progress('small.bin', .1);
+    downloader.progress('small.bin', 10);
     await pumpEventQueue();
     expect(second.done.last, 450);
-    downloader.progress('large.onnx', .5);
+    downloader.progress('large.onnx', 450);
     await second.at(460);
     await second.subscription.cancel();
   });
@@ -295,14 +323,14 @@ void main() {
   test('removing deletes the folder and stops the download', () async {
     place('small.bin', _small);
     place('large.onnx', _large);
-    File('${support.path}/voices/partial/half')
+    File('${support.path}/voices/pieces/large.onnx.0')
       ..createSync(recursive: true)
       ..writeAsBytesSync(_small);
     expect(await repository().readyDirectory(), isNotNull);
 
     await repository().remove();
 
-    expect(downloader.cancels, 1);
+    expect(downloader.stops, 1);
     expect(Directory('${support.path}/voices').existsSync(), isFalse);
     expect(await repository().readyDirectory(), isNull);
     expect(await repository().unfinished(), isNull);
@@ -339,6 +367,31 @@ void main() {
     large.setLastModifiedSync(modified.add(const Duration(seconds: 5)));
     expect(await repository().readyDirectory(), isNull);
   });
+
+  for (final error in <Exception>[
+    // What Android made of a disk that filled up in the middle of a file.
+    const FileDownloadConnectionException(),
+    const FileDownloadRefusedException(500),
+    // The database of the package, or the preferences.
+    Exception('database or disk is full (code 13 SQLITE_FULL)'),
+  ]) {
+    test('$error on a full storage is a full storage', () async {
+      final run = _Run(repository().download());
+      await downloader.asked(2);
+      downloader
+        ..room = false
+        ..fail('small.bin', error);
+      await run.ended.future;
+      expect(
+        run.error,
+        isA<VoiceDownloadException>().having(
+          (error) => error.problem,
+          'problem',
+          VoiceDownloadProblem.noSpace,
+        ),
+      );
+    });
+  }
 
   test('what a failure of the storage tells has no path in it', () async {
     final run = _Run(repository().download());

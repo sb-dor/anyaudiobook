@@ -15,12 +15,12 @@ class FakeFileDownloader implements IFileDownloader {
   /// The addresses asked for, in order.
   final List<Uri> addresses = <Uri>[];
 
-  int pauses = 0;
-  int resumes = 0;
-  int cancels = 0;
+  int stops = 0;
 
-  final Map<String, StreamController<FileProgress>> _arriving =
-      <String, StreamController<FileProgress>>{};
+  /// Whether the device has room.
+  bool room = true;
+
+  final Map<String, StreamController<int>> _arriving = <String, StreamController<int>>{};
   final Map<String, String> _places = <String, String>{};
 
   final Map<int, Completer<void>> _waiting = <int, Completer<void>>{};
@@ -34,14 +34,14 @@ class FakeFileDownloader implements IFileDownloader {
   Iterable<String> get arriving => _arriving.keys;
 
   @override
-  Stream<FileProgress> download(Uri from, {required String to}) {
+  Stream<int> download(Uri from, {required String to, required int bytes}) {
     final name = to.split('/').last;
     requested.add(name);
     addresses.add(from);
     _places[name] = '$supportDirectory/$to';
     // Closed by [finish] and [fail]; a test may leave it open.
     // ignore: close_sinks
-    final controller = StreamController<FileProgress>();
+    final controller = StreamController<int>();
     _arriving[name] = controller;
     controller.onCancel = () {
       if (_arriving[name] == controller) _arriving.remove(name);
@@ -50,7 +50,7 @@ class FakeFileDownloader implements IFileDownloader {
     return controller.stream;
   }
 
-  void progress(String name, double fraction) => _arriving[name]!.add(FileProgress(fraction));
+  void progress(String name, int done) => _arriving[name]!.add(done);
 
   /// The file has arrived with [bytes] in it.
   void finish(String name, List<int> bytes) {
@@ -66,11 +66,8 @@ class FakeFileDownloader implements IFileDownloader {
   }
 
   @override
-  Future<void> pause() async => pauses++;
+  Future<void> stop() async => stops++;
 
   @override
-  Future<void> resume() async => resumes++;
-
-  @override
-  Future<void> cancel() async => cancels++;
+  Future<bool> hasRoom() async => room;
 }

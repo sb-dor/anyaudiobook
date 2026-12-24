@@ -45,7 +45,7 @@ class VoiceDownloadScreen extends StatelessWidget {
         onPause: data is VoicesDownloading
             ? () => bloc.add(const VoiceDownloadEvent.pause())
             : null,
-        onResume: data is VoicesPaused ? () => bloc.add(const VoiceDownloadEvent.resume()) : null,
+        onResume: data is VoicesPaused ? () => bloc.add(const VoiceDownloadEvent.start()) : null,
         onAddBook: onAddBook,
       ),
     },

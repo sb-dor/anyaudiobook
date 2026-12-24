@@ -78,13 +78,14 @@ void main() {
     await arrive(tester, 58000000);
 
     await tap(tester, find.text('Pause'));
+    await settleDownload(tester);
     expect(find.text('Pause'), findsNothing);
     expect(find.text('58 of 145 MB'), findsOneWidget);
 
     await tap(tester, find.text('Resume'));
     expect(find.text('Pause'), findsOneWidget);
     expect(find.text('58 of 145 MB'), findsOneWidget);
-    expect(voices.calls, <String>['download', 'pause', 'resume']);
+    expect(voices.calls, <String>['download', 'pause', 'download']);
   });
 
   testWidgets('a book can be added while the voices arrive', (tester) async {

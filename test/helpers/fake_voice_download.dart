@@ -27,7 +27,7 @@ class FakeVoiceDownloadRepository implements IVoiceDownloadRepository {
   /// What was asked for, in order.
   final List<String> calls = <String>[];
 
-  /// Fails every pause, resume and removal while set.
+  /// Fails every pause and removal while set.
   Exception? failure;
 
   /// Holds every look for the voices until completed.
@@ -66,9 +66,6 @@ class FakeVoiceDownloadRepository implements IVoiceDownloadRepository {
 
   @override
   Future<void> pause() async => _call('pause');
-
-  @override
-  Future<void> resume() async => _call('resume');
 
   @override
   Future<void> remove() async {

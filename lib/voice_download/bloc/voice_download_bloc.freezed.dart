@@ -56,14 +56,13 @@ extension VoiceDownloadEventPatterns on VoiceDownloadEvent {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( _VoiceDownload$CheckEvent value)?  check,TResult Function( _VoiceDownload$StartEvent value)?  start,TResult Function( _VoiceDownload$PauseEvent value)?  pause,TResult Function( _VoiceDownload$ResumeEvent value)?  resume,TResult Function( _VoiceDownload$RemoveEvent value)?  remove,TResult Function( _VoiceDownload$ProgressedEvent value)?  progressed,TResult Function( _VoiceDownload$FinishedEvent value)?  finished,TResult Function( _VoiceDownload$FailedEvent value)?  failed,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( _VoiceDownload$CheckEvent value)?  check,TResult Function( _VoiceDownload$StartEvent value)?  start,TResult Function( _VoiceDownload$PauseEvent value)?  pause,TResult Function( _VoiceDownload$RemoveEvent value)?  remove,TResult Function( _VoiceDownload$ProgressedEvent value)?  progressed,TResult Function( _VoiceDownload$FinishedEvent value)?  finished,TResult Function( _VoiceDownload$FailedEvent value)?  failed,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case _VoiceDownload$CheckEvent() when check != null:
 return check(_that);case _VoiceDownload$StartEvent() when start != null:
 return start(_that);case _VoiceDownload$PauseEvent() when pause != null:
-return pause(_that);case _VoiceDownload$ResumeEvent() when resume != null:
-return resume(_that);case _VoiceDownload$RemoveEvent() when remove != null:
+return pause(_that);case _VoiceDownload$RemoveEvent() when remove != null:
 return remove(_that);case _VoiceDownload$ProgressedEvent() when progressed != null:
 return progressed(_that);case _VoiceDownload$FinishedEvent() when finished != null:
 return finished(_that);case _VoiceDownload$FailedEvent() when failed != null:
@@ -85,14 +84,13 @@ return failed(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( _VoiceDownload$CheckEvent value)  check,required TResult Function( _VoiceDownload$StartEvent value)  start,required TResult Function( _VoiceDownload$PauseEvent value)  pause,required TResult Function( _VoiceDownload$ResumeEvent value)  resume,required TResult Function( _VoiceDownload$RemoveEvent value)  remove,required TResult Function( _VoiceDownload$ProgressedEvent value)  progressed,required TResult Function( _VoiceDownload$FinishedEvent value)  finished,required TResult Function( _VoiceDownload$FailedEvent value)  failed,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( _VoiceDownload$CheckEvent value)  check,required TResult Function( _VoiceDownload$StartEvent value)  start,required TResult Function( _VoiceDownload$PauseEvent value)  pause,required TResult Function( _VoiceDownload$RemoveEvent value)  remove,required TResult Function( _VoiceDownload$ProgressedEvent value)  progressed,required TResult Function( _VoiceDownload$FinishedEvent value)  finished,required TResult Function( _VoiceDownload$FailedEvent value)  failed,}){
 final _that = this;
 switch (_that) {
 case _VoiceDownload$CheckEvent():
 return check(_that);case _VoiceDownload$StartEvent():
 return start(_that);case _VoiceDownload$PauseEvent():
-return pause(_that);case _VoiceDownload$ResumeEvent():
-return resume(_that);case _VoiceDownload$RemoveEvent():
+return pause(_that);case _VoiceDownload$RemoveEvent():
 return remove(_that);case _VoiceDownload$ProgressedEvent():
 return progressed(_that);case _VoiceDownload$FinishedEvent():
 return finished(_that);case _VoiceDownload$FailedEvent():
@@ -110,14 +108,13 @@ return failed(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( _VoiceDownload$CheckEvent value)?  check,TResult? Function( _VoiceDownload$StartEvent value)?  start,TResult? Function( _VoiceDownload$PauseEvent value)?  pause,TResult? Function( _VoiceDownload$ResumeEvent value)?  resume,TResult? Function( _VoiceDownload$RemoveEvent value)?  remove,TResult? Function( _VoiceDownload$ProgressedEvent value)?  progressed,TResult? Function( _VoiceDownload$FinishedEvent value)?  finished,TResult? Function( _VoiceDownload$FailedEvent value)?  failed,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( _VoiceDownload$CheckEvent value)?  check,TResult? Function( _VoiceDownload$StartEvent value)?  start,TResult? Function( _VoiceDownload$PauseEvent value)?  pause,TResult? Function( _VoiceDownload$RemoveEvent value)?  remove,TResult? Function( _VoiceDownload$ProgressedEvent value)?  progressed,TResult? Function( _VoiceDownload$FinishedEvent value)?  finished,TResult? Function( _VoiceDownload$FailedEvent value)?  failed,}){
 final _that = this;
 switch (_that) {
 case _VoiceDownload$CheckEvent() when check != null:
 return check(_that);case _VoiceDownload$StartEvent() when start != null:
 return start(_that);case _VoiceDownload$PauseEvent() when pause != null:
-return pause(_that);case _VoiceDownload$ResumeEvent() when resume != null:
-return resume(_that);case _VoiceDownload$RemoveEvent() when remove != null:
+return pause(_that);case _VoiceDownload$RemoveEvent() when remove != null:
 return remove(_that);case _VoiceDownload$ProgressedEvent() when progressed != null:
 return progressed(_that);case _VoiceDownload$FinishedEvent() when finished != null:
 return finished(_that);case _VoiceDownload$FailedEvent() when failed != null:
@@ -138,13 +135,12 @@ return failed(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  check,TResult Function()?  start,TResult Function()?  pause,TResult Function()?  resume,TResult Function()?  remove,TResult Function( int download,  int done)?  progressed,TResult Function( int download)?  finished,TResult Function( int download,  Object error,  StackTrace stackTrace)?  failed,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  check,TResult Function()?  start,TResult Function()?  pause,TResult Function()?  remove,TResult Function( int download,  int done)?  progressed,TResult Function( int download)?  finished,TResult Function( int download,  Object error,  StackTrace stackTrace)?  failed,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _VoiceDownload$CheckEvent() when check != null:
 return check();case _VoiceDownload$StartEvent() when start != null:
 return start();case _VoiceDownload$PauseEvent() when pause != null:
-return pause();case _VoiceDownload$ResumeEvent() when resume != null:
-return resume();case _VoiceDownload$RemoveEvent() when remove != null:
+return pause();case _VoiceDownload$RemoveEvent() when remove != null:
 return remove();case _VoiceDownload$ProgressedEvent() when progressed != null:
 return progressed(_that.download,_that.done);case _VoiceDownload$FinishedEvent() when finished != null:
 return finished(_that.download);case _VoiceDownload$FailedEvent() when failed != null:
@@ -166,13 +162,12 @@ return failed(_that.download,_that.error,_that.stackTrace);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  check,required TResult Function()  start,required TResult Function()  pause,required TResult Function()  resume,required TResult Function()  remove,required TResult Function( int download,  int done)  progressed,required TResult Function( int download)  finished,required TResult Function( int download,  Object error,  StackTrace stackTrace)  failed,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  check,required TResult Function()  start,required TResult Function()  pause,required TResult Function()  remove,required TResult Function( int download,  int done)  progressed,required TResult Function( int download)  finished,required TResult Function( int download,  Object error,  StackTrace stackTrace)  failed,}) {final _that = this;
 switch (_that) {
 case _VoiceDownload$CheckEvent():
 return check();case _VoiceDownload$StartEvent():
 return start();case _VoiceDownload$PauseEvent():
-return pause();case _VoiceDownload$ResumeEvent():
-return resume();case _VoiceDownload$RemoveEvent():
+return pause();case _VoiceDownload$RemoveEvent():
 return remove();case _VoiceDownload$ProgressedEvent():
 return progressed(_that.download,_that.done);case _VoiceDownload$FinishedEvent():
 return finished(_that.download);case _VoiceDownload$FailedEvent():
@@ -190,13 +185,12 @@ return failed(_that.download,_that.error,_that.stackTrace);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  check,TResult? Function()?  start,TResult? Function()?  pause,TResult? Function()?  resume,TResult? Function()?  remove,TResult? Function( int download,  int done)?  progressed,TResult? Function( int download)?  finished,TResult? Function( int download,  Object error,  StackTrace stackTrace)?  failed,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  check,TResult? Function()?  start,TResult? Function()?  pause,TResult? Function()?  remove,TResult? Function( int download,  int done)?  progressed,TResult? Function( int download)?  finished,TResult? Function( int download,  Object error,  StackTrace stackTrace)?  failed,}) {final _that = this;
 switch (_that) {
 case _VoiceDownload$CheckEvent() when check != null:
 return check();case _VoiceDownload$StartEvent() when start != null:
 return start();case _VoiceDownload$PauseEvent() when pause != null:
-return pause();case _VoiceDownload$ResumeEvent() when resume != null:
-return resume();case _VoiceDownload$RemoveEvent() when remove != null:
+return pause();case _VoiceDownload$RemoveEvent() when remove != null:
 return remove();case _VoiceDownload$ProgressedEvent() when progressed != null:
 return progressed(_that.download,_that.done);case _VoiceDownload$FinishedEvent() when finished != null:
 return finished(_that.download);case _VoiceDownload$FailedEvent() when failed != null:
@@ -296,38 +290,6 @@ int get hashCode => runtimeType.hashCode;
 @override
 String toString() {
     return 'VoiceDownloadEvent.pause()';
-}
-
-
-}
-
-
-
-
-/// @nodoc
-
-
-class _VoiceDownload$ResumeEvent implements VoiceDownloadEvent {
-  const _VoiceDownload$ResumeEvent();
-  
-
-
-
-
-
-
-@override
-bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _VoiceDownload$ResumeEvent);
-}
-
-
-@override
-int get hashCode => runtimeType.hashCode;
-
-@override
-String toString() {
-    return 'VoiceDownloadEvent.resume()';
 }
 
 

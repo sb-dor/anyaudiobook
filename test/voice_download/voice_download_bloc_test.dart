@@ -77,19 +77,18 @@ void main() {
     ]);
   });
 
-  test('a pause and a resume keep the count and the download', () async {
+  test('a pause keeps the count, and the start goes on from it', () async {
     await add(const VoiceDownloadEvent.start());
     await arrive(58000000);
+    // Told as the tap comes: the tap counts.
+    repository.arrival!.add(59000000);
     await add(const VoiceDownloadEvent.pause());
     expect(bloc.state, VoiceDownloadState.idle(data: paused(58000000)));
+    expect(repository.listened, isFalse);
 
-    // Bytes that were on their way when it was paused.
-    await arrive(59000000);
-    expect(bloc.state.data, paused(59000000));
-
-    await add(const VoiceDownloadEvent.resume());
-    expect(bloc.state, VoiceDownloadState.processing(data: downloading(59000000)));
-    expect(repository.calls, <String>['download', 'pause', 'resume']);
+    await add(const VoiceDownloadEvent.start());
+    expect(bloc.state, VoiceDownloadState.processing(data: downloading(58000000)));
+    expect(repository.calls, <String>['download', 'pause', 'download']);
   });
 
   test('quick taps end in the state of the last one', () async {
@@ -97,20 +96,20 @@ void main() {
       ..add(const VoiceDownloadEvent.start())
       ..add(const VoiceDownloadEvent.start())
       ..add(const VoiceDownloadEvent.pause())
-      ..add(const VoiceDownloadEvent.resume())
+      ..add(const VoiceDownloadEvent.start())
       ..add(const VoiceDownloadEvent.pause())
       ..add(const VoiceDownloadEvent.pause());
     await settle();
     expect(bloc.state.data, paused(0));
-    expect(repository.calls, <String>['download', 'pause', 'resume', 'pause']);
+    expect(repository.calls, <String>['download', 'pause', 'download', 'pause']);
 
     bloc
-      ..add(const VoiceDownloadEvent.resume())
+      ..add(const VoiceDownloadEvent.start())
       ..add(const VoiceDownloadEvent.remove())
       ..add(const VoiceDownloadEvent.start());
     await settle();
     expect(bloc.state.data, downloading(0));
-    expect(repository.calls.skip(4), <String>['resume', 'remove', 'download']);
+    expect(repository.calls.skip(4), <String>['download', 'remove', 'download']);
 
     bloc
       ..add(const VoiceDownloadEvent.pause())
@@ -161,13 +160,16 @@ void main() {
     });
   }
 
-  test('a pause that fails leaves the download running', () async {
+  test('a pause that fails is told, and the download can go on', () async {
     await add(const VoiceDownloadEvent.start());
     await arrive(1000);
     repository.failure = Exception('no');
     await add(const VoiceDownloadEvent.pause());
-    expect(bloc.state, VoiceDownloadState.processing(data: downloading(1000)));
+    expect(bloc.state, VoiceDownloadState.idle(data: paused(1000)));
     expect(observer.errors, hasLength(1));
+
+    await add(const VoiceDownloadEvent.start());
+    expect(repository.downloads, 2);
   });
 
   test('a removal that fails can be tried again', () async {
@@ -205,13 +207,13 @@ void main() {
       expect(repository.downloads, 1);
     });
 
-    test('a paused one stays paused until it is resumed', () async {
+    test('a paused one stays paused until it is started', () async {
       repository.left = const UnfinishedDownload(done: 58000000, paused: true);
       await add(const VoiceDownloadEvent.check());
       expect(bloc.state, VoiceDownloadState.idle(data: paused(58000000)));
       expect(repository.downloads, 0);
 
-      await add(const VoiceDownloadEvent.resume());
+      await add(const VoiceDownloadEvent.start());
       expect(bloc.state, VoiceDownloadState.processing(data: downloading(58000000)));
       expect(repository.calls, <String>['download']);
     });

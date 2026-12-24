@@ -25,10 +25,8 @@ abstract interface class IVoiceDownloadRepository {
   /// [FileDownloadRefusedException] or a [VoiceStorageException].
   Stream<int> download();
 
-  /// Holds the download until [resume] or the next [download].
+  /// Holds the download until the next [download]. Whoever listens to one stops that first.
   Future<void> pause();
-
-  Future<void> resume();
 
   /// Stops the download and deletes the voices. Whoever listens to a [download] stops that first.
   Future<void> remove();
@@ -61,9 +59,6 @@ final class VoiceStorageException implements Exception {
 /// by this name (`android/app/src/main/res/xml/`).
 const String voicesRoot = 'voices';
 
-/// Where files stand while they arrive, on the systems that let the app choose.
-const String partialVoicesFolder = '$voicesRoot/partial';
-
 const String _folder = '$voicesRoot/supertonic-3';
 
 /// The code of a full disk, the same on every system the app runs on.
@@ -71,6 +66,9 @@ const int _noSpaceLeft = 28;
 
 /// How far the count has to go to be stored: what the user reads is in MB.
 const int _storedStep = 1000000;
+
+/// More than is ever on its way at once, and so lost with a pause or a kill.
+const int _onTheWay = 16000000;
 
 const String _markKey = 'voices.download';
 const String _doneKey = 'voices.done';
@@ -130,8 +128,6 @@ final class VoiceDownloadRepositoryImpl implements IVoiceDownloadRepository {
 
   Future<void> _run(_DownloadRun run) async {
     try {
-      // Before anything is waited for: a pause that comes right after this must win.
-      unawaited(_downloader.resume());
       await _preferences.setString(_markKey, _running);
       final missing = <VoiceFile>[];
       for (final file in _files) {
@@ -152,21 +148,36 @@ final class VoiceDownloadRepositoryImpl implements IVoiceDownloadRepository {
       ]);
       if (run.isStopped) return;
       await _forgetDownload();
-      await _delete(Directory('$_supportDirectory/$partialVoicesFolder'));
     } on Object catch (error, stackTrace) {
       if (run.isStopped) return;
-      // The others wait for the next start. Before the listening ends and the failure is told: a new
-      // start that comes after it must win.
-      unawaited(_downloader.pause());
+      final reason = await _reasonOf(error);
+      if (run.isStopped) return;
+      // The others wait for the next start. Before the failure is told: a new start that comes after
+      // it must win. That one tries again what fails here.
+      _downloader.stop().ignore();
       await run.stop();
       // The next start would fetch the wrong file for nothing.
-      if (error case VoiceDownloadException(problem: VoiceDownloadProblem.damaged)) {
+      if (reason case VoiceDownloadException(problem: VoiceDownloadProblem.damaged)) {
         await _forgetDownload();
       }
-      run.controller.addError(_translated(error), stackTrace);
+      run.controller.addError(reason, stackTrace);
     } finally {
       unawaited(run.controller.close());
     }
+  }
+
+  /// What to say of [error]. A full storage has many faces: a connection that broke, a database
+  /// that cannot be written, a sentence in the language of the device.
+  Future<Object> _reasonOf(Object error) async {
+    final reason = _translated(error);
+    if (reason case VoiceDownloadException(
+      problem: VoiceDownloadProblem.damaged || VoiceDownloadProblem.noSpace,
+    )) {
+      return reason;
+    }
+    return await _downloader.hasRoom()
+        ? reason
+        : const VoiceDownloadException(VoiceDownloadProblem.noSpace);
   }
 
   /// Fetches [file], a second time when the first one is wrong.
@@ -188,9 +199,10 @@ final class VoiceDownloadRepositoryImpl implements IVoiceDownloadRepository {
       final arrival = _downloader.download(
         Uri.parse('$_baseUrl/${file.name}'),
         to: '$_folder/${file.name}',
+        bytes: file.bytes,
       );
-      await run.follow(arrival, (progress) {
-        run.progressed(file, progress.fraction);
+      await run.follow(arrival, (done) {
+        run.progressed(file, done);
         unawaited(_tell(run));
       });
       if (run.isStopped) return;
@@ -199,7 +211,7 @@ final class VoiceDownloadRepositoryImpl implements IVoiceDownloadRepository {
 
   /// Tells the count and stores it now and then.
   Future<void> _tell(_DownloadRun run) async {
-    final done = run.done;
+    final done = run.count();
     if (run.isStopped) return;
     run.controller.add(done);
     if (done ~/ _storedStep != _storedDone ~/ _storedStep || _storedDone == 0) {
@@ -209,19 +221,16 @@ final class VoiceDownloadRepositoryImpl implements IVoiceDownloadRepository {
 
   @override
   Future<void> pause() async {
-    await _preferences.setString(_markKey, _paused);
-    await _downloader.pause();
-  }
-
-  @override
-  Future<void> resume() async {
-    await _preferences.setString(_markKey, _running);
-    await _downloader.resume();
+    try {
+      await _preferences.setString(_markKey, _paused);
+    } finally {
+      await _downloader.stop();
+    }
   }
 
   @override
   Future<void> remove() => _hidingPaths(() async {
-    await _downloader.cancel();
+    await _downloader.stop();
     await _forgetDownload();
     for (final file in _files) {
       await _preferences.remove('$_checkedKey${file.name}');
@@ -295,29 +304,29 @@ final class _DownloadRun {
   // ignore: close_sinks
   final StreamController<int> controller = StreamController<int>();
   final Completer<void> _stopped = Completer<void>();
-  final Set<StreamSubscription<FileProgress>> _arrivals = <StreamSubscription<FileProgress>>{};
+  final Set<StreamSubscription<int>> _arrivals = <StreamSubscription<int>>{};
 
   /// The bytes there are of each file; `null` until it has told.
   final Map<VoiceFile, int?> _done;
 
-  /// Where the count stood when an earlier download was left.
+  /// The highest count so far, also of an earlier download.
   int _lastDone;
 
   Future<void> get stopped => _stopped.future;
 
   bool get isStopped => _stopped.isCompleted;
 
-  /// The bytes there are. A file on its way tells only after a while where it goes on from: until
-  /// all have, the count does not fall behind the last one.
-  int get done {
+  /// The bytes there are. The count stands still while what was on its way at a pause, a kill or a
+  /// failed try is fetched again; a larger gap means that the files are gone.
+  int count() {
     final sum = _done.values.fold<int>(0, (sum, done) => sum + (done ?? 0));
-    return _done.values.contains(null) ? max(sum, _lastDone) : sum;
+    final isGone = !_done.values.contains(null) && _lastDone - sum > _onTheWay;
+    return _lastDone = isGone ? sum : max(sum, _lastDone);
   }
 
   void checked(VoiceFile file) => _done[file] = file.bytes;
 
-  void progressed(VoiceFile file, double fraction) =>
-      _done[file] = (file.bytes * fraction.clamp(0, 1)).floor();
+  void progressed(VoiceFile file, int done) => _done[file] = done;
 
   /// [file] is wrong and starts again.
   void lost(VoiceFile file) {
@@ -326,10 +335,7 @@ final class _DownloadRun {
   }
 
   /// Waits for the end of [arrival], or of this run.
-  Future<void> follow(
-    Stream<FileProgress> arrival,
-    void Function(FileProgress progress) onProgress,
-  ) async {
+  Future<void> follow(Stream<int> arrival, void Function(int done) onProgress) async {
     if (isStopped) return;
     final ended = Completer<void>();
     // Cancelled in [stop], or over by itself.

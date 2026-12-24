@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:anyaudiobook/voice_download/data/background_file_downloader.dart';
@@ -12,190 +13,229 @@ void main() {
   late FakeBackgroundPackage package;
   late BackgroundFileDownloader downloader;
 
+  /// Whether the device has room.
+  late bool room;
+
+  final content = List<int>.generate(25, (index) => index);
+  final from = Uri.parse('https://voices.test/one.bin');
+
+  /// The downloader of a new run of the app.
+  BackgroundFileDownloader open() => BackgroundFileDownloader(
+    supportDirectory: support.path,
+    folder: 'voices',
+    pieceBytes: 10,
+    package: package,
+    hasRoom: () async => room,
+  );
+
   setUp(() {
     support = Directory.systemTemp.createTempSync('file_downloader_test');
-    package = FakeBackgroundPackage();
-    downloader = BackgroundFileDownloader(
-      supportDirectory: support.path,
-      partialFolder: 'voices/partial',
-      package: package,
-    );
+    package = FakeBackgroundPackage(support.path);
+    room = true;
+    downloader = open();
   });
 
   tearDown(() => support.deleteSync(recursive: true));
 
-  final from = Uri.parse('https://voices.test/one.bin');
+  /// Reads and writes files, so the queue of events alone does not get it to the end.
+  Future<void> settle() async {
+    for (var i = 0; i < 4; i++) {
+      await pumpEventQueue(times: 5);
+      await downloader.settled;
+    }
+  }
 
-  /// Starts the download and gives what it tells: the fractions, an error, and `done`.
+  /// Starts the download and gives what it tells: the bytes, an error, and `done`.
   Future<List<Object>> start() async {
     final told = <Object>[];
     downloader
-        .download(from, to: 'voices/one.bin')
-        .listen(
-          (progress) => told.add(progress.fraction),
-          onError: told.add,
-          onDone: () => told.add('done'),
-        );
-    await pumpEventQueue();
+        .download(from, to: 'voices/there/one.bin', bytes: content.length)
+        .listen(told.add, onError: told.add, onDone: () => told.add('done'));
+    await settle();
     return told;
   }
 
-  test(
-    'a file is fetched to its place, without anything about the person in the request',
-    () async {
-      final told = await start();
-      final task = package.enqueued.single;
+  Future<void> arrive(String name) async {
+    package.arrive(package.task(name), content);
+    await settle();
+  }
+
+  File place() => File('${support.path}/voices/there/one.bin');
+
+  test('a file is asked for in pieces, all at once, with nothing about the person', () async {
+    await start();
+    expect(package.names, <String>{'one.bin.0', 'one.bin.1', 'one.bin.2'});
+    expect(package.running.map((task) => task.headers), <Map<String, String>>[
+      <String, String>{'Range': 'bytes=0-9'},
+      <String, String>{'Range': 'bytes=10-19'},
+      <String, String>{'Range': 'bytes=20-24'},
+    ]);
+    for (final task in package.running) {
       expect(task.url, '$from');
-      expect(task.headers, isEmpty);
       expect(
-        (task.baseDirectory, task.directory, task.filename),
-        (bd.BaseDirectory.applicationSupport, 'voices', 'one.bin'),
+        (task.baseDirectory, task.directory),
+        (bd.BaseDirectory.applicationSupport, 'voices/pieces'),
       );
-      expect(task.allowPause, isTrue, reason: 'Android stops a long download and goes on with it');
-      expect('${package.configured}', contains('${support.path}/voices/partial'));
-
-      package
-        ..tell(bd.TaskStatus.running)
-        // What the package tells as a run starts, also when it goes on from the middle.
-        ..tellProgress(0)
-        ..tellProgress(.5)
-        ..tellProgress(bd.progressWaitingToRetry)
-        ..tellProgress(.7)
-        ..tell(bd.TaskStatus.complete);
-      await pumpEventQueue();
-      expect(told, <Object>[.5, .7, 'done']);
-    },
-  );
-
-  test('a file on its way from an earlier run of the app is listened to, not fetched', () async {
-    package.active.add('voices/one.bin');
-    final told = await start();
-    expect(package.calls, isEmpty);
-    package.tell(bd.TaskStatus.complete);
-    await pumpEventQueue();
-    expect(told, <Object>['done']);
-  });
-
-  test('a file paused in an earlier run goes on', () async {
-    package.resumable.add('voices/one.bin');
-    await start();
-    expect(package.calls, <String>['resume']);
-  });
-
-  test('a file that arrived in the meantime is there', () async {
-    File('${support.path}/voices/one.bin').createSync(recursive: true);
-    expect(await start(), <Object>['done']);
-    expect(package.calls, isEmpty);
-  });
-
-  test('a pause that did not take is asked for again', () async {
-    await start();
-    package.pauses = false;
-    await downloader.pause();
-    package
-      ..pauses = true
-      ..tell(bd.TaskStatus.running);
-    await pumpEventQueue();
-    expect(package.calls, <String>['enqueue', 'pause', 'pause']);
-    expect(package.resumable, isNotEmpty);
-  });
-
-  test('a pause that takes after the resume is undone', () async {
-    await start();
-    await downloader.pause();
-    // The package has not stopped yet, so it has nothing to go on with.
-    package.active.addAll(package.resumable);
-    package.resumable.clear();
-    await downloader.resume();
-    expect(package.calls, <String>['enqueue', 'pause']);
-
-    package.active.clear();
-    package
-      ..resumable.add('voices/one.bin')
-      ..tell(bd.TaskStatus.paused);
-    await pumpEventQueue();
-    expect(package.calls, <String>['enqueue', 'pause', 'resume']);
-  });
-
-  // Android ends work in the background after nine minutes; the package goes on by itself a second
-  // later. A resume from here would start the file from what an older pause had left.
-  Future<void> timeIsUp() async {
-    package
-      ..active.clear()
-      ..resumable.add('voices/one.bin')
-      ..tell(bd.TaskStatus.paused);
-    await pumpEventQueue();
-  }
-
-  test("a pause of the package's own is left to it", () async {
-    await start();
-    await timeIsUp();
-    expect(package.calls, <String>['enqueue']);
-  });
-
-  for (final first in <bool>[true, false]) {
-    test('so it is after one of the user, told ${first ? 'before' : 'after'} its answer', () async {
-      await start();
-      package.tellsPauseFirst = first;
-      await downloader.pause();
-      if (!first) package.tell(bd.TaskStatus.paused);
-      await downloader.resume();
-      await timeIsUp();
-      expect(package.calls, <String>['enqueue', 'pause', 'resume']);
-    });
-  }
-
-  test('a file that cannot be paused starts again with the resume', () async {
-    final told = await start();
-    await downloader.pause();
-    package
-      ..resumable.clear()
-      ..tell(bd.TaskStatus.failed, exception: bd.TaskResumeException('cannot resume'));
-    await pumpEventQueue();
-    expect(told, isEmpty);
-    await downloader.resume();
-    expect(package.calls, <String>['enqueue', 'pause', 'enqueue']);
-  });
-
-  for (final refusal in <bd.TaskException>[
-    // The signed address a half-finished file was fetched from is over.
-    bd.TaskHttpException('Forbidden', 403),
-    bd.TaskResumeException('ETag is not identical'),
-  ]) {
-    test('a file that cannot go on after ${refusal.exceptionType} starts again, once', () async {
-      final told = await start();
-      package.tell(bd.TaskStatus.failed, exception: refusal);
-      await pumpEventQueue();
-      expect(package.calls, <String>['enqueue', 'cancel', 'enqueue']);
-      expect(told, isEmpty);
-
-      package.tell(bd.TaskStatus.failed, exception: refusal);
-      await pumpEventQueue();
-      expect(package.calls, hasLength(3));
-      expect(told, <Object>[isA<FileDownloadException>(), 'done']);
-    });
-  }
-
-  test('an address that is over again after something has arrived is given up again', () async {
-    // On iOS, two pauses of more than an hour in one run of the app.
-    final told = await start();
-    for (var pauses = 0; pauses < 2; pauses++) {
-      package
-        ..tellProgress(.5)
-        ..tell(bd.TaskStatus.failed, exception: bd.TaskHttpException('Forbidden', 403));
-      await pumpEventQueue();
     }
-    expect(package.calls, <String>['enqueue', 'cancel', 'enqueue', 'cancel', 'enqueue']);
-    expect(told, <Object>[.5, .5]);
+    expect('${package.configured}', contains('${support.path}/voices/partial'));
+  });
+
+  test('the count adds up over the pieces, and the file is put together', () async {
+    final told = await start();
+    package
+      ..tell(package.task('one.bin.1'), bd.TaskStatus.running)
+      // What the package tells as a run starts, and of one that waits.
+      ..tellProgress(package.task('one.bin.1'), 0)
+      ..tellProgress(package.task('one.bin.1'), .5)
+      ..tellProgress(package.task('one.bin.1'), bd.progressWaitingToRetry)
+      ..tellProgress(package.task('one.bin.0'), .2);
+    await arrive('one.bin.2');
+    await arrive('one.bin.1');
+    expect(place().existsSync(), isFalse);
+    await arrive('one.bin.0');
+
+    expect(told, <Object>[0, 5, 7, 12, 17, 25, 'done']);
+    expect(place().readAsBytesSync(), content);
+    expect(Directory('${support.path}/voices/pieces').listSync(), isEmpty);
+  });
+
+  // Whatever ended the last run, and whatever the records of the package say of it: swiped away on
+  // iOS they still run (F1), after a full storage they wait for a try that never comes (F2).
+  test('a new run of the app asks for what is not here, whatever the package has', () async {
+    await start();
+    await arrive('one.bin.1');
+    File('${support.path}/voices/partial/com.bbflight.background_downloader1')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(<int>[1, 2, 3]);
+    final left = package.running.toList();
+
+    downloader = open();
+    final told = await start();
+    expect(package.names, <String>{'one.bin.0', 'one.bin.2'});
+    expect(package.running, isNot(contains(isIn(left))), reason: 'the old ones are given up');
+    expect(told, <Object>[10]);
+    expect(
+      Directory('${support.path}/voices/partial').existsSync(),
+      isFalse,
+      reason: 'also what the first version of the download had left there',
+    );
+  });
+
+  test('pieces that arrived while the app was closed are put together at the start', () async {
+    await start();
+    for (final task in package.running.toList()) {
+      final (first, last) = switch (task.filename) {
+        'one.bin.0' => (0, 10),
+        'one.bin.1' => (10, 20),
+        _ => (20, 25),
+      };
+      File('${support.path}/voices/pieces/${task.filename}')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(content.sublist(first, last));
+    }
+    package.asked.clear();
+
+    downloader = open();
+    expect(await start(), <Object>[25, 'done']);
+    expect(package.asked, isEmpty);
+    expect(place().readAsBytesSync(), content);
+  });
+
+  test('a stop gives up the pieces on their way, and the next download asks for them', () async {
+    final told = await start();
+    await arrive('one.bin.0');
+    final late = package.task('one.bin.1');
+    await downloader.stop();
+    expect(package.running, isEmpty);
+    expect(told, <Object>[0, 10, 'done']);
+
+    final next = await start();
+    expect(package.names, <String>{'one.bin.1', 'one.bin.2'});
+    // Late words of the pieces given up.
+    package
+      ..tell(late, bd.TaskStatus.canceled)
+      ..tell(late, bd.TaskStatus.failed, exception: bd.TaskConnectionException('gone'));
+    await settle();
+    expect(next, <Object>[10]);
+    expect(package.names, <String>{'one.bin.1', 'one.bin.2'});
+  });
+
+  test('a stop while the package takes the pieces leaves none on their way', () async {
+    package.gate = Completer<void>();
+    downloader.download(from, to: 'voices/there/one.bin', bytes: content.length).listen((_) {});
+    await package.given;
+    final stopped = downloader.stop();
+    package.gate!.complete();
+    await stopped;
+    expect(package.running, isEmpty);
+  });
+
+  test('a stop as the first thing gives up what an earlier run left', () async {
+    await start();
+    downloader = open();
+    await downloader.stop();
+    expect(package.running, isEmpty);
+  });
+
+  for (final status in <bd.TaskStatus>[bd.TaskStatus.canceled, bd.TaskStatus.paused]) {
+    test('a piece that is ${status.name} by the system is asked for again', () async {
+      final told = await start();
+      package.tell(package.task('one.bin.1'), status);
+      await settle();
+      expect(package.asked.map((task) => task.filename).last, 'one.bin.1');
+      expect(package.asked, hasLength(4));
+      expect(told, <Object>[0]);
+    });
+  }
+
+  test('a server that does not send parts is asked once for the whole file', () async {
+    final told = await start();
+    package.arrive(package.task('one.bin.1'), content, sendsParts: false);
+    await settle();
+    expect(told, <Object>[0, 25, 'done']);
+    expect(package.running, isEmpty);
+    expect(place().readAsBytesSync(), content);
+  });
+
+  test('a piece of the wrong length is a refusal', () async {
+    final told = await start();
+    package.arrive(package.task('one.bin.1'), <int>[1, 2, 3], sendsParts: false);
+    await settle();
+    expect(told, <Object>[
+      0,
+      isA<FileDownloadRefusedException>().having((error) => error.statusCode, 'status', 200),
+      'done',
+    ]);
+  });
+
+  test('a storage that is full as a piece waits for its next try ends the download', () async {
+    final told = await start();
+    package.tell(package.task('one.bin.1'), bd.TaskStatus.waitingToRetry);
+    await settle();
+    expect(told, <Object>[0], reason: 'there is room: the package tries again');
+
+    room = false;
+    package.tell(package.task('one.bin.1'), bd.TaskStatus.waitingToRetry);
+    await settle();
+    expect(told, <Object>[0, isA<FileDownloadNoSpaceException>(), 'done']);
+  });
+
+  test('a package that failed once is asked again by the next download', () async {
+    package.failure = const FileSystemException('database or disk is full');
+    expect(await start(), <Object>[isA<FileSystemException>(), 'done']);
+    package.failure = null;
+    expect(await start(), <Object>[0]);
+    expect(package.names, hasLength(3));
+  });
+
+  test('pieces the system does not take are an error', () async {
+    package.takes = false;
+    expect(await start(), <Object>[0, isA<StateError>(), 'done']);
   });
 
   for (final (exception, expected) in <(bd.TaskException, Matcher)>[
     (
       bd.TaskFileSystemException('Insufficient space to store the file to be downloaded'),
-      isA<FileDownloadNoSpaceException>(),
-    ),
-    (
-      bd.TaskFileSystemException('write failed: ENOSPC (No space left on device)'),
       isA<FileDownloadNoSpaceException>(),
     ),
     (bd.TaskConnectionException('timeout'), isA<FileDownloadConnectionException>()),
@@ -208,31 +248,29 @@ void main() {
   ]) {
     test('${exception.exceptionType} "${exception.description}" is told as it is', () async {
       final told = await start();
-      package.tell(bd.TaskStatus.failed, exception: exception);
-      await pumpEventQueue();
-      expect(told, <Object>[expected, 'done']);
+      package.tell(package.running.first, bd.TaskStatus.failed, exception: exception);
+      await settle();
+      expect(told, <Object>[0, expected, 'done']);
     });
   }
 
-  test('a cancel ends everything, and a late word of it does not end the next download', () async {
-    final told = await start();
-    await downloader.cancel();
-    await pumpEventQueue();
-    expect(told, <Object>['done']);
-    expect(package.calls, <String>['enqueue', 'reset']);
-
-    final next = await start();
-    package.tell(bd.TaskStatus.canceled);
-    await pumpEventQueue();
-    expect(next, isEmpty);
-    expect(package.calls, <String>['enqueue', 'reset', 'enqueue']);
+  test('the look for room finds it on this disk and leaves nothing there', () async {
+    downloader = BackgroundFileDownloader(
+      supportDirectory: support.path,
+      folder: 'voices',
+      package: package,
+    );
+    expect(await downloader.hasRoom(), isTrue);
+    expect(Directory('${support.path}/voices').listSync(), isEmpty);
   });
 
   test('to stop listening leaves the file on its way', () async {
-    final subscription = downloader.download(from, to: 'voices/one.bin').listen((_) {});
-    await pumpEventQueue();
+    final subscription = downloader
+        .download(from, to: 'voices/there/one.bin', bytes: content.length)
+        .listen((_) {});
+    await settle();
     await subscription.cancel();
-    expect(package.calls, <String>['enqueue']);
-    package.tellProgress(.5);
+    expect(package.running, hasLength(3));
+    package.tellProgress(package.task('one.bin.1'), .5);
   });
 }
