@@ -132,7 +132,8 @@ final class Paragraphs {
       final before = _text.last;
       final endsSentence = sentenceEnd.hasMatch(before);
       final newBlock = index == 0;
-      final beside = !newBlock && line.top < _capitalBottom - body / 2;
+      // A line that starts above the foot of a drop capital stands beside it.
+      final beside = !newBlock && line.top < _capitalBottom - 1;
       final taller =
           !beside &&
           (line.height > body * 1.4 || last.height > body * 1.4) &&

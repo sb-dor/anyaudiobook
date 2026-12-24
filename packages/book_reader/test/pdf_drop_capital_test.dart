@@ -45,6 +45,27 @@ void main() {
     ]);
   });
 
+  test('the last line beside a drop capital may start just above its foot, and be short', () {
+    final paragraphs = paragraphsOf([
+      pageOf([
+        line(
+          'T HE morning came slowly over the hills, and',
+          132.4,
+          left: 41,
+          width: 279,
+          height: 31.6,
+        ),
+        line('village lay quiet under a thin mist that no', 146.4, left: 68, width: 226),
+        line('one had expected so late in the spring.', 160.4, left: 68, width: 219),
+        line('Old Martin was the first to rise that day.', 174.4, left: 54, width: 266),
+      ]),
+    ]);
+    expect(paragraphs, [
+      'THE morning came slowly over the hills, and village lay quiet under a thin mist that no one had expected so late in the spring.',
+      'Old Martin was the first to rise that day.',
+    ]);
+  });
+
   for (final (name, apart) in [('one line with', false), ('a piece beside', true)]) {
     group('a drop capital given as $name its first line', () {
       test('is read with its word, the lines beside it in their order', () {

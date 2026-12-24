@@ -23,6 +23,9 @@ const Set<String> _particles = <String>{'то', 'либо', 'нибудь', 'к�
 /// The ends of the Russian adverbs with "по-": "по-прежнему", "по-русски".
 final RegExp _adverbEnd = RegExp(r'(ому|ему|ски|ки)$');
 
+/// The longest word looked for at the end of a line.
+const int _longestWord = 100;
+
 /// The words the book writes inside its lines, to decide how to join what was cut apart.
 final class PdfWords {
   /// Counts the words of [pages]. The first word of a line and a word cut at its end may be
@@ -44,7 +47,13 @@ final class PdfWords {
   final Map<String, int> _counts = <String, int>{};
 
   /// Whether [text], a line, ends with a hyphen after a letter or a figure.
-  static bool isCut(String text) => _cutWord.hasMatch(text);
+  static bool isCut(String text) => _cutAtEnd(text) != null;
+
+  /// The word [text] ends with when a hyphen follows it. Only the end of the line is looked at:
+  /// the search would take long in a line of one endless word.
+  static String? _cutAtEnd(String text) => _cutWord
+      .firstMatch(text.length > _longestWord ? text.substring(text.length - _longestWord) : text)
+      ?.group(1);
 
   /// Adds the line [next] to [text], the lines of a paragraph so far: after a space, or as the
   /// rest of the word the last of them ends with. A soft hyphen always goes; a hyphen stays where
@@ -53,8 +62,8 @@ final class PdfWords {
     final before = text.last;
     if (before.endsWith('\u00AD')) {
       text.last = before.substring(0, before.length - 1);
-    } else if (_cutWord.firstMatch(before) case final match?) {
-      if (!_staysCut(match[1]!, next)) text.last = before.substring(0, before.length - 1);
+    } else if (_cutAtEnd(before) case final head?) {
+      if (!_staysCut(head, next)) text.last = before.substring(0, before.length - 1);
     } else {
       text.add(' ');
     }
