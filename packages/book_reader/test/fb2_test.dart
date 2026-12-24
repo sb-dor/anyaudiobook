@@ -46,9 +46,10 @@ void main() {
 
     test('leaves out the notes and the marks that point to them', () {
       final book = readFb2(
-        section('Первая', '<p>Раз<a l:href="#n1" type="note">[1]</a>.</p>'),
+        section('Первая', '<p>Раз<a l:href="#n1" type="note" l:type="simple">[1]</a>.</p>'),
         notes:
-            '<body name="notes">${section('1', '<p>Сноска.</p>')}</body>'
+            '<body name="Notes">${section('1', '<p>Сноска.</p>')}</body>'
+            '<body name="COMMENTS">${section('1', '<p>Комментарий.</p>')}</body>'
             '<binary id="c.jpg" content-type="image/jpeg">AAAA</binary>',
       );
       expect(titles(book), ['Первая']);
@@ -63,23 +64,39 @@ void main() {
             '<poem><stanza><v>Строка одна,</v><v>строка два.</v></stanza></poem>')}'
         '${section('Вторая', '<empty-line/><subtitle>* * *</subtitle><cite><p>Три.</p></cite>')}',
       );
-      expect(titles(book), ['Первая', 'Вторая']);
+      expect(titles(book), ['Антон Чехов. Степь', 'Первая', 'Вторая']);
       expect(book.chapters[0].paragraphs, [
-        ['Первая'],
+        ['Антон Чехов. Степь'],
         ['Эпиграф.'],
         ['Автор'],
+      ]);
+      expect(book.chapters[1].paragraphs, [
+        ['Первая'],
         ['Разор.'],
         ['Внутри'],
         ['Два.'],
         ['Строка одна,'],
         ['строка два.'],
       ]);
-      expect(sentencesOf(book.chapters[1]), ['Вторая', 'Три.']);
+      expect(sentencesOf(book.chapters[2]), ['Вторая', 'Три.']);
     });
 
     test('takes the sections of the only section for chapters', () {
-      final book = readFb2(section('Степь', twoSections));
-      expect(titles(book), ['Первая', 'Вторая']);
+      final book = readFb2(section('Степь', '<p>Вступление.</p>$twoSections<p>Конец.</p>'));
+      expect(titles(book), ['Степь', 'Первая', 'Вторая']);
+      expect(sentencesOf(book.chapters[0]), ['Степь', 'Вступление.']);
+      expect(sentencesOf(book.chapters[2]), ['Вторая', 'Два.', 'Конец.']);
+    });
+
+    test('keeps all text in the order of the file', () {
+      final book = readFb2(
+        '<title><p>Степь</p></title>${section('Степь', '$twoSections<p>Подпись.</p>')}'
+        '<p>После всего.</p>',
+      );
+      expect(titles(book), ['Степь', 'Первая', 'Вторая']);
+      // The title of the body and that of the section around all the others say the same.
+      expect(sentencesOf(book.chapters[0]), ['Степь']);
+      expect(sentencesOf(book.chapters.last), ['Вторая', 'Два.', 'Подпись.', 'После всего.']);
     });
 
     test('names a section with an empty title itself, and does not speak that name', () {
@@ -108,8 +125,41 @@ void main() {
       expect(book.chapters.single.titleSpoken, isFalse);
     });
 
-    test('says damaged for broken XML and a cut zip', () {
-      expect(() => readFb2('<section><p>Раз.</section>'), throwsProblem(BookProblem.damaged));
+    test('reads an FB2 that is not well formed, structure and all', () {
+      for (final flaw in [
+        '<p>Раз.</section>',
+        '<p>Раз.</p><br></section>',
+        '<p>Раз.</p><p>1 < 2</p></section>',
+        '<p><emphasis>Раз.</p></emphasis></section>',
+        '<p>Раз.<empty-line></p></section>',
+      ]) {
+        final book = read(
+          utf8Bytes(
+            fb2(
+              '<title><p>Степь</p></title>'
+              '<section><title><p>Первая</p></title>$flaw'
+              '${section('Вторая', '<p>Два.</p>')}',
+              notes: '<body name="notes">${section('1', '<p>Сноска.</p>')}</body>',
+            ),
+          ),
+        );
+        expect(book.title, 'Степь', reason: flaw);
+        expect(book.author, 'Антон Чехов', reason: flaw);
+        expect(titles(book), ['Степь', 'Первая', 'Вторая'], reason: flaw);
+        expect(sentencesOf(book.chapters[1]).take(2), ['Первая', 'Раз.'], reason: flaw);
+        expect(sentencesOf(book.chapters[2]), ['Вторая', 'Два.'], reason: flaw);
+      }
+    });
+
+    test('reads a long FB2 with a flaw and a small table', () {
+      final book = readFb2(
+        '<section><table><tr><td>Ячейка.</td></tr></table>'
+        '${'<p><emphasis>Да.</emphasis></p>' * 30000}<p>1 < 2</p></section>',
+      );
+      expect(book.chapters.expand(sentencesOf), hasLength(30002));
+    });
+
+    test('says damaged for what is no FB2 and a cut zip', () {
       final zipped = zip({'book.fb2': fb2(twoSections)});
       expect(
         () => read(Uint8List.sublistView(zipped, 0, zipped.length ~/ 2)),

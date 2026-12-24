@@ -26,9 +26,8 @@ const String _own = 'x-';
 const int _maxNameLength = 256;
 const int _maxBareValueLength = 4096;
 
-/// The most tags in a page that has tables: content misplaced in one costs the HTML parser
-/// quadratic time.
-const int _maxTagsWithTables = 50000;
+/// The most tags inside tables: content misplaced in one costs the HTML parser quadratic time.
+const int _maxTagsInTables = 50000;
 
 /// Elements with no content.
 const Set<String> _voidTags = <String>{
@@ -121,11 +120,11 @@ String? _prepared(String source, Set<String> ownNames) {
   var formatting = 0;
   var reopened = 0;
   var tags = 0;
-  var tables = false;
+  var inTables = 0;
   for (final tag in _tags(source)) {
     final (:name, :start, :nameEnd, :end, :closing, :empty, :tooLong) = tag;
     tags++;
-    tables = tables || name == 'table';
+    if ((open['table'] ?? 0) > 0) inTables++;
     final written = ownNames.contains(name) ? '$_own$name' : name;
     if (written != name) {
       result
@@ -159,7 +158,7 @@ String? _prepared(String source, Set<String> ownNames) {
         depth > maxDepth ||
         tags > maxNodes ~/ 3 ||
         reopened > maxNodes ~/ 3 ||
-        (tables && tags > _maxTagsWithTables)) {
+        inTables > _maxTagsInTables) {
       return null;
     }
   }

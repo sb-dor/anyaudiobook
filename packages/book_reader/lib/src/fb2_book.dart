@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:book_reader/src/block_text.dart';
 import 'package:book_reader/src/book_problem.dart';
+import 'package:book_reader/src/html_page.dart';
 import 'package:book_reader/src/markup.dart';
 import 'package:book_reader/src/raw_book.dart';
 import 'package:book_reader/src/text_decoding.dart';
@@ -12,8 +13,13 @@ const Set<String> _noteBodies = <String>{'notes', 'comments', 'footnotes'};
 
 /// Reads an FB2 file, plain or in a zip.
 RawBook readFb2(Uint8List bytes) {
-  final root = parseXml(decodeXml(isZip(bytes) ? _unzip(bytes) : bytes));
-  if (root.name != 'FictionBook') throw const BookProblemException(BookProblem.damaged);
+  // HTML knows these names, and would not take them as FB2 means them.
+  final page = parsePage(
+    decodeXml(isZip(bytes) ? _unzip(bytes) : bytes),
+    ownNames: const <String>{'body', 'style', 'title'},
+  );
+  final root = page.name == 'fictionbook' ? page : page.descendants('fictionbook').firstOrNull;
+  if (root == null) throw const BookProblemException(BookProblem.damaged);
 
   final info = root.child('description')?.child('title-info');
   return RawBook(
@@ -22,7 +28,7 @@ RawBook readFb2(Uint8List bytes) {
     language: info?.child('lang')?.text,
     chapters: _chapters(<MarkupElement>[
       for (final body in root.elements('body'))
-        if (!_noteBodies.contains(body.attributes['name'])) body,
+        if (!_noteBodies.contains(body.attributes['name']?.toLowerCase())) body,
     ]),
   );
 }
@@ -45,52 +51,44 @@ String? _author(MarkupElement? author) {
 }
 
 /// A chapter for each top section; with one section around them all, for each section in it.
-/// What a body says before its sections, epigraphs say, opens the chapter that follows.
+/// What stands before the first section is a chapter too, and what stands after a section is
+/// part of its chapter: all is read in the order of the file.
 List<RawChapter> _chapters(List<MarkupElement> bodies) {
-  var sections = <MarkupElement>[for (final body in bodies) ...body.elements('section')];
-  if (sections.isEmpty) {
-    return <RawChapter>[
-      RawChapter(paragraphs: <String>[for (final body in bodies) ..._opening(body)]),
-    ];
-  }
-  final opening = <String>[for (final body in bodies) ..._opening(body)];
-  if (sections case [final only] when only.elements('section').length > 1) {
-    opening.addAll(_opening(only));
-    sections = only.elements('section').toList();
-  }
-  return <RawChapter>[
-    for (final (index, section) in sections.indexed)
-      _chapter(section, index == 0 ? opening : const <String>[]),
-  ];
-}
-
-/// The text of a body or section that is in none of its sections and is not its title.
-List<String> _opening(MarkupElement element) {
-  final text = BlockText(skip: _skip);
-  for (final child in element.elements()) {
-    if (child.name != 'title' && child.name != 'section') text.add(child);
-  }
-  return text.paragraphs;
-}
-
-RawChapter _chapter(MarkupElement section, List<String> opening) {
-  final heading = switch (section.child('title')) {
-    final MarkupElement title => titleLines(title, skip: _skip),
-    null => const <String>[],
+  final sections = <MarkupElement>[for (final body in bodies) ...body.elements('section')];
+  final wrapper = switch (sections) {
+    [final only] when only.elements('section').length > 1 => only,
+    _ => null,
   };
-  final text = BlockText(skip: _skip)..add(section);
-  return RawChapter(
-    title: heading.isEmpty ? null : joinTitle(heading),
-    // The opening goes after the title, so that the title is still found at the start.
-    paragraphs: <String>[
-      ...text.paragraphs.take(heading.length),
-      ...opening,
-      ...text.paragraphs.skip(heading.length),
-    ],
-    headings: opening.isEmpty
-        ? leadingHeadings(text.headings, 0, text.paragraphs.length)
-        : heading.length,
-  );
+
+  // The title element and the text of each chapter; the first is what opens the book.
+  final chapters = <(MarkupElement?, BlockText)>[(null, BlockText(skip: _skip))];
+  void walk(MarkupElement container) {
+    for (final child in container.children) {
+      switch (child) {
+        case MarkupText():
+          chapters.last.$2.add(MarkupElement('p')..children.add(child));
+        case MarkupElement(name: 'section') when identical(child, wrapper):
+          walk(child);
+        case MarkupElement(name: 'section'):
+          chapters.add((child.child('title'), BlockText(skip: _skip)..add(child)));
+        case MarkupElement():
+          chapters.last.$2.add(child);
+          if (child.name == 'title' && chapters.length == 1 && chapters.first.$1 == null) {
+            chapters.first = (child, chapters.first.$2);
+          }
+      }
+    }
+  }
+
+  bodies.forEach(walk);
+  return <RawChapter>[
+    for (final (title, text) in chapters)
+      RawChapter(
+        title: title == null ? null : joinTitle(titleLines(title, skip: _skip)),
+        paragraphs: text.paragraphs,
+        headings: leadingHeadings(text.headings, 0, text.paragraphs.length),
+      ),
+  ];
 }
 
 /// Pictures, and the marks that point to footnotes.
