@@ -108,6 +108,10 @@ final class VoiceDownloadBloc extends Bloc<VoiceDownloadEvent, VoiceDownloadStat
   /// The number of the download whose events count: those of a stopped one may still be queued.
   int _number = 0;
 
+  /// Set at the start of [close], which waits for the handler that runs: `isClosed` is true only
+  /// after that.
+  bool _closing = false;
+
   /// Finds out what is there.
   Future<void> _voiceDownload$CheckEvent(
     _VoiceDownload$CheckEvent event,
@@ -117,11 +121,14 @@ final class VoiceDownloadBloc extends Bloc<VoiceDownloadEvent, VoiceDownloadStat
     try {
       emit(VoiceDownloadState.processing(data: state.data));
       final directory = await _repository.readyDirectory();
+      if (_closing) return;
       if (directory != null) {
         emit(VoiceDownloadState.idle(data: VoicesOnDevice.ready(directory: directory)));
         return;
       }
-      switch (await _repository.unfinished()) {
+      final unfinished = await _repository.unfinished();
+      if (_closing) return;
+      switch (unfinished) {
         case null:
           emit(VoiceDownloadState.idle(data: state.data));
         case UnfinishedDownload(:final done, paused: true):
@@ -282,6 +289,8 @@ final class VoiceDownloadBloc extends Bloc<VoiceDownloadEvent, VoiceDownloadStat
 
   /// Runs the download, which had [done] bytes when it was last heard of.
   void _listen(int done, Emitter<VoiceDownloadState> emit) {
+    // A tap may have waited behind the handler that ran.
+    if (_closing) return;
     final number = ++_number;
     emit(
       VoiceDownloadState.processing(
@@ -306,6 +315,7 @@ final class VoiceDownloadBloc extends Bloc<VoiceDownloadEvent, VoiceDownloadStat
 
   @override
   Future<void> close() async {
+    _closing = true;
     await _stopListening();
     return super.close();
   }
