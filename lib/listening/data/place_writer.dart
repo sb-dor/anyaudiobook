@@ -10,17 +10,19 @@ final class PlaceWriter {
 
   final Map<int, ({int sentence, bool finished})> _waiting =
       <int, ({int sentence, bool finished})>{};
-  Future<void>? _work;
+  Future<void> _work = Future<void>.value();
+  bool _isSaving = false;
 
   /// Completes when everything written so far is saved.
-  Future<void> get done => _work ?? Future<void>.value();
+  Future<void> get done => _work;
 
   void write(int bookId, int sentence, {required bool finished}) {
     _waiting[bookId] = (sentence: sentence, finished: finished);
-    _work ??= _saveAll();
+    if (!_isSaving) _work = _saveAll();
   }
 
   Future<void> _saveAll() async {
+    _isSaving = true;
     while (_waiting.isNotEmpty) {
       final bookId = _waiting.keys.first;
       final place = _waiting.remove(bookId)!;
@@ -31,6 +33,6 @@ final class PlaceWriter {
         _onError(error, stackTrace);
       }
     }
-    _work = null;
+    _isSaving = false;
   }
 }
