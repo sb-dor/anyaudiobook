@@ -417,29 +417,100 @@ void main() {
     });
 
     listening('refuses the sound: the book still goes on after it', (rig) {
-      rig.playBook();
-      rig.sound.free = false;
       rig
+        ..playBook()
         ..interrupt(SoundInterruption.began)
         ..add(const ListeningEvent.play());
       expect(rig.at, (0, NarrationStatus.paused));
       expect(rig.narrator.count('play'), 1);
       expect(rig.controls.shown?.playing, isTrue);
-      rig.sound.free = true;
       rig.interrupt(SoundInterruption.over);
       expect(rig.at, (0, NarrationStatus.preparing));
     });
 
-    listening('refuses the sound: a paused book stays paused', (rig) {
+    listening('lets a paused book wait for its end when Play is pressed', (rig) {
       rig
         ..playBook()
-        ..add(const ListeningEvent.pause());
-      rig.sound.free = false;
+        ..add(const ListeningEvent.pause())
+        ..interrupt(SoundInterruption.began)
+        ..add(const ListeningEvent.play());
+      expect(rig.at, (0, NarrationStatus.paused));
+      expect(rig.controls.shown?.playing, isTrue);
+      rig.interrupt(SoundInterruption.over);
+      expect(rig.at, (0, NarrationStatus.preparing));
+    });
+
+    listening('whose end nobody will tell leaves the book paused', (rig) {
       rig
-        ..add(const ListeningEvent.play())
+        ..add(const ListeningEvent.voicesChanged(_voices))
+        ..sound.free = false
+        ..add(const ListeningEvent.open(1, play: true));
+      expect(rig.at, (0, NarrationStatus.paused));
+      expect(rig.data.goesOnAfterCall, isFalse);
+      expect(rig.controls.shown, isNull);
+    });
+
+    listening('after which the sound is refused pauses for good', (rig) {
+      rig
+        ..playBook()
+        ..interrupt(SoundInterruption.began)
+        ..sound.free = false
         ..interrupt(SoundInterruption.over);
       expect(rig.at, (0, NarrationStatus.paused));
+      expect(rig.data.goesOnAfterCall, isFalse);
       expect(rig.controls.shown?.playing, isFalse);
+      rig
+        ..sound.free = true
+        ..interrupt(SoundInterruption.over);
+      expect(rig.at, (0, NarrationStatus.paused));
+    });
+
+    for (final (name, before) in [('the first', false), ('a second', true)]) {
+      listening('while $name book is opened to play is waited out', (rig) {
+        if (before) {
+          rig.playBook();
+        } else {
+          rig.add(const ListeningEvent.voicesChanged(_voices));
+        }
+        rig.repository.opening = Completer<void>();
+        rig
+          ..add(const ListeningEvent.open(2, play: true))
+          ..interrupt(SoundInterruption.began);
+        // Asked for before the opening: only who has the sound is told of a call.
+        expect(rig.sound.calls.last, 'take book');
+        rig.repository.opening!.complete();
+        rig.async.flushMicrotasks();
+        expect(rig.at, (6, NarrationStatus.paused));
+        expect(rig.controls.shown, (title: 'Persuasion', chapter: 'Chapter 2', playing: true));
+        rig.interrupt(SoundInterruption.over);
+        expect(rig.at, (6, NarrationStatus.preparing));
+      });
+    }
+
+    listening('that is over before the book is open is forgotten', (rig) {
+      rig.playBook();
+      rig.repository.opening = Completer<void>();
+      rig
+        ..add(const ListeningEvent.open(2, play: true))
+        ..interrupt(SoundInterruption.began)
+        ..interrupt(SoundInterruption.over);
+      rig.repository.opening!.complete();
+      rig.async.flushMicrotasks();
+      expect(rig.at, (6, NarrationStatus.preparing));
+    });
+
+    listening('of another app that gave the sound back when asked does not pause', (rig) {
+      rig.playBook();
+      rig.sound.inCall = false;
+      rig.repository.opening = Completer<void>();
+      rig
+        ..add(const ListeningEvent.open(2, play: true))
+        ..interrupt(SoundInterruption.began);
+      rig.repository.opening!.complete();
+      rig.async.flushMicrotasks();
+      // Nobody would tell it to go on.
+      expect(rig.at, (6, NarrationStatus.preparing));
+      expect(rig.narrator.count('play'), 2);
     });
 
     listening('headphones pulled out pause for good', (rig) {
@@ -474,6 +545,7 @@ void main() {
       expect(rig.narrator.voices, isNull);
       expect(rig.controls.shown, isNull);
       expect(rig.sound.users, isEmpty);
+      expect(rig.sound.calls.last, 'release book');
     });
   });
 
@@ -783,6 +855,22 @@ void main() {
         ..add(const ListeningEvent.sleepTimerSet(SleepAtChapterEnd()));
       rig.narrator.end();
       rig.add(const ListeningEvent.sleepTimerSet(null));
+      expect(rig.at, (4, NarrationStatus.paused));
+      expect(rig.data.sleepTimer, isNull);
+    });
+
+    listening('that has just stopped the voice does not let a call start it again', place: 3, (
+      rig,
+    ) {
+      rig
+        ..playBook()
+        ..add(const ListeningEvent.sleepTimerSet(SleepAtChapterEnd()));
+      // The call is told before the bloc has heard of the end of the sentence.
+      rig.sound.interrupt(SoundInterruption.began);
+      rig.narrator.end();
+      rig
+        ..async.flushMicrotasks()
+        ..interrupt(SoundInterruption.over);
       expect(rig.at, (4, NarrationStatus.paused));
       expect(rig.data.sleepTimer, isNull);
     });

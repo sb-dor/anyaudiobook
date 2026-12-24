@@ -8,9 +8,11 @@ abstract interface class ISoundSession {
   /// What other apps, calls and headphones do to the sound.
   Stream<SoundInterruption> get interruptions;
 
-  /// Takes the sound for [user], and so silences other apps. `false` when it cannot be had, as in a
-  /// call. Never fails.
-  Future<bool> take(SoundUser user);
+  /// Whether a call or another app has the sound for a while, and its end will be told.
+  bool get isInterrupted;
+
+  /// Takes the sound for [user], and so silences other apps. Never fails.
+  Future<SoundGrant> take(SoundUser user);
 
   /// [user] is silent for now, and will take the sound again. Other apps stay as they are.
   void standBy(SoundUser user);
@@ -21,6 +23,18 @@ abstract interface class ISoundSession {
 
 /// Who in this app makes a sound.
 enum SoundUser { book, sample }
+
+/// The answer to who asks for the sound.
+enum SoundGrant {
+  granted,
+
+  /// Not now, as in a call: [ISoundSession.interruptions] tell when it is over. The user counts as
+  /// one that sounds until it stands by or releases the sound.
+  later,
+
+  /// No, and nobody will tell when it can be had.
+  refused,
+}
 
 enum SoundInterruption {
   /// A call or another app has taken the sound: silence until one of the others.
@@ -64,7 +78,8 @@ final class SoundSession implements ISoundSession {
   /// Whether the device has given the sound to this app and not got it back.
   bool _isTaken = false;
 
-  /// Whether a call or another app has it for a while.
+  @override
+  bool get isInterrupted => _isInterrupted;
   bool _isInterrupted = false;
 
   static Future<AudioSession> _instance() => AudioSession.instance;
@@ -101,35 +116,30 @@ final class SoundSession implements ISoundSession {
   }
 
   @override
-  Future<bool> take(SoundUser user) async {
-    final isNew = _users.add(user);
+  Future<SoundGrant> take(SoundUser user) async {
+    _users.add(user);
     _isTaken = true;
     final session = await _session;
-    if (session == null) return true;
+    if (session == null) return SoundGrant.granted;
     final wasInterrupted = _isInterrupted;
     if (wasInterrupted && _isAndroid) {
-      if (await _hasCall()) {
-        // To ask again is to give up the place in the queue: nobody would tell of the call's end.
-        if (isNew) _users.remove(user);
-        return false;
-      }
+      // To ask again is to give up the place in the queue: nobody would tell of the call's end.
+      if (await _hasCall()) return SoundGrant.later;
       // The package asks the system only once until the sound is given back, and says yes to every
       // later request, even while another app has it.
       await _giveBack(session);
     }
     if (await _ask(session)) {
       _isInterrupted = false;
-      return true;
+      return SoundGrant.granted;
     }
-    if (_isAndroid) {
-      _users.remove(user);
-      _isInterrupted = false;
-      await _giveBack(session);
-      if (wasInterrupted) _interruptions.add(SoundInterruption.lost);
-    } else if (isNew) {
-      _users.remove(user);
-    }
-    return false;
+    // iOS tells of the end of a call also to who was refused during it; it may have done so already.
+    if (!_isAndroid && (wasInterrupted || _isInterrupted)) return SoundGrant.later;
+    _users.remove(user);
+    if (_isAndroid) await _giveBack(session);
+    // Another user may have waited for the end that nobody will tell now.
+    if (wasInterrupted) _interruptions.add(SoundInterruption.lost);
+    return SoundGrant.refused;
   }
 
   Future<bool> _hasCall() async {
@@ -163,6 +173,8 @@ final class SoundSession implements ISoundSession {
   }
 
   Future<void> _giveBack(AudioSession session) async {
+    // Android tells the end of a call only to who still waits for the sound.
+    if (_isAndroid) _isInterrupted = false;
     try {
       await session.setActive(
         false,

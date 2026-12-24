@@ -90,7 +90,7 @@ void main() {
 
   test('is given back when nobody sounds any more', () async {
     await open(TargetPlatform.iOS);
-    expect(await session.take(SoundUser.sample), isTrue);
+    expect(await session.take(SoundUser.sample), SoundGrant.granted);
     await session.release(SoundUser.sample);
     expect(device.calls, ['true', 'false, others go on']);
     await session.release(SoundUser.sample);
@@ -148,16 +148,29 @@ void main() {
     await interrupt(AudioInterruptionType.pause, begin: true);
     device.calls.clear();
     inCall = true;
-    expect(await session.take(SoundUser.book), isFalse);
+    expect(await session.take(SoundUser.book), SoundGrant.later);
     // The book still waits: a sample that cannot sound does not give the sound back.
-    expect(await session.take(SoundUser.sample), isFalse);
+    expect(await session.take(SoundUser.sample), SoundGrant.later);
     await session.release(SoundUser.sample);
     expect(device.calls, isEmpty);
 
+    expect(session.isInterrupted, isTrue);
     inCall = false;
     await interrupt(AudioInterruptionType.pause, begin: false);
     expect(told, [SoundInterruption.began, SoundInterruption.over]);
-    expect(await session.take(SoundUser.book), isTrue);
+    expect(session.isInterrupted, isFalse);
+    expect(await session.take(SoundUser.book), SoundGrant.granted);
+  });
+
+  test('on Android is refused for good in a call that found it given back', () async {
+    await open(TargetPlatform.android);
+    await session.take(SoundUser.book);
+    await interrupt(AudioInterruptionType.pause, begin: true);
+    await session.release(SoundUser.book);
+    // The end of the call is told only to who still waits for the sound.
+    inCall = true;
+    device.granted = false;
+    expect(await session.take(SoundUser.book), SoundGrant.refused);
   });
 
   test('on Android is asked for anew when another app has it, as the package would not', () async {
@@ -167,7 +180,7 @@ void main() {
     device
       ..calls.clear()
       ..granted = false;
-    expect(await session.take(SoundUser.book), isFalse);
+    expect(await session.take(SoundUser.book), SoundGrant.refused);
     // The last one: or the package would say yes to the next request without asking.
     expect([for (final call in device.calls) call.split(',').first], ['false', 'true', 'false']);
     // Nobody will tell that the sound is back.
@@ -177,21 +190,25 @@ void main() {
     device
       ..calls.clear()
       ..granted = true;
-    expect(await session.take(SoundUser.book), isTrue);
+    expect(await session.take(SoundUser.book), SoundGrant.granted);
   });
 
   test('that iOS refuses in a call is no error', () async {
     await open(TargetPlatform.iOS);
     await interrupt(AudioInterruptionType.unknown, begin: true);
     device.failure = PlatformException(code: '561017449');
-    expect(await session.take(SoundUser.book), isFalse);
+    expect(await session.take(SoundUser.book), SoundGrant.later);
     expect(errors, isEmpty);
+    // Its end is told, but the sound is still not to be had.
+    await interrupt(AudioInterruptionType.pause, begin: false);
+    expect(await session.take(SoundUser.book), SoundGrant.refused);
+    expect(errors, hasLength(1));
   });
 
   test('that fails for no known reason is reported', () async {
     await open(TargetPlatform.iOS);
     device.failure = PlatformException(code: '1');
-    expect(await session.take(SoundUser.book), isFalse);
+    expect(await session.take(SoundUser.book), SoundGrant.refused);
     expect(errors, hasLength(1));
   });
 
@@ -202,7 +219,7 @@ void main() {
     );
     await pumpEventQueue();
     expect(errors, hasLength(1));
-    expect(await session.take(SoundUser.book), isTrue);
+    expect(await session.take(SoundUser.book), SoundGrant.granted);
     await session.release(SoundUser.book);
   });
 }

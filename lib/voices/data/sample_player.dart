@@ -45,7 +45,8 @@ final class SamplePlayer implements ISamplePlayer {
     try {
       await player.stop();
       if (request != _request) return;
-      if (!await _sound.take(SoundUser.sample) || request != _request) return;
+      final grant = await _sound.take(SoundUser.sample);
+      if (grant != SoundGrant.granted || request != _request) return;
       await player.setAsset(sampleAsset(voice, russian: russian));
       if (request != _request) return;
       await _playToEnd(player);

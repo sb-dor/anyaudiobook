@@ -24,17 +24,22 @@ sealed class ListeningEvent with _$ListeningEvent {
   /// Goes on reading; from the top after the end.
   const factory ListeningEvent.play() = _Listening$PlayEvent;
 
+  /// Pauses, and does not go on after a call either.
   const factory ListeningEvent.pause() = _Listening$PauseEvent;
 
+  /// Goes to the next sentence; nowhere from the last one.
   const factory ListeningEvent.nextSentence() = _Listening$NextSentenceEvent;
 
+  /// Goes to the sentence before; nowhere from the first one.
   const factory ListeningEvent.previousSentence() = _Listening$PreviousSentenceEvent;
 
+  /// Goes to the start of the next paragraph; nowhere from the last one.
   const factory ListeningEvent.nextParagraph() = _Listening$NextParagraphEvent;
 
   /// Goes to the start of the paragraph, or to the one before when already there.
   const factory ListeningEvent.previousParagraph() = _Listening$PreviousParagraphEvent;
 
+  /// Goes to [sentence] of the open book.
   const factory ListeningEvent.jumpTo(int sentence) = _Listening$JumpToEvent;
 
   /// The speed for all books has changed.
@@ -111,7 +116,8 @@ abstract class ListeningData with _$ListeningData {
     /// Whether the narrator has been told to pause after this sentence.
     required bool pausesAfterSentence,
 
-    /// Whether the book has played since it was opened, and so is on the lock screen.
+    /// Whether the book has played since it was opened, or waits for the end of a call to, and so is
+    /// on the lock screen.
     required bool onLockScreen,
   }) = _ListeningData;
 
@@ -235,6 +241,8 @@ final class ListeningBloc extends Bloc<ListeningEvent, ListeningState> {
     }
     try {
       emit(ListeningState.processing(data: _letGo()));
+      // Before the book is there: a call is told only to who has the sound.
+      if (event.play && state.data.hasVoices) await _sound.take(SoundUser.book);
       // The book may be the one that was just let go.
       await _places.done;
       final book = await _repository.open(event.bookId);
@@ -382,6 +390,7 @@ final class ListeningBloc extends Bloc<ListeningEvent, ListeningState> {
           : data.copyWith(goesOnAfterCall: false, pausesAfterSentence: false, onLockScreen: false),
       emit,
     );
+    if (!hasVoices) await _sound.release(SoundUser.book);
   }
 
   /// Sets the sleep timer, or switches it off.
@@ -449,16 +458,19 @@ final class ListeningBloc extends Bloc<ListeningEvent, ListeningState> {
     _Listening$InterruptedEvent event,
     Emitter<ListeningState> emit,
   ) async {
-    final data = state.data;
     switch (event.interruption) {
       case SoundInterruption.began:
-        if (!data.isPlaying) return;
+        // Waited behind another event, and the book has the sound again: no end will be told.
+        if (!_sound.isInterrupted) return;
+        // The voice may have stopped just before, as the sleep timer wanted.
+        _follow(state.data, emit);
+        if (!state.data.isPlaying) return;
         _narrator.pause();
-        _follow(data.copyWith(goesOnAfterCall: true, pausesAfterSentence: false), emit);
+        _follow(state.data.copyWith(goesOnAfterCall: true, pausesAfterSentence: false), emit);
       case SoundInterruption.over:
-        if (data.goesOnAfterCall) await _play(emit);
+        if (state.data.goesOnAfterCall) await _play(emit);
       case SoundInterruption.lost:
-        if (data.isPlaying || data.goesOnAfterCall) _pause(emit);
+        if (_sounds(state.data)) _pause(emit);
     }
   }
 
@@ -472,10 +484,15 @@ final class ListeningBloc extends Bloc<ListeningEvent, ListeningState> {
     final data = state.data;
     if (data.book == null || !data.hasVoices || data.isPlaying) return;
     // Before the first sentence is ready: a call is told only to who has the sound.
-    // Refused, a book that waits for the end of a call waits on.
-    if (!await _sound.take(SoundUser.book)) return;
-    _narrator.play();
-    _follow(data.copyWith(goesOnAfterCall: false, pausesAfterSentence: false), emit);
+    switch (await _sound.take(SoundUser.book)) {
+      case SoundGrant.granted:
+        _narrator.play();
+        _follow(data.copyWith(goesOnAfterCall: false, pausesAfterSentence: false), emit);
+      case SoundGrant.later:
+        _follow(data.copyWith(goesOnAfterCall: true), emit);
+      case SoundGrant.refused:
+        _pause(emit);
+    }
   }
 
   void _pause(Emitter<ListeningState> emit) {
@@ -536,7 +553,7 @@ final class ListeningBloc extends Bloc<ListeningEvent, ListeningState> {
       _places.write(book.id, sentence, finished: finished);
     }
     next = _sleepLookedAt(next, book, from: data, jumped: jumped);
-    next = next.copyWith(onLockScreen: next.onLockScreen || next.isPlaying);
+    next = next.copyWith(onLockScreen: next.onLockScreen || _sounds(next));
     _showOnLockScreen(next);
     if (_sounds(state.data) && !_sounds(next)) _sound.standBy(SoundUser.book);
     return next;

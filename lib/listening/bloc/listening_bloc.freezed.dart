@@ -1377,7 +1377,8 @@ mixin _$ListeningData {
  double get lettersPerSecond;/// Whether the voices are on the device: without them nothing plays.
  bool get hasVoices;/// Whether a call has paused the voice, which goes on after it.
  bool get goesOnAfterCall;/// Whether the narrator has been told to pause after this sentence.
- bool get pausesAfterSentence;/// Whether the book has played since it was opened, and so is on the lock screen.
+ bool get pausesAfterSentence;/// Whether the book has played since it was opened, or waits for the end of a call to, and so is
+/// on the lock screen.
  bool get onLockScreen;
 /// Create a copy of ListeningData
 /// with the given fields replaced by the non-null parameter values.
@@ -1604,7 +1605,8 @@ class _ListeningData extends ListeningData {
 @override final  bool goesOnAfterCall;
 /// Whether the narrator has been told to pause after this sentence.
 @override final  bool pausesAfterSentence;
-/// Whether the book has played since it was opened, and so is on the lock screen.
+/// Whether the book has played since it was opened, or waits for the end of a call to, and so is
+/// on the lock screen.
 @override final  bool onLockScreen;
 
 /// Create a copy of ListeningData

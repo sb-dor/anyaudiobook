@@ -269,21 +269,36 @@ class FakeSoundSession implements ISoundSession {
   /// What was asked for, in order: `take book`.
   final List<String> calls = <String>[];
 
-  /// Whether the sound can be had.
+  /// Whether the sound can be had when nobody has taken it for a while.
   bool free = true;
+
+  /// Whether what takes the sound for a while is a call, and so does not give it up.
+  bool inCall = true;
+
+  @override
+  bool isInterrupted = false;
 
   bool get isListenedTo => _interruptions.hasListener;
 
   @override
   Stream<SoundInterruption> get interruptions => _interruptions.stream;
 
-  void interrupt(SoundInterruption interruption) => _interruptions.add(interruption);
+  void interrupt(SoundInterruption interruption) {
+    isInterrupted = interruption == SoundInterruption.began;
+    _interruptions.add(interruption);
+  }
 
   @override
-  Future<bool> take(SoundUser user) async {
+  Future<SoundGrant> take(SoundUser user) async {
     calls.add('take ${user.name}');
-    if (free) users.add(user);
-    return free;
+    if (isInterrupted && inCall) {
+      users.add(user);
+      return SoundGrant.later;
+    }
+    isInterrupted = false;
+    if (!free) return SoundGrant.refused;
+    users.add(user);
+    return SoundGrant.granted;
   }
 
   @override
