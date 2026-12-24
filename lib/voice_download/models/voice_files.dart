@@ -54,3 +54,9 @@ const List<VoiceFile> voiceFiles = <VoiceFile>[
 
 /// The size of all [voiceFiles].
 const int voiceBytes = 145295768;
+
+/// [bytes] in megabytes, as the app speaks of a size.
+int megabytesOf(int bytes) => bytes ~/ 1000000;
+
+/// The size of the voices, as the app speaks of it.
+final int voiceMegabytes = megabytesOf(voiceBytes);

@@ -28,7 +28,8 @@ final class SamplePlayer implements ISamplePlayer {
   final AudioPlayer Function() _createPlayer;
   final Future<void> Function() _clearCache;
 
-  /// Made for the first sample. Between samples it is stopped, and holds nothing of the device.
+  /// Made for the first sample. Between samples it is stopped, which frees the decoder; the audio
+  /// session stays active, as `just_audio` never gives it back.
   AudioPlayer? _player;
 
   /// The number of the last request: an earlier one has been replaced or stopped.

@@ -163,6 +163,8 @@ final class VoiceSampleBloc extends Bloc<VoiceSampleEvent, VoiceSampleState> {
     if (!isClosed) add(event);
   }
 
+  /// Waits for the player to stop, on purpose against "no I/O in close" (docs/rules/bloc.md): the
+  /// player belongs to the app, and would go on without its list.
   @override
   Future<void> close() async {
     try {

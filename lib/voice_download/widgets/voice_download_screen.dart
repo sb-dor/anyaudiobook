@@ -10,9 +10,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/ui.dart' show AppColorsContext, UiButton;
 
-/// The size of [bytes] as the app speaks of it.
-int _megabytes(int bytes) => bytes ~/ 1000000;
-
 /// How much of the voices has arrived, or why they did not.
 class VoiceDownloadScreen extends StatelessWidget {
   const VoiceDownloadScreen({
@@ -120,7 +117,7 @@ class _Arriving extends StatelessWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: <Widget>[
                     Text(
-                      localization.voicesArrived(_megabytes(done), _megabytes(voiceBytes)),
+                      localization.voicesArrived(megabytesOf(done), voiceMegabytes),
                       style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
                     ),
                     if (onPause ?? onResume case final VoidCallback onPressed)
@@ -192,7 +189,7 @@ class _Problem extends StatelessWidget {
   Widget build(BuildContext context) {
     final localization = Localization.of(context);
     final colors = context.colors;
-    final size = _megabytes(voiceBytes);
+    final size = voiceMegabytes;
     final (icon, title, text) = switch (problem) {
       VoiceDownloadProblem.noSpace => (
         Icons.storage_outlined,
