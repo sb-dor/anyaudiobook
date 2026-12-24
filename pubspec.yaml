@@ -77,6 +77,8 @@ dependencies:
     path: packages/database
   api_client:
     path: packages/api_client
+  book_reader:
+    path: packages/book_reader
 
 dev_dependencies:
   flutter_test:
