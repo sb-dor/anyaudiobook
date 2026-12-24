@@ -1,0 +1,262 @@
+import 'dart:async';
+
+import 'package:anyaudiobook/book_details/data/book_details_repository.dart';
+import 'package:anyaudiobook/listening/data/listening_repository.dart';
+import 'package:anyaudiobook/listening/models/listening_book.dart';
+import 'package:anyaudiobook/narration/data/book_narrator.dart';
+import 'package:anyaudiobook/narration/data/media_controls.dart';
+import 'package:anyaudiobook/narration/data/sound_session.dart';
+
+/// A book of [chapters] chapters with four sentences each, two to a paragraph.
+ListeningBook listeningBook(
+  int id, {
+  String title = 'Emma',
+  int chapters = 3,
+  int place = 0,
+  int voice = 0,
+  bool usesDefaultVoice = false,
+}) => ListeningBook(
+  id: id,
+  title: title,
+  language: 'en',
+  voice: voice,
+  usesDefaultVoice: usesDefaultVoice,
+  place: place,
+  chapters: <BookChapter>[
+    for (var i = 0; i < chapters; i++)
+      BookChapter(title: 'Chapter ${i + 1}', firstSentence: i * 4, sentenceCount: 4),
+  ],
+  sentences: <BookSentence>[
+    for (var i = 0; i < chapters * 4; i++) BookSentence(text: 'Sentence $i.', paragraph: i ~/ 2),
+  ],
+);
+
+/// Narrates in silence: a sentence is over when the test says so.
+class FakeNarrator implements IBookNarrator {
+  final StreamController<NarrationState> _states = StreamController<NarrationState>.broadcast(
+    onCancel: () async {},
+  );
+  final StreamController<(int, Duration)> _lengths = StreamController<(int, Duration)>.broadcast(
+    onCancel: () async {},
+  );
+
+  /// What was asked for, in order.
+  final List<String> calls = <String>[];
+
+  String? voices;
+  List<String> sentences = const <String>[];
+  int voice = 0;
+  String language = 'na';
+  double speed = 1;
+  bool _pausesAfterSentence = false;
+
+  bool get isListenedTo => _states.hasListener || _lengths.hasListener;
+
+  int count(String call) => calls.where((made) => made == call).length;
+
+  @override
+  NarrationState state = const NarrationState(sentence: 0, status: NarrationStatus.paused);
+
+  @override
+  Stream<NarrationState> get states => _states.stream;
+
+  @override
+  Stream<(int, Duration)> get lengths => _lengths.stream;
+
+  bool get _isWanted =>
+      state.status == NarrationStatus.playing || state.status == NarrationStatus.preparing;
+
+  @override
+  void useVoices(String? directory) {
+    voices = directory;
+    if (directory == null && _isWanted) show(state.sentence, NarrationStatus.paused);
+  }
+
+  @override
+  void open({
+    required List<String> sentences,
+    required int at,
+    required int voice,
+    required String language,
+    required double speed,
+  }) {
+    calls.add('open');
+    this
+      ..sentences = sentences
+      ..voice = voice
+      ..language = language
+      ..speed = speed;
+    show(at, NarrationStatus.paused);
+  }
+
+  @override
+  void play() {
+    calls.add('play');
+    if (voices == null || sentences.isEmpty || _isWanted) return;
+    final sentence = state.status == NarrationStatus.finished ? 0 : state.sentence;
+    show(sentence, NarrationStatus.preparing);
+  }
+
+  @override
+  void pause() {
+    calls.add('pause');
+    _pausesAfterSentence = false;
+    if (_isWanted) show(state.sentence, NarrationStatus.paused);
+  }
+
+  @override
+  void jumpTo(int sentence) {
+    calls.add('jumpTo $sentence');
+    _pausesAfterSentence = false;
+    show(sentence, _isWanted ? NarrationStatus.preparing : NarrationStatus.paused);
+  }
+
+  @override
+  void setVoice(int voice) => this.voice = voice;
+
+  @override
+  void setLanguage(String language) => this.language = language;
+
+  @override
+  void setSpeed(double speed) => this.speed = speed;
+
+  @override
+  void pauseAfterSentence() {
+    calls.add('pauseAfterSentence');
+    _pausesAfterSentence = true;
+  }
+
+  @override
+  Future<void> close() async {}
+
+  /// The sentence it stands at begins to sound.
+  void sound() => show(state.sentence, NarrationStatus.playing);
+
+  /// The sentence that sounds is over.
+  void end() {
+    final next = state.sentence + 1;
+    if (next == sentences.length) {
+      show(state.sentence, NarrationStatus.finished);
+    } else {
+      show(next, _pausesAfterSentence ? NarrationStatus.paused : NarrationStatus.playing);
+    }
+    _pausesAfterSentence = false;
+  }
+
+  void tellLength(int sentence, Duration length) => _lengths.add((sentence, length));
+
+  void show(int sentence, NarrationStatus status) {
+    final next = NarrationState(sentence: sentence, status: status);
+    if (next == state) return;
+    state = next;
+    _states.add(next);
+  }
+}
+
+/// Books in memory. What was saved is told in order: `1: 5`, `1: 11 finished`, `1: voice 3`.
+class FakeListeningRepository implements IListeningRepository {
+  FakeListeningRepository([List<ListeningBook> books = const <ListeningBook>[]])
+    : books = <int, ListeningBook>{for (final book in books) book.id: book};
+
+  final Map<int, ListeningBook> books;
+  final List<int> opened = <int>[];
+  final List<String> saved = <String>[];
+
+  /// Holds every save of a place until completed.
+  Completer<void>? saving;
+
+  /// Holds every opening until completed.
+  Completer<void>? opening;
+
+  /// Fails every save while set.
+  Exception? failure;
+
+  @override
+  Future<ListeningBook> open(int bookId) async {
+    opened.add(bookId);
+    await opening?.future;
+    return books[bookId] ?? (throw const BookNotFoundException());
+  }
+
+  @override
+  Future<void> savePlace(int bookId, int sentence, {bool finished = false}) async {
+    if (failure case final Exception failure) throw failure;
+    final place = '$bookId: $sentence${finished ? ' finished' : ''}';
+    await saving?.future;
+    saved.add(place);
+  }
+
+  @override
+  Future<void> saveVoice(int bookId, int voice) async => saved.add('$bookId: voice $voice');
+}
+
+/// A lock screen without a device.
+class FakeMediaControls implements IMediaControls {
+  final StreamController<MediaButton> _buttons = StreamController<MediaButton>.broadcast(
+    onCancel: () async {},
+  );
+
+  /// What is on show; `null` when nothing is.
+  ({String title, String chapter, bool playing})? shown;
+  int changes = 0;
+
+  bool get isListenedTo => _buttons.hasListener;
+
+  @override
+  Stream<MediaButton> get buttons => _buttons.stream;
+
+  void press(MediaButton button) => _buttons.add(button);
+
+  @override
+  Future<void> show({required String title, required String chapter, required bool playing}) async {
+    changes++;
+    shown = (title: title, chapter: chapter, playing: playing);
+  }
+
+  @override
+  Future<void> hide() async {
+    changes++;
+    shown = null;
+  }
+}
+
+/// The sound of a device, with calls the test makes.
+class FakeSoundSession implements ISoundSession {
+  final StreamController<SoundInterruption> _interruptions =
+      StreamController<SoundInterruption>.broadcast(onCancel: () async {});
+
+  /// Who sounds.
+  final Set<SoundUser> users = <SoundUser>{};
+
+  /// What was asked for, in order: `take book`.
+  final List<String> calls = <String>[];
+
+  /// Whether the sound can be had.
+  bool free = true;
+
+  bool get isListenedTo => _interruptions.hasListener;
+
+  @override
+  Stream<SoundInterruption> get interruptions => _interruptions.stream;
+
+  void interrupt(SoundInterruption interruption) => _interruptions.add(interruption);
+
+  @override
+  Future<bool> take(SoundUser user) async {
+    calls.add('take ${user.name}');
+    if (free) users.add(user);
+    return free;
+  }
+
+  @override
+  void standBy(SoundUser user) {
+    calls.add('standBy ${user.name}');
+    users.remove(user);
+  }
+
+  @override
+  Future<void> release(SoundUser user) async {
+    calls.add('release ${user.name}');
+    users.remove(user);
+  }
+}
