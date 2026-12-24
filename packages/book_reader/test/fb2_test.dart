@@ -151,6 +151,28 @@ void main() {
       }
     });
 
+    test('reads on after a stray end of the body or the book', () {
+      for (final stray in ['</body>', '</FictionBook>']) {
+        final book = read(
+          utf8Bytes(
+            fb2(
+              '${section('Первая', '<p>Раз.</p>')}$stray${section('Вторая', '<p>Два.</p>')}',
+              notes: '<body name="notes">${section('1', '<p>Сноска.</p>')}</body>',
+            ),
+          ),
+        );
+        expect(titles(book), ['Первая', 'Вторая'], reason: stray);
+        expect(sentencesOf(book.chapters.last), ['Вторая', 'Два.'], reason: stray);
+      }
+    });
+
+    test('reads a book that something else is wrapped around', () {
+      final book = read(
+        utf8Bytes('<x>${fb2(twoSections)}</x>'.replaceAll(RegExp(r'<\?xml[^>]*>'), '')),
+      );
+      expect(titles(book), ['Первая', 'Вторая']);
+    });
+
     test('reads a long FB2 with a flaw and a small table', () {
       final book = readFb2(
         '<section><table><tr><td>Ячейка.</td></tr></table>'

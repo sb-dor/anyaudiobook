@@ -20,15 +20,25 @@ Book text never goes into a log or an error message.
 A book file may be broken or hostile. `readBook` is synchronous and takes as long as the book is
 large: call it in `Isolate.run`. Zips are read in memory and nothing is written to disk; what one
 entry and one book may unpack to is limited (`lib/src/zip_book.dart`), and so are the depth and
-size of XML and HTML (`lib/src/markup.dart`).
+size of XML (`lib/src/markup.dart`).
+
+A page that is not well-formed XML is read as HTML, within limits of its own
+(`lib/src/html_page.dart`); past them only its text is taken, without structure. FB2 is read the
+same way. A tag that would hide the rest of a page (`<script>`, `<title>` and the like, never
+closed) is left out.
 
 ## Choices the formats leave open
 
 - EPUB chapters are the top level of the table of contents. A level with a single line is a
   wrapper, and a part with more than 80,000 characters is read by the chapters listed under it.
-  Pages marked `linear="no"` are left out. Without a table, each page is a chapter.
-- FB2 chapters are the top sections; when there is only one, the sections in it.
-- DOCX chapters start at the paragraphs of the first heading level.
+  Pages marked `linear="no"` are left out unless the table points at them. Without a table, or
+  with one that cannot be read, each page is a chapter.
+- FB2 chapters are the top sections; when there is only one that holds several, the sections in
+  it. Text before the first section is a chapter; text after a section belongs to it.
+- DOCX chapters start at the paragraphs of the first heading level, or of a style based on it.
+- TXT chapters start at lines like "Chapter 1" or "Глава 1". Lines are joined into paragraphs only
+  when the whole file looks hard-wrapped and blank lines part it.
+- A chapter's title is said once: the headings under it that say the same are not repeated.
 
 ## Commands
 

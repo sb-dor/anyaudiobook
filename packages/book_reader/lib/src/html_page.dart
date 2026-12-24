@@ -29,6 +29,13 @@ const int _maxBareValueLength = 4096;
 /// The most tags inside tables: content misplaced in one costs the HTML parser quadratic time.
 const int _maxTagsInTables = 50000;
 
+/// Elements that hide or swallow all they hold. One that is never closed would take the rest of
+/// the page with it, so its tag is left out. `plaintext` cannot be closed at all.
+const Set<String> _swallowingTags = <String>{
+  'iframe', 'math', 'nav', 'noembed', 'noframes', 'noscript', 'plaintext', 'script', 'select', //
+  'style', 'svg', 'template', 'textarea', 'title', 'xmp',
+};
+
 /// Elements with no content.
 const Set<String> _voidTags = <String>{
   'area', 'base', 'br', 'col', 'embed', 'hr', 'image', 'img', 'input', 'link', 'meta', 'param', //
@@ -107,6 +114,20 @@ Iterable<_Tag> _tags(String source) sync* {
   }
 }
 
+/// Where the tags start that open a swallowing element which is never closed.
+Set<int> _neverClosed(String source, Set<String> ownNames) {
+  final open = <String, List<int>>{};
+  for (final (:name, :start, nameEnd: _, end: _, :closing, :empty, tooLong: _) in _tags(source)) {
+    if (!_swallowingTags.contains(name) || ownNames.contains(name) || empty) continue;
+    if (!closing) {
+      (open[name] ??= <int>[]).add(start);
+    } else if (name != 'plaintext' && (open[name]?.isNotEmpty ?? false)) {
+      open[name]!.removeLast();
+    }
+  }
+  return <int>{for (final starts in open.values) ...starts};
+}
+
 /// [source] as HTML reads it rightly, or `null` when the HTML parser would take too long over it
 /// (endless names and nesting, formatting left open over many blocks).
 ///
@@ -121,10 +142,16 @@ String? _prepared(String source, Set<String> ownNames) {
   var reopened = 0;
   var tags = 0;
   var inTables = 0;
+  final leftOut = _neverClosed(source, ownNames);
   for (final tag in _tags(source)) {
     final (:name, :start, :nameEnd, :end, :closing, :empty, :tooLong) = tag;
     tags++;
     if ((open['table'] ?? 0) > 0) inTables++;
+    if (leftOut.contains(start)) {
+      result.write(source.substring(copied, start));
+      copied = end;
+      continue;
+    }
     final written = ownNames.contains(name) ? '$_own$name' : name;
     if (written != name) {
       result

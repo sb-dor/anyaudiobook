@@ -380,6 +380,18 @@ void main() {
       }
     });
 
+    test('leaves out a tag that would swallow the page, never closed', () {
+      for (final name in [
+        'script', 'style', 'title', 'textarea', 'plaintext', 'xmp', 'noembed', 'noframes', //
+        'iframe', 'noscript', 'template', 'svg', 'math', 'nav', 'select',
+      ]) {
+        final body =
+            '<body><script>no()</script><p>One.</p><$name><p>Two.</p><div>Three.</div></body>';
+        final book = read(epub(documents: {'a.xhtml': body}));
+        expect(sentencesOf(book.chapters.single), ['One.', 'Two.', 'Three.'], reason: name);
+      }
+    });
+
     test('closes each self-closed tag, so that many of them cost nothing', () {
       final body = '<body>1 < 2${[for (var i = 0; i < 8000; i++) '<p><b id="$i"/>x'].join()}';
       final watch = Stopwatch()..start();

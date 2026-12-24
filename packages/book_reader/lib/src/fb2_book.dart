@@ -26,11 +26,37 @@ RawBook readFb2(Uint8List bytes) {
     title: info?.child('book-title')?.text,
     author: _author(info?.child('author')),
     language: info?.child('lang')?.text,
-    chapters: _chapters(<MarkupElement>[
-      for (final body in root.elements('body'))
-        if (!_noteBodies.contains(body.attributes['name']?.toLowerCase())) body,
-    ]),
+    chapters: _chapters(_content(page, root)),
   );
+}
+
+/// What a book holds besides its bodies.
+const Set<String> _notText = <String>{'description', 'binary', 'stylesheet'};
+
+/// All that the bodies of the book [root] hold, notes aside, in the order of the file. In a file
+/// that is not well formed a stray end tag closes a body, or the book itself, early: what then
+/// stands outside, in the [page], still belongs.
+List<MarkupNode> _content(MarkupElement page, MarkupElement root) {
+  final beside = page.child('body')?.children ?? const <MarkupNode>[];
+  final outer = <MarkupNode>[
+    if (beside.contains(root))
+      for (final node in beside)
+        if (node == root) ...root.children else node
+    else
+      ...root.children,
+  ];
+  return <MarkupNode>[
+    for (final node in outer)
+      if (node case MarkupElement(name: 'body'))
+        if (_noteBodies.contains(node.attributes['name']?.toLowerCase()))
+          ...const <MarkupNode>[]
+        else
+          ...node.children
+      else if (node case MarkupElement(:final name) when !_notText.contains(name))
+        node
+      else if (node case MarkupText(:final text) when text.trim().isNotEmpty)
+        node,
+  ];
 }
 
 Uint8List _unzip(Uint8List bytes) {
@@ -53,8 +79,11 @@ String? _author(MarkupElement? author) {
 /// A chapter for each top section; with one section around them all, for each section in it.
 /// What stands before the first section is a chapter too, and what stands after a section is
 /// part of its chapter: all is read in the order of the file.
-List<RawChapter> _chapters(List<MarkupElement> bodies) {
-  final sections = <MarkupElement>[for (final body in bodies) ...body.elements('section')];
+List<RawChapter> _chapters(List<MarkupNode> content) {
+  final sections = <MarkupElement>[
+    for (final node in content)
+      if (node case MarkupElement(name: 'section')) node,
+  ];
   final wrapper = switch (sections) {
     [final only] when only.elements('section').length > 1 => only,
     _ => null,
@@ -62,13 +91,13 @@ List<RawChapter> _chapters(List<MarkupElement> bodies) {
 
   // The title element and the text of each chapter; the first is what opens the book.
   final chapters = <(MarkupElement?, BlockText)>[(null, BlockText(skip: _skip))];
-  void walk(MarkupElement container) {
-    for (final child in container.children) {
+  void walk(List<MarkupNode> nodes) {
+    for (final child in nodes) {
       switch (child) {
         case MarkupText():
           chapters.last.$2.add(MarkupElement('p')..children.add(child));
         case MarkupElement(name: 'section') when identical(child, wrapper):
-          walk(child);
+          walk(child.children);
         case MarkupElement(name: 'section'):
           chapters.add((child.child('title'), BlockText(skip: _skip)..add(child)));
         case MarkupElement():
@@ -80,7 +109,7 @@ List<RawChapter> _chapters(List<MarkupElement> bodies) {
     }
   }
 
-  bodies.forEach(walk);
+  walk(content);
   return <RawChapter>[
     for (final (title, text) in chapters)
       RawChapter(
