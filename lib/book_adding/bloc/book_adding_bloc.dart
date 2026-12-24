@@ -115,6 +115,8 @@ final class BookAddingBloc extends Bloc<BookAddingEvent, BookAddingState> {
   final IBookAddingRepository _repository;
   final IBookFilePicker _picker;
 
+  // Cancelled in _stopReading.
+  // ignore: cancel_subscriptions
   StreamSubscription<BookAddingProgress>? _reading;
 
   /// The number of the reading whose events count: those of a stopped one may still be queued.

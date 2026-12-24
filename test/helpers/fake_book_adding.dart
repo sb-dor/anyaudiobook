@@ -32,8 +32,9 @@ class FakeBookAddingRepository implements IBookAddingRepository {
   @override
   Stream<BookAddingProgress> prepare(String path, {required String fileName}) {
     readings++;
-    final controller = StreamController<BookAddingProgress>();
-    controller.onCancel = () => ended++;
+    // A test may leave it open: nothing waits for it.
+    // ignore: close_sinks
+    final controller = StreamController<BookAddingProgress>()..onCancel = () => ended++;
     reading = controller;
     return controller.stream;
   }
