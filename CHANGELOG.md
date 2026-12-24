@@ -13,6 +13,8 @@ changed for them, not which files changed. See `docs/rules/configuration.md`, "C
 - Large system text enlarges the app's text up to one and a half times.
 - Three tabs, Library, Notes and Voices, which stand at the bottom or at a side edge as the
   window allows.
+- On the folding iPhone the tabs at the side stand beside the clock and camera, no wider than
+  elsewhere.
 - The library: your books with how far each one is, the last opened on top, as a list on a phone
   and as covers on a wide window.
 - Adding a book from a PDF, EPUB, FB2, DOCX or TXT file: its title, author, language and voice can

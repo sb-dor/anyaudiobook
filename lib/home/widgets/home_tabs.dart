@@ -57,25 +57,57 @@ class HomeTabs extends StatelessWidget {
       TabsPlace.rightEdge || TabsPlace.leftRail => Material(
         color: colors.surface,
         shape: place == TabsPlace.rightEdge ? Border(left: line) : Border(right: line),
-        child: SizedBox(
-          width: sideTabsWidth + (place == TabsPlace.rightEdge ? inset.right : inset.left),
-          // Scrolls in a window too low for the three of them.
-          child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-              8 + (place == TabsPlace.leftRail ? inset.left : 0),
-              math.max(place == TabsPlace.rightEdge ? 72 : 24, inset.top),
-              8 + (place == TabsPlace.rightEdge ? inset.right : 0),
-              math.max(24, inset.bottom),
+        child: _SideStrip(place: place, inset: inset, children: items),
+      ),
+    };
+  }
+}
+
+/// The tabs one above another, at the right or left edge.
+class _SideStrip extends StatelessWidget {
+  const _SideStrip({required this.place, required this.inset, required this.children});
+
+  final TabsPlace place;
+  final EdgeInsets inset;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final right = place == TabsPlace.rightEdge;
+    final side = right ? inset.right : inset.left;
+    // Within the inset the tabs stand in the middle of the height, clear of what is at its ends.
+    // Beside it they start below the top.
+    final shared = tabsShareInset(side);
+    final column = Column(
+      mainAxisAlignment: shared ? MainAxisAlignment.center : MainAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: children,
+    );
+    final vertical = math.max<double>(24, math.max(inset.top, inset.bottom));
+    final padding = shared
+        ? EdgeInsets.symmetric(horizontal: 8, vertical: vertical)
+        : EdgeInsets.fromLTRB(
+            8 + (right ? 0 : side),
+            math.max(right ? 72 : 24, inset.top),
+            8 + (right ? side : 0),
+            math.max(24, inset.bottom),
+          );
+    return SizedBox(
+      width: sideStripWidth(side),
+      // Scrolls in a window too low for the three of them.
+      child: LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          padding: padding,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: math.max(0, constraints.maxHeight - padding.vertical),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 10,
-              children: items,
-            ),
+            child: column,
           ),
         ),
       ),
-    };
+    );
   }
 }
 

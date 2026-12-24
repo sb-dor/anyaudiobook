@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/ui.dart' show AppColors;
 
+import '../helpers/fake_library.dart';
 import '../helpers/pump_app.dart';
 
 const Size _phone = Size(390, 844);
@@ -125,6 +126,106 @@ void main() {
       expect(tester.getRect(_tab('Library')).left, greaterThanOrEqualTo(30));
       expect(tester.getRect(_title('Library')).left, 88 + 30 + 24);
     });
+
+    // The folding iPhone: its safe inset at the right is 83, where the clock and camera stand at
+    // the top and bottom.
+    for (final size in const [_duoClosed, Size(951, 669)]) {
+      for (final scale in const [1.0, 1.5]) {
+        for (final (locale, labels) in const [
+          ('en', ['Library', 'Notes', 'Voices']),
+          ('ru', ['Библиотека', 'Заметки', 'Голоса']),
+        ]) {
+          testWidgets('are 88 wide in all beside a camera at ${size.width}, text $scale, $locale', (
+            tester,
+          ) async {
+            setWindow(tester, size);
+            tester.view.padding = const FakeViewPadding(right: 83);
+            tester.view.viewPadding = const FakeViewPadding(right: 83);
+            tester.platformDispatcher
+              ..localesTestValue = [Locale(locale)]
+              ..textScaleFactorTestValue = scale;
+            addTearDown(tester.platformDispatcher.clearAllTestValues);
+            await pumpApp(tester, library: FakeLibraryRepository([libraryBook(1)]));
+
+            expect(tester.getRect(_bar), Rect.fromLTWH(size.width - 88, 0, 88, size.height));
+            final first = tester.getRect(_tab(labels.first));
+            final last = tester.getRect(_tab(labels.last));
+            // Clear of the clock above, and centred, so as clear of what is below.
+            expect(first.top, greaterThan(180));
+            expect(last.bottom, lessThan(size.height - 180));
+            expect(
+              tester.getCenter(_tab(labels[1])).dy,
+              moreOrLessEquals(size.height / 2, epsilon: 16),
+            );
+            for (final label in labels) {
+              final rect = tester.getRect(_tab(label));
+              expect(rect.left, greaterThanOrEqualTo(size.width - 88));
+              expect(rect.right, lessThanOrEqualTo(size.width));
+            }
+            expect(tester.takeException(), isNull);
+          });
+        }
+      }
+    }
+
+    testWidgets('beside a camera leave the halves of the open library to meet in the middle', (
+      tester,
+    ) async {
+      setWindow(tester, const Size(951, 669));
+      tester.view.padding = const FakeViewPadding(right: 83);
+      await pumpApp(
+        tester,
+        library: FakeLibraryRepository([libraryBook(1, openedAt: DateTime(2026)), libraryBook(2)]),
+      );
+
+      expect(tester.getRect(find.text('Other books')).left, 951 / 2 + 28);
+      expect(tester.getRect(find.byTooltip('Add a book')).right, 951 - 88 - 12);
+    });
+
+    for (final (inset, width) in const [
+      (60.0, 148.0),
+      (79.0, 167.0),
+      (80.0, 88.0),
+      (100.0, 100.0),
+    ]) {
+      testWidgets('are $width wide for an inset of $inset at the right', (tester) async {
+        setWindow(tester, const Size(844, 390));
+        tester.view.padding = FakeViewPadding(right: inset);
+        await pumpApp(tester);
+
+        expect(tester.getRect(_bar).width, width);
+        expect(tester.getRect(_bar).right, 844);
+      });
+    }
+
+    testWidgets('are 88 wide in all beside a camera at the left', (tester) async {
+      setWindow(tester, _tablet);
+      tester.view.padding = const FakeViewPadding(left: 83);
+      await pumpApp(tester);
+
+      expect(tester.getRect(_bar), const Rect.fromLTWH(0, 0, 88, 820));
+      expect(tester.getRect(_title('Library')).left, 88 + 24);
+    });
+
+    for (final inset in const [30.0, 83.0]) {
+      testWidgets('leave the halves of the library to meet in the middle, inset $inset', (
+        tester,
+      ) async {
+        // Wide enough for halves, tall enough for the rail.
+        setWindow(tester, const Size(1000, 750));
+        tester.view.padding = FakeViewPadding(left: inset);
+        tester.view.viewPadding = FakeViewPadding(left: inset);
+        await pumpApp(
+          tester,
+          library: FakeLibraryRepository([
+            libraryBook(1, openedAt: DateTime(2026)),
+            libraryBook(2),
+          ]),
+        );
+
+        expect(tester.getRect(find.text('Other books')).left, 500 + 28);
+      });
+    }
 
     for (final size in [const Size(320, 568), _duoClosed, _tablet]) {
       testWidgets('fit long labels in large text at ${size.width}x${size.height}', (tester) async {

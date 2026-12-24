@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
 
 import 'package:flutter/widgets.dart';
@@ -25,6 +26,18 @@ enum TabsPlace { bottom, rightEdge, leftRail }
 
 /// The width of the tabs where they stand at a side, without the window's inset there.
 const double sideTabsWidth = 88;
+
+/// From this inset at a side on, the tabs stand within it: the folding iPhone keeps its clock and
+/// camera at the top and bottom of that edge and leaves the middle free. Phones sideways have
+/// about 60, with the camera in the middle.
+const double _roomyInset = 80;
+
+/// Whether tabs at a side whose inset is [inset] stand within that inset.
+bool tabsShareInset(double inset) => inset >= _roomyInset;
+
+/// The whole width of the tabs at a side of the window whose inset is [inset].
+double sideStripWidth(double inset) =>
+    tabsShareInset(inset) ? math.max(sideTabsWidth, inset) : sideTabsWidth + inset;
 
 const double _columnsMinWidth = 1100;
 const double _columnsMinHeight = 700;
