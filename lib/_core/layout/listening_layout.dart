@@ -23,6 +23,9 @@ enum ControlsPlace { bottom, rightEdge }
 /// Where the app's tabs stand.
 enum TabsPlace { bottom, rightEdge, leftRail }
 
+/// The width of the tabs where they stand at a side, without the window's inset there.
+const double sideTabsWidth = 88;
+
 const double _columnsMinWidth = 1100;
 const double _columnsMinHeight = 700;
 const double _paneMinWidth = 800;

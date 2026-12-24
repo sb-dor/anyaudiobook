@@ -17,8 +17,6 @@ class HomeTabs extends StatelessWidget {
     super.key,
   });
 
-  static const double _sideWidth = 88;
-
   final TabsPlace place;
   final HomeTab selected;
   final ValueChanged<HomeTab> onSelected;
@@ -60,7 +58,7 @@ class HomeTabs extends StatelessWidget {
         color: colors.surface,
         shape: place == TabsPlace.rightEdge ? Border(left: line) : Border(right: line),
         child: SizedBox(
-          width: _sideWidth + (place == TabsPlace.rightEdge ? inset.right : inset.left),
+          width: sideTabsWidth + (place == TabsPlace.rightEdge ? inset.right : inset.left),
           // Scrolls in a window too low for the three of them.
           child: SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(

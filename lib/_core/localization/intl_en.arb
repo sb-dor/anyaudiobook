@@ -105,8 +105,12 @@
   "selected": "Selected",
   "ofSeparator": "of",
   "libraryAddBook": "Add a book",
-  "libraryEmptyTitle": "Open a book from this phone",
-  "libraryEmptyText": "PDF, EPUB, FB2, DOCX or TXT. The book stays on this phone, and so do your notes and your place in it.",
+  "libraryEmptyTitlePhone": "Open a book from this phone",
+  "libraryEmptyTitleTablet": "Open a book from this tablet",
+  "libraryEmptyTitleMac": "Open a book from this Mac",
+  "libraryEmptyTextPhone": "PDF, EPUB, FB2, DOCX or TXT. The book stays on this phone, and so do your notes and your place in it.",
+  "libraryEmptyTextTablet": "PDF, EPUB, FB2, DOCX or TXT. The book stays on this tablet, and so do your notes and your place in it.",
+  "libraryEmptyTextMac": "PDF, EPUB, FB2, DOCX or TXT. The book stays on this Mac, and so do your notes and your place in it.",
   "libraryChooseFile": "Choose a file",
   "libraryAllBooks": "All books",
   "libraryOtherBooks": "Other books",
@@ -144,6 +148,7 @@
   "problemNoTextTitle": "There is no text in this book",
   "problemNoTextText": "There is nothing in it for a voice to read. Look for another copy of the book.",
   "problemGeneralText": "The book could not be added.",
+  "bookNotSaved": "The book was not saved: something went wrong. Try again.",
   "chooseAnotherFile": "Choose another file",
   "listeningNotReady": "Listening is not ready yet."
 }

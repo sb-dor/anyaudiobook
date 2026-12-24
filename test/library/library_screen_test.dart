@@ -3,9 +3,12 @@ import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
 import 'package:anyaudiobook/library/widgets/continue_card.dart';
 import 'package:anyaudiobook/library/widgets/library_screen.dart';
 import 'package:anyaudiobook/listening/widgets/listening_screen.dart';
+import 'package:anyaudiobook/settings/models/app_settings.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:ui/ui.dart' show AppColors, BookCover;
 
 import '../helpers/fake_library.dart';
 import '../helpers/pump_app.dart';
@@ -42,6 +45,129 @@ void main() {
 
     expect(find.text('Open a book from this phone'), findsOneWidget);
     expect(find.text('Choose a file'), findsOneWidget);
+  });
+
+  const flatFold = DisplayFeature(
+    bounds: Rect.fromLTWH(336, 0, 0, 841),
+    type: DisplayFeatureType.fold,
+    state: DisplayFeatureState.postureFlat,
+  );
+  for (final (what, platform, size, features, device, russian) in const [
+    ('an Android phone', TargetPlatform.android, _phone, <DisplayFeature>[], 'phone', 'телефона'),
+    (
+      'an unfolded Android phone',
+      TargetPlatform.android,
+      Size(673, 841),
+      <DisplayFeature>[flatFold],
+      'phone',
+      'телефона',
+    ),
+    (
+      'an Android tablet',
+      TargetPlatform.android,
+      Size(800, 1280),
+      <DisplayFeature>[],
+      'tablet',
+      'планшета',
+    ),
+    (
+      'an unfolded iPhone',
+      TargetPlatform.iOS,
+      Size(951, 669),
+      <DisplayFeature>[],
+      'phone',
+      'телефона',
+    ),
+    ('an iPad', TargetPlatform.iOS, Size(744, 1133), <DisplayFeature>[], 'tablet', 'планшета'),
+    ('a Mac', TargetPlatform.macOS, Size(1280, 800), <DisplayFeature>[], 'Mac', 'Mac'),
+  ]) {
+    testWidgets('an empty library on $what speaks of this $device', (tester) async {
+      debugDefaultTargetPlatformOverride = platform;
+      // In a finally: the binding checks at the end of the test that nothing is left overridden.
+      try {
+        setWindow(tester, size);
+        tester.view.displayFeatures = features;
+        await pumpApp(tester);
+        expect(find.text('Open a book from this $device'), findsOneWidget);
+        expect(find.textContaining('stays on this $device,'), findsOneWidget);
+
+        tester.platformDispatcher.localesTestValue = const <Locale>[Locale('ru')];
+        addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('с этого $russian'), findsOneWidget);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  }
+
+  testWidgets('unfolded, the title and the card start in line', (tester) async {
+    setWindow(tester, const Size(951, 669));
+    await pumpApp(tester, library: _fiveBooks());
+
+    final title = find.descendant(of: find.byType(LibraryScreen), matching: find.text('Library'));
+    expect(tester.getRect(title).left, 32);
+    expect(tester.getRect(find.byType(ContinueCard)).left, 32);
+  });
+
+  testWidgets('unfolded, the other books are headed on the row of the button that adds', (
+    tester,
+  ) async {
+    setWindow(tester, const Size(951, 669));
+    await pumpApp(tester, library: _fiveBooks());
+
+    expect(
+      tester.getCenter(find.text('Other books')).dy,
+      tester.getCenter(find.byTooltip('Add a book')).dy,
+    );
+  });
+
+  for (final (size, coverWidth) in const [(Size(951, 669), 152.0), (Size(1280, 800), 168.0)]) {
+    testWidgets('at ${size.width} Continue is level with the foot of the cover', (tester) async {
+      setWindow(tester, size);
+      // Few words: the test font is much wider than the app's.
+      final book = libraryBook(1, title: 'Emma', currentQuote: 'Yes.', openedAt: DateTime(2026));
+      await pumpApp(tester, library: FakeLibraryRepository([book]));
+
+      final card = find.byType(ContinueCard);
+      final cover = tester.getRect(find.descendant(of: card, matching: find.byType(BookCover)));
+      final button = tester.getRect(find.descendant(of: card, matching: find.byType(FilledButton)));
+      expect(cover.width, coverWidth);
+      expect(button.bottom, cover.bottom);
+    });
+  }
+
+  for (final theme in [ThemeChoice.light, ThemeChoice.dark]) {
+    testWidgets('on a wide window the button that adds is filled, ${theme.name}', (tester) async {
+      setWindow(tester, const Size(1180, 820));
+      await pumpApp(
+        tester,
+        library: _fiveBooks(),
+        settings: const AppSettings.defaults().copyWith(theme: theme),
+      );
+
+      final button = find.ancestor(
+        of: find.text('Add a book'),
+        matching: find.byType(OutlinedButton),
+      );
+      final material = tester.widget<Material>(
+        find.descendant(of: button, matching: find.byType(Material)),
+      );
+      final colors = theme == ThemeChoice.dark ? AppColors.dark : AppColors.light;
+      expect(material.color, colors.surface);
+    });
+  }
+
+  testWidgets('two taps on a book in one frame open it once', (tester) async {
+    setWindow(tester, _phone);
+    await pumpApp(tester, library: FakeLibraryRepository([libraryBook(2)]));
+
+    await tester.tap(find.text('Treasure Island').last);
+    await tester.tap(find.text('Treasure Island').last);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(ListeningScreen), findsOneWidget);
   });
 
   testWidgets('the Continue card shows the sentence the book stopped at', (tester) async {

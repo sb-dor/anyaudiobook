@@ -12,12 +12,16 @@ import 'fake_book_adding.dart';
 import 'fake_library.dart';
 import 'fake_preferences.dart';
 
-/// Gives the test window a size in logical pixels.
+/// Gives the test window a size in logical pixels, on a screen of the same size.
 void setWindow(WidgetTester tester, Size size) {
   tester.view
     ..devicePixelRatio = 1
     ..physicalSize = size;
+  tester.view.display
+    ..devicePixelRatio = 1
+    ..size = size;
   addTearDown(tester.view.reset);
+  addTearDown(tester.view.display.reset);
 }
 
 /// Starts the whole app over in-memory preferences that hold [settings].

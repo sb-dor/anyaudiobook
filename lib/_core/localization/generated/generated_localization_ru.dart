@@ -325,11 +325,25 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
   String get libraryAddBook => 'Добавить книгу';
 
   @override
-  String get libraryEmptyTitle => 'Откройте книгу с этого телефона';
+  String get libraryEmptyTitlePhone => 'Откройте книгу с этого телефона';
 
   @override
-  String get libraryEmptyText =>
+  String get libraryEmptyTitleTablet => 'Откройте книгу с этого планшета';
+
+  @override
+  String get libraryEmptyTitleMac => 'Откройте книгу с этого Mac';
+
+  @override
+  String get libraryEmptyTextPhone =>
       'PDF, EPUB, FB2, DOCX или TXT. Книга остаётся на этом телефоне, как и ваши заметки и место, где вы остановились.';
+
+  @override
+  String get libraryEmptyTextTablet =>
+      'PDF, EPUB, FB2, DOCX или TXT. Книга остаётся на этом планшете, как и ваши заметки и место, где вы остановились.';
+
+  @override
+  String get libraryEmptyTextMac =>
+      'PDF, EPUB, FB2, DOCX или TXT. Книга остаётся на этом Mac, как и ваши заметки и место, где вы остановились.';
 
   @override
   String get libraryChooseFile => 'Выбрать файл';
@@ -442,6 +456,9 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
 
   @override
   String get problemGeneralText => 'Не удалось добавить книгу.';
+
+  @override
+  String get bookNotSaved => 'Книга не сохранена: что-то пошло не так. Попробуйте ещё раз.';
 
   @override
   String get chooseAnotherFile => 'Выбрать другой файл';

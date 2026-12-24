@@ -105,8 +105,12 @@
   "selected": "Выбрано",
   "ofSeparator": "из",
   "libraryAddBook": "Добавить книгу",
-  "libraryEmptyTitle": "Откройте книгу с этого телефона",
-  "libraryEmptyText": "PDF, EPUB, FB2, DOCX или TXT. Книга остаётся на этом телефоне, как и ваши заметки и место, где вы остановились.",
+  "libraryEmptyTitlePhone": "Откройте книгу с этого телефона",
+  "libraryEmptyTitleTablet": "Откройте книгу с этого планшета",
+  "libraryEmptyTitleMac": "Откройте книгу с этого Mac",
+  "libraryEmptyTextPhone": "PDF, EPUB, FB2, DOCX или TXT. Книга остаётся на этом телефоне, как и ваши заметки и место, где вы остановились.",
+  "libraryEmptyTextTablet": "PDF, EPUB, FB2, DOCX или TXT. Книга остаётся на этом планшете, как и ваши заметки и место, где вы остановились.",
+  "libraryEmptyTextMac": "PDF, EPUB, FB2, DOCX или TXT. Книга остаётся на этом Mac, как и ваши заметки и место, где вы остановились.",
   "libraryChooseFile": "Выбрать файл",
   "libraryAllBooks": "Все книги",
   "libraryOtherBooks": "Другие книги",
@@ -141,6 +145,7 @@
   "problemNoTextTitle": "В этой книге нет текста",
   "problemNoTextText": "Голосу здесь нечего читать. Найдите другую копию книги.",
   "problemGeneralText": "Не удалось добавить книгу.",
+  "bookNotSaved": "Книга не сохранена: что-то пошло не так. Попробуйте ещё раз.",
   "chooseAnotherFile": "Выбрать другой файл",
   "listeningNotReady": "Прослушивание пока не готово."
 }

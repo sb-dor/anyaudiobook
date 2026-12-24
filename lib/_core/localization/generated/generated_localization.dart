@@ -719,17 +719,41 @@ abstract class GeneratedLocalization {
   /// **'Add a book'**
   String get libraryAddBook;
 
-  /// No description provided for @libraryEmptyTitle.
+  /// No description provided for @libraryEmptyTitlePhone.
   ///
   /// In en, this message translates to:
   /// **'Open a book from this phone'**
-  String get libraryEmptyTitle;
+  String get libraryEmptyTitlePhone;
 
-  /// No description provided for @libraryEmptyText.
+  /// No description provided for @libraryEmptyTitleTablet.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a book from this tablet'**
+  String get libraryEmptyTitleTablet;
+
+  /// No description provided for @libraryEmptyTitleMac.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a book from this Mac'**
+  String get libraryEmptyTitleMac;
+
+  /// No description provided for @libraryEmptyTextPhone.
   ///
   /// In en, this message translates to:
   /// **'PDF, EPUB, FB2, DOCX or TXT. The book stays on this phone, and so do your notes and your place in it.'**
-  String get libraryEmptyText;
+  String get libraryEmptyTextPhone;
+
+  /// No description provided for @libraryEmptyTextTablet.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF, EPUB, FB2, DOCX or TXT. The book stays on this tablet, and so do your notes and your place in it.'**
+  String get libraryEmptyTextTablet;
+
+  /// No description provided for @libraryEmptyTextMac.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF, EPUB, FB2, DOCX or TXT. The book stays on this Mac, and so do your notes and your place in it.'**
+  String get libraryEmptyTextMac;
 
   /// No description provided for @libraryChooseFile.
   ///
@@ -934,6 +958,12 @@ abstract class GeneratedLocalization {
   /// In en, this message translates to:
   /// **'The book could not be added.'**
   String get problemGeneralText;
+
+  /// No description provided for @bookNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The book was not saved: something went wrong. Try again.'**
+  String get bookNotSaved;
 
   /// No description provided for @chooseAnotherFile.
   ///

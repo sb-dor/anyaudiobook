@@ -7,11 +7,18 @@ enum _Variant { primary, secondary, icon }
 class UiButton extends StatelessWidget {
   /// The main action of a screen, filled with ink. Yellow is left to the voice.
   const UiButton.primary({required this.label, required this.onPressed, this.icon, super.key})
-    : _variant = _Variant.primary;
+    : _variant = _Variant.primary,
+      filled = false;
 
-  /// A second action, outlined.
-  const UiButton.secondary({required this.label, required this.onPressed, this.icon, super.key})
-    : _variant = _Variant.secondary;
+  /// A second action, outlined; [filled] with the colour of a surface, where it stands alone on
+  /// the background.
+  const UiButton.secondary({
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.filled = false,
+    super.key,
+  }) : _variant = _Variant.secondary;
 
   /// An icon alone; [label] is what a screen reader says and the tooltip shows.
   const UiButton.icon({
@@ -19,7 +26,8 @@ class UiButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     super.key,
-  }) : _variant = _Variant.icon;
+  }) : _variant = _Variant.icon,
+       filled = false;
 
   final String label;
 
@@ -27,6 +35,9 @@ class UiButton extends StatelessWidget {
   final VoidCallback? onPressed;
 
   final IconData? icon;
+
+  /// Whether a secondary button has a fill.
+  final bool filled;
 
   final _Variant _variant;
 
@@ -56,6 +67,7 @@ class UiButton extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               textStyle: text?.copyWith(fontSize: 15),
             ).copyWith(
+              backgroundColor: filled ? WidgetStatePropertyAll<Color>(colors.surface) : null,
               foregroundColor: WidgetStateProperty.resolveWith(
                 (states) => states.contains(WidgetState.disabled) ? null : colors.ink,
               ),

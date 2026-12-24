@@ -74,40 +74,61 @@ class LibraryScreen extends StatelessWidget {
   }
 }
 
-void _open(BuildContext context, LibraryBook book, {bool play = false}) =>
-    AppNavigator.rootOf(context)?.change((pages) => [...pages, ListeningPage(book.id, play: play)]);
+void _open(BuildContext context, LibraryBook book, {bool play = false}) {
+  final page = ListeningPage(book.id, play: play);
+  // As AppNavigator.push has it, on the root navigator: two taps in one frame open one page.
+  AppNavigator.rootOf(context)?.change(
+    (pages) => [
+      for (final other in pages)
+        if (other != page) other,
+      page,
+    ],
+  );
+}
 
 /// The title of the screen with what stands at its right.
 class _Header extends StatelessWidget {
-  const _Header({required this.title, this.action, this.large = false});
+  const _Header({
+    required this.title,
+    this.action,
+    this.large = false,
+    this.small = false,
+    this.padding = const EdgeInsets.fromLTRB(24, 12, 12, 8),
+  });
 
   final String title;
   final Widget? action;
   final bool large;
 
+  /// A heading over a group of books rather than the title of the screen.
+  final bool small;
+  final EdgeInsets padding;
+
   @override
   Widget build(BuildContext context) => ConstrainedBox(
     constraints: const BoxConstraints(minHeight: 72),
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(24, 12, 12, 8),
+      padding: padding,
       child: Row(
         // Both shrink when they must; the action stays at the edge when they need not.
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         spacing: 12,
         children: <Widget>[
           Flexible(
-            child: Semantics(
-              header: true,
-              child: Text(
-                title,
-                style: TextStyle(
-                  fontSize: large ? 34 : 30,
-                  height: 1.15,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -.3,
-                ),
-              ),
-            ),
+            child: small
+                ? _Heading(title)
+                : Semantics(
+                    header: true,
+                    child: Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: large ? 34 : 30,
+                        height: 1.15,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -.3,
+                      ),
+                    ),
+                  ),
           ),
           ?action,
         ],
@@ -226,6 +247,7 @@ class _Grid extends StatelessWidget {
             large: true,
             action: Flexible(
               child: UiButton.secondary(
+                filled: true,
                 label: localization.libraryAddBook,
                 icon: Icons.add,
                 onPressed: onAdd,
@@ -297,7 +319,7 @@ class _Halves extends StatelessWidget {
     final window = MediaQuery.sizeOf(context).width;
     // A rail at the left takes its width from the content, so the middle is measured from there.
     final start = context.listeningLayout.tabs == TabsPlace.leftRail
-        ? 88 + MediaQuery.viewPaddingOf(context).left
+        ? sideTabsWidth + MediaQuery.viewPaddingOf(context).left
         : MediaQuery.viewPaddingOf(context).left;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -307,7 +329,11 @@ class _Halves extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              _Header(title: localization.libraryTitle),
+              _Header(
+                title: localization.libraryTitle,
+                // In line with the card below.
+                padding: const EdgeInsets.fromLTRB(32, 12, 28, 8),
+              ),
               if (current != null)
                 Expanded(
                   child: SingleChildScrollView(
@@ -327,24 +353,19 @@ class _Halves extends StatelessWidget {
           child: Column(
             children: <Widget>[
               _Header(
-                title: '',
+                title: others.isEmpty
+                    ? ''
+                    : current == null
+                    ? localization.libraryAllBooks
+                    : localization.libraryOtherBooks,
+                small: true,
+                padding: const EdgeInsets.fromLTRB(28, 12, 12, 8),
                 action: _AddIcon(onAdd: onAdd),
               ),
               Expanded(
                 child: CustomScrollView(
                   key: const PageStorageKey<String>('library-halves'),
                   slivers: <Widget>[
-                    if (others.isNotEmpty)
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(28, 0, 24, 16),
-                        sliver: SliverToBoxAdapter(
-                          child: _Heading(
-                            current == null
-                                ? localization.libraryAllBooks
-                                : localization.libraryOtherBooks,
-                          ),
-                        ),
-                      ),
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(28, 0, 24, 24),
                       sliver: LibraryBookGrid(

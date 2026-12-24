@@ -1,3 +1,4 @@
+import 'package:anyaudiobook/_core/layout/device_kind.dart';
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/ui.dart' show AppColorsContext, UiButton;
@@ -19,6 +20,14 @@ class EmptyLibrary extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final localization = Localization.of(context);
+    final (emptyTitle, emptyText) = switch (deviceKindOf(context)) {
+      DeviceKind.phone => (localization.libraryEmptyTitlePhone, localization.libraryEmptyTextPhone),
+      DeviceKind.tablet => (
+        localization.libraryEmptyTitleTablet,
+        localization.libraryEmptyTextTablet,
+      ),
+      DeviceKind.mac => (localization.libraryEmptyTitleMac, localization.libraryEmptyTextMac),
+    };
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -63,7 +72,7 @@ class EmptyLibrary extends StatelessWidget {
                           Semantics(
                             header: true,
                             child: Text(
-                              localization.libraryEmptyTitle,
+                              emptyTitle,
                               style: const TextStyle(
                                 fontSize: 24,
                                 height: 1.2,
@@ -72,7 +81,7 @@ class EmptyLibrary extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            localization.libraryEmptyText,
+                            emptyText,
                             style: TextStyle(fontSize: 16, height: 1.5, color: colors.muted),
                           ),
                         ],
