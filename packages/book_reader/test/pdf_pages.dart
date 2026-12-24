@@ -29,10 +29,13 @@ PdfLine folio(String text) => line(text, 504, left: 178, width: 6, height: 6.1);
 PdfLine heading(String text, {double top = 80}) =>
     line(text, top, left: 110, width: 140, height: 15);
 
-/// A full page of its own words, none like those of another page.
-List<PdfLine> prose(int page, {double top = 150}) => <PdfLine>[
+/// A full page of its own words, none like those of another page. [end] closes its last line.
+List<PdfLine> prose(int page, {double top = 150, String end = ''}) => <PdfLine>[
   for (final (index, word) in const ['alpha', 'bravo', 'delta', 'gamma', 'omega'].indexed)
-    line('the $word of leaf ${String.fromCharCode(0x61 + page)} runs on', top + index * pitch),
+    line(
+      'the $word of leaf ${String.fromCharCode(0x61 + page)} runs on${index == 4 ? end : ''}',
+      top + index * pitch,
+    ),
 ];
 
 /// The paragraphs of the whole book made of [pages].
