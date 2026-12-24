@@ -48,13 +48,15 @@ class PageFrame extends StatelessWidget {
                 ),
               ),
             Expanded(
-              child: CustomScrollView(
-                slivers: <Widget>[
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: _maxWidth),
+              // The width is bounded outside the scroll view: the height of the content is asked
+              // at the width the scroll view has, and would come out short at a narrower one.
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: _maxWidth),
+                  child: CustomScrollView(
+                    slivers: <Widget>[
+                      SliverFillRemaining(
+                        hasScrollBody: false,
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
                           child: Column(
@@ -73,9 +75,9 @@ class PageFrame extends StatelessWidget {
                           ),
                         ),
                       ),
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ],

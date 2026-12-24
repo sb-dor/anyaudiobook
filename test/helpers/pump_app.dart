@@ -4,8 +4,8 @@ import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
 import 'package:anyaudiobook/settings/data/settings_repository.dart';
 import 'package:anyaudiobook/settings/models/app_settings.dart';
 import 'package:bloc_concurrency/bloc_concurrency.dart';
-import 'package:flutter_bloc/flutter_bloc.dart' show Bloc;
 import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart' show Bloc;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_book_adding.dart';
