@@ -57,7 +57,8 @@ BookFormat bookFormat(Uint8List head, String extension) {
     return BookFormat.fb2;
   }
   return switch (suffix) {
-    'txt' || 'text' when !_isBinary(sniffed) => BookFormat.txt,
+    // A file with no ending, or the one a phone gives to what it has no type for, may be text.
+    'txt' || 'text' || '' || 'bin' when !_isBinary(sniffed) => BookFormat.txt,
     'epub' => BookFormat.epub,
     'fb2' => BookFormat.fb2,
     'docx' => BookFormat.docx,

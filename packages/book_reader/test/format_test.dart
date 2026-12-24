@@ -101,6 +101,23 @@ void main() {
       );
     });
 
+    test('takes what is not binary for text where there is no ending, or only .bin', () {
+      final text = utf8Bytes('Call me Ishmael.\n');
+      expect(bookFormat(text, ''), BookFormat.txt);
+      expect(bookFormat(text, '.bin'), BookFormat.txt);
+      // The content still decides first, and what is binary stays unknown.
+      expect(bookFormat(utf8Bytes('%PDF-1.7\n...'), ''), BookFormat.pdf);
+      expect(bookFormat(utf8Bytes(fb2('<section/>')), '.bin'), BookFormat.fb2);
+      final random = Uint8List.fromList(List.generate(500, (i) => (i * 131 + 7) % 256));
+      for (final extension in ['', '.bin']) {
+        expect(() => bookFormat(random, extension), throwsProblem(BookProblem.unknownKind));
+        expect(
+          () => bookFormat(utf8Bytes(r'{\rtf1\ansi Hello}'), extension),
+          throwsProblem(BookProblem.unknownKind),
+        );
+      }
+    });
+
     test('never takes an old Word file or RTF for text', () {
       final doc = Uint8List(200)..setAll(0, [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]);
       for (final extension in ['doc', 'docx', 'txt']) {
