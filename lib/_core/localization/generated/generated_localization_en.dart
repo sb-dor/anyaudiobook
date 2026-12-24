@@ -502,6 +502,113 @@ class GeneratedLocalizationEn extends GeneratedLocalization {
   String get listeningPreviousSentence => 'Previous sentence';
 
   @override
+  String get listeningNextParagraph => 'Next paragraph';
+
+  @override
+  String get listeningPreviousParagraph => 'Previous paragraph';
+
+  @override
+  String get listeningSentence => 'Sentence';
+
+  @override
+  String get listeningParagraph => 'Paragraph';
+
+  @override
+  String get listeningPreparing => 'Getting the voice ready';
+
+  @override
+  String get listeningSpeed => 'Speed';
+
+  @override
+  String get listeningSpeedLabel => 'Reading speed';
+
+  @override
+  String listeningSpeedValue(double speed) {
+    final intl.NumberFormat speedNumberFormat = intl.NumberFormat.decimalPattern(localeName);
+    final String speedString = speedNumberFormat.format(speed);
+
+    return '$speedString×';
+  }
+
+  @override
+  String get listeningTimer => 'Timer';
+
+  @override
+  String get listeningLook => 'Text size and theme';
+
+  @override
+  String listeningMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String listeningMinutesLeft(int minutes) {
+    return '$minutes min left';
+  }
+
+  @override
+  String get listeningBackToVoice => 'Back to the voice';
+
+  @override
+  String get listeningFailed =>
+      'Several sentences in a row could not be read aloud, so the voice has paused. Press Play to try again.';
+
+  @override
+  String listeningIsReading(String voice) {
+    return '$voice is reading';
+  }
+
+  @override
+  String get listeningOnPause => 'Paused';
+
+  @override
+  String get sleepTitle => 'Stop reading after';
+
+  @override
+  String sleepMinutes(int minutes) {
+    return '$minutes minutes';
+  }
+
+  @override
+  String get sleepHour => '1 hour';
+
+  @override
+  String get sleepChapter => 'This chapter';
+
+  @override
+  String get sleepOff => 'Off';
+
+  @override
+  String get sleepNote =>
+      'Your place is saved when it stops, so you can go back to where you dozed off.';
+
+  @override
+  String get sleepShortHour => '1 h';
+
+  @override
+  String get sleepShortChapter => 'Chapter';
+
+  @override
+  String get lookTheme => 'Theme';
+
+  @override
+  String get lookSystem => 'System';
+
+  @override
+  String get lookDay => 'Day';
+
+  @override
+  String get lookNight => 'Night';
+
+  @override
+  String get lookSize => 'Text size';
+
+  @override
+  String lookSizeOf(int step, int count) {
+    return 'Size $step of $count';
+  }
+
+  @override
   String get bookDetails => 'Book details';
 
   @override

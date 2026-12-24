@@ -25,10 +25,45 @@ ListeningBook listeningBook(
   place: place,
   chapters: <BookChapter>[
     for (var i = 0; i < chapters; i++)
-      BookChapter(title: 'Chapter ${i + 1}', firstSentence: i * 4, sentenceCount: 4),
+      BookChapter(
+        title: 'Chapter ${i + 1}',
+        titleSpoken: false,
+        firstSentence: i * 4,
+        sentenceCount: 4,
+      ),
   ],
   sentences: <BookSentence>[
     for (var i = 0; i < chapters * 4; i++) BookSentence(text: 'Sentence $i.', paragraph: i ~/ 2),
+  ],
+);
+
+/// A book of one chapter with the [paragraphs], each given by its sentences. With [titleSpoken] the
+/// first paragraph is the title.
+ListeningBook bookOf(
+  List<List<String>> paragraphs, {
+  int id = 1,
+  String chapter = 'Part 1',
+  bool titleSpoken = false,
+  String language = 'en',
+  int place = 0,
+}) => ListeningBook(
+  id: id,
+  title: 'Emma',
+  language: language,
+  voice: 0,
+  usesDefaultVoice: false,
+  place: place,
+  chapters: <BookChapter>[
+    BookChapter(
+      title: chapter,
+      titleSpoken: titleSpoken,
+      firstSentence: 0,
+      sentenceCount: paragraphs.fold(0, (count, paragraph) => count + paragraph.length),
+    ),
+  ],
+  sentences: <BookSentence>[
+    for (final (index, paragraph) in paragraphs.indexed)
+      for (final text in paragraph) BookSentence(text: text, paragraph: index),
   ],
 );
 

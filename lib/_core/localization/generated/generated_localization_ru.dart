@@ -497,6 +497,113 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
   String get listeningPreviousSentence => 'Предыдущее предложение';
 
   @override
+  String get listeningNextParagraph => 'Следующий абзац';
+
+  @override
+  String get listeningPreviousParagraph => 'Предыдущий абзац';
+
+  @override
+  String get listeningSentence => 'Фраза';
+
+  @override
+  String get listeningParagraph => 'Абзац';
+
+  @override
+  String get listeningPreparing => 'Голос готовится';
+
+  @override
+  String get listeningSpeed => 'Скорость';
+
+  @override
+  String get listeningSpeedLabel => 'Скорость чтения';
+
+  @override
+  String listeningSpeedValue(double speed) {
+    final intl.NumberFormat speedNumberFormat = intl.NumberFormat.decimalPattern(localeName);
+    final String speedString = speedNumberFormat.format(speed);
+
+    return '$speedString×';
+  }
+
+  @override
+  String get listeningTimer => 'Таймер';
+
+  @override
+  String get listeningLook => 'Размер текста и тема';
+
+  @override
+  String listeningMinutes(int minutes) {
+    return '$minutes мин';
+  }
+
+  @override
+  String listeningMinutesLeft(int minutes) {
+    return 'ещё $minutes мин';
+  }
+
+  @override
+  String get listeningBackToVoice => 'Вернуться к голосу';
+
+  @override
+  String get listeningFailed =>
+      'Несколько предложений подряд не удалось прочитать, поэтому голос остановился. Нажмите «Слушать», чтобы попробовать ещё раз.';
+
+  @override
+  String listeningIsReading(String voice) {
+    return 'Читает $voice';
+  }
+
+  @override
+  String get listeningOnPause => 'На паузе';
+
+  @override
+  String get sleepTitle => 'Остановить чтение';
+
+  @override
+  String sleepMinutes(int minutes) {
+    return 'Через $minutes минут';
+  }
+
+  @override
+  String get sleepHour => 'Через 1 час';
+
+  @override
+  String get sleepChapter => 'В конце главы';
+
+  @override
+  String get sleepOff => 'Выключить';
+
+  @override
+  String get sleepNote =>
+      'Когда чтение остановится, место сохранится: можно вернуться туда, где вы задремали.';
+
+  @override
+  String get sleepShortHour => '1 ч';
+
+  @override
+  String get sleepShortChapter => 'Глава';
+
+  @override
+  String get lookTheme => 'Тема';
+
+  @override
+  String get lookSystem => 'Как в системе';
+
+  @override
+  String get lookDay => 'День';
+
+  @override
+  String get lookNight => 'Ночь';
+
+  @override
+  String get lookSize => 'Размер текста';
+
+  @override
+  String lookSizeOf(int step, int count) {
+    return 'Размер $step из $count';
+  }
+
+  @override
   String get bookDetails => 'О книге';
 
   @override

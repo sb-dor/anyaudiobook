@@ -37,9 +37,9 @@ void main() {
     expect(
       [
         for (final chapter in book.chapters)
-          (chapter.title, chapter.firstSentence, chapter.sentenceCount),
+          (chapter.title, chapter.titleSpoken, chapter.firstSentence, chapter.sentenceCount),
       ],
-      [('One', 0, 1), ('Two', 1, 1), ('Three', 2, 1)],
+      [('One', true, 0, 1), ('Two', true, 1, 1), ('Three', true, 2, 1)],
     );
     expect((await row(id)).openedAt, now);
   });

@@ -39,6 +39,7 @@ final class ListeningRepositoryImpl implements IListeningRepository {
             .map(
               (chapter) => BookChapter(
                 title: chapter.title,
+                titleSpoken: chapter.titleSpoken,
                 firstSentence: chapter.firstSentence,
                 sentenceCount: chapter.sentenceCount,
               ),

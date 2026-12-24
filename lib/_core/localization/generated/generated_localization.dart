@@ -1037,6 +1037,186 @@ abstract class GeneratedLocalization {
   /// **'Previous sentence'**
   String get listeningPreviousSentence;
 
+  /// No description provided for @listeningNextParagraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Next paragraph'**
+  String get listeningNextParagraph;
+
+  /// No description provided for @listeningPreviousParagraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous paragraph'**
+  String get listeningPreviousParagraph;
+
+  /// No description provided for @listeningSentence.
+  ///
+  /// In en, this message translates to:
+  /// **'Sentence'**
+  String get listeningSentence;
+
+  /// No description provided for @listeningParagraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Paragraph'**
+  String get listeningParagraph;
+
+  /// No description provided for @listeningPreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting the voice ready'**
+  String get listeningPreparing;
+
+  /// No description provided for @listeningSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed'**
+  String get listeningSpeed;
+
+  /// No description provided for @listeningSpeedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading speed'**
+  String get listeningSpeedLabel;
+
+  /// No description provided for @listeningSpeedValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{speed}×'**
+  String listeningSpeedValue(double speed);
+
+  /// No description provided for @listeningTimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Timer'**
+  String get listeningTimer;
+
+  /// No description provided for @listeningLook.
+  ///
+  /// In en, this message translates to:
+  /// **'Text size and theme'**
+  String get listeningLook;
+
+  /// No description provided for @listeningMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String listeningMinutes(int minutes);
+
+  /// No description provided for @listeningMinutesLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min left'**
+  String listeningMinutesLeft(int minutes);
+
+  /// No description provided for @listeningBackToVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the voice'**
+  String get listeningBackToVoice;
+
+  /// No description provided for @listeningFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Several sentences in a row could not be read aloud, so the voice has paused. Press Play to try again.'**
+  String get listeningFailed;
+
+  /// No description provided for @listeningIsReading.
+  ///
+  /// In en, this message translates to:
+  /// **'{voice} is reading'**
+  String listeningIsReading(String voice);
+
+  /// No description provided for @listeningOnPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get listeningOnPause;
+
+  /// No description provided for @sleepTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop reading after'**
+  String get sleepTitle;
+
+  /// No description provided for @sleepMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} minutes'**
+  String sleepMinutes(int minutes);
+
+  /// No description provided for @sleepHour.
+  ///
+  /// In en, this message translates to:
+  /// **'1 hour'**
+  String get sleepHour;
+
+  /// No description provided for @sleepChapter.
+  ///
+  /// In en, this message translates to:
+  /// **'This chapter'**
+  String get sleepChapter;
+
+  /// No description provided for @sleepOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get sleepOff;
+
+  /// No description provided for @sleepNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Your place is saved when it stops, so you can go back to where you dozed off.'**
+  String get sleepNote;
+
+  /// No description provided for @sleepShortHour.
+  ///
+  /// In en, this message translates to:
+  /// **'1 h'**
+  String get sleepShortHour;
+
+  /// No description provided for @sleepShortChapter.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapter'**
+  String get sleepShortChapter;
+
+  /// No description provided for @lookTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get lookTheme;
+
+  /// No description provided for @lookSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get lookSystem;
+
+  /// No description provided for @lookDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Day'**
+  String get lookDay;
+
+  /// No description provided for @lookNight.
+  ///
+  /// In en, this message translates to:
+  /// **'Night'**
+  String get lookNight;
+
+  /// No description provided for @lookSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Text size'**
+  String get lookSize;
+
+  /// No description provided for @lookSizeOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Size {step} of {count}'**
+  String lookSizeOf(int step, int count);
+
   /// No description provided for @bookDetails.
   ///
   /// In en, this message translates to:

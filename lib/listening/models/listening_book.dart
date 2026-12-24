@@ -121,11 +121,17 @@ final class ListeningBook {
 final class BookChapter {
   const BookChapter({
     required this.title,
+    required this.titleSpoken,
     required this.firstSentence,
     required this.sentenceCount,
   });
 
   final String title;
+
+  /// Whether [title] is read aloud: it is then the first sentence of the chapter. A title the app
+  /// made up is only shown.
+  final bool titleSpoken;
+
   final int firstSentence;
   final int sentenceCount;
 

@@ -10,8 +10,8 @@ ListeningBook _book() => ListeningBook(
   usesDefaultVoice: false,
   place: 0,
   chapters: const <BookChapter>[
-    BookChapter(title: 'One', firstSentence: 0, sentenceCount: 7),
-    BookChapter(title: 'Two', firstSentence: 7, sentenceCount: 5),
+    BookChapter(title: 'One', titleSpoken: false, firstSentence: 0, sentenceCount: 7),
+    BookChapter(title: 'Two', titleSpoken: false, firstSentence: 7, sentenceCount: 5),
   ],
   sentences: <BookSentence>[
     for (var i = 0; i < 12; i++)
@@ -61,9 +61,9 @@ void main() {
       usesDefaultVoice: true,
       place: 0,
       chapters: const <BookChapter>[
-        BookChapter(title: 'Empty', firstSentence: 0, sentenceCount: 0),
-        BookChapter(title: 'One', firstSentence: 0, sentenceCount: 1),
-        BookChapter(title: 'Empty too', firstSentence: 1, sentenceCount: 0),
+        BookChapter(title: 'Empty', titleSpoken: false, firstSentence: 0, sentenceCount: 0),
+        BookChapter(title: 'One', titleSpoken: false, firstSentence: 0, sentenceCount: 1),
+        BookChapter(title: 'Empty too', titleSpoken: false, firstSentence: 1, sentenceCount: 0),
       ],
       sentences: const <BookSentence>[BookSentence(text: 'Hi.', paragraph: 0)],
     );
