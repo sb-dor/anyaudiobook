@@ -86,6 +86,7 @@ class FakeAudioOutput implements IAudioOutput {
 
   @override
   Future<void> add(int sentence, SpokenAudio audio) async {
+    await null; // never from within the call
     if (addError case final error?) {
       if (error is SpeechException && queue.isEmpty) _ranDry.add(null);
       throw error;
