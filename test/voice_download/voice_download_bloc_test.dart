@@ -119,12 +119,11 @@ void main() {
 
   test('removing stops the download, and nothing it still tells counts', () async {
     await add(const VoiceDownloadEvent.start());
-    final arrival = repository.arrival!;
-    arrival.add(1000);
+    repository.arrival!.add(1000);
     bloc.add(const VoiceDownloadEvent.remove());
     await settle();
 
-    expect(arrival.hasListener, isFalse);
+    expect(repository.listened, isFalse);
     expect(bloc.state.data, const VoicesOnDevice.missing());
   });
 
