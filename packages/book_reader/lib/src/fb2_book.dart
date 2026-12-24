@@ -30,21 +30,40 @@ RawBook readFb2(Uint8List bytes) {
   if (root == null) throw const BookProblemException(BookProblem.damaged);
 
   final info = root.child('description')?.child('title-info');
+  final title = info?.child('book-title')?.text;
+  final author = info?.child('author');
+  final (content, bodyTitles) = _content(page, root);
   return RawBook(
-    title: info?.child('book-title')?.text,
-    author: _author(info?.child('author')),
+    title: title,
+    author: _author(author),
     language: info?.child('lang')?.text,
-    chapters: _chapters(_content(page, root)),
+    chapters: _chapters(
+      content,
+      bodyTitles,
+      // The words of the book's name and of its author's.
+      _wordsOf(<String?>[
+        title,
+        for (final part in author?.children ?? const <MarkupNode>[])
+          if (part is MarkupElement) part.text,
+      ]),
+    ),
   );
 }
+
+final RegExp _word = RegExp(r'[\p{L}\p{N}]+', unicode: true);
+
+Set<String> _wordsOf(Iterable<String?> texts) => <String>{
+  for (final text in texts.nonNulls)
+    for (final match in _word.allMatches(text.toLowerCase())) match[0]!,
+};
 
 /// What a book holds besides its bodies.
 const Set<String> _notText = <String>{'description', 'binary', 'stylesheet'};
 
 /// All that the bodies of the book [root] hold, notes aside, in the order of the file. In a file
 /// that is not well formed a stray end tag closes a body, or the book itself, early: what then
-/// stands outside, in the [page], still belongs.
-List<MarkupNode> _content(MarkupElement page, MarkupElement root) {
+/// stands outside, in the [page], still belongs. With it, which of the nodes are titles of bodies.
+(List<MarkupNode>, Set<MarkupNode>) _content(MarkupElement page, MarkupElement root) {
   final beside = page.child('body')?.children ?? const <MarkupNode>[];
   final outer = <MarkupNode>[
     if (beside.contains(root))
@@ -53,7 +72,11 @@ List<MarkupNode> _content(MarkupElement page, MarkupElement root) {
     else
       ...root.children,
   ];
-  return <MarkupNode>[
+  final bodyTitles = <MarkupNode>{
+    for (final node in outer)
+      if (node case MarkupElement(name: 'body')) ...node.elements('title'),
+  };
+  final content = <MarkupNode>[
     for (final node in outer)
       if (node case MarkupElement(name: 'body'))
         if (_noteBodies.contains(node.attributes['name']?.toLowerCase()))
@@ -65,6 +88,7 @@ List<MarkupNode> _content(MarkupElement page, MarkupElement root) {
       else if (node case MarkupText(:final text) when text.trim().isNotEmpty)
         node,
   ];
+  return (content, bodyTitles);
 }
 
 Uint8List _unzip(Uint8List bytes) {
@@ -84,10 +108,17 @@ String? _author(MarkupElement? author) {
   return name.isEmpty ? author.child('nickname')?.text : name;
 }
 
-/// A chapter for each top section; with one section around them all, for each section in it.
-/// What stands before the first section is a chapter too, and what stands after a section is
-/// part of its chapter: all is read in the order of the file.
-List<RawChapter> _chapters(List<MarkupNode> content) {
+/// A chapter for each top section; with one section around them all, for that one and each
+/// section in it. What stands before the first section is a chapter too, and what stands after a
+/// section is part of its chapter: all is read in the order of the file.
+///
+/// The title of a body that says no more than [bookWords], the name of the book and its author,
+/// is left out. Any other opens the next chapter that has text.
+List<RawChapter> _chapters(
+  List<MarkupNode> content,
+  Set<MarkupNode> bodyTitles,
+  Set<String> bookWords,
+) {
   final sections = <MarkupElement>[
     for (final node in content)
       if (node case MarkupElement(name: 'section')) node,
@@ -97,35 +128,64 @@ List<RawChapter> _chapters(List<MarkupNode> content) {
     _ => null,
   };
 
-  // The title element and the text of each chapter; the first is what opens the book.
-  final chapters = <(MarkupElement?, BlockText)>[(null, BlockText(skip: _skip))];
+  // The title element and the text of each chapter, and the body titles that wait before it.
+  final chapters = <({MarkupElement? title, BlockText text, List<MarkupElement> before})>[];
+  var waiting = <MarkupElement>[];
+  void start(MarkupElement? title) {
+    chapters.add((title: title, text: BlockText(skip: _skip), before: waiting));
+    waiting = <MarkupElement>[];
+  }
+
   void walk(List<MarkupNode> nodes) {
     for (final child in nodes) {
       switch (child) {
-        case MarkupText():
-          chapters.last.$2.add(MarkupElement('p')..children.add(child));
+        case MarkupElement() when bodyTitles.contains(child):
+          final words = _wordsOf(titleLines(child, skip: _skip));
+          if (!bookWords.containsAll(words)) waiting.add(child);
         case MarkupElement(name: 'section') when identical(child, wrapper):
+          start(child.child('title'));
           walk(child.children);
         case MarkupElement(name: 'section'):
-          chapters.add((child.child('title'), BlockText(skip: _skip)..add(child)));
-        case MarkupElement():
-          chapters.last.$2.add(child);
-          if (child.name == 'title' && chapters.length == 1 && chapters.first.$1 == null) {
-            chapters.first = (child, chapters.first.$2);
-          }
+          start(child.child('title'));
+          chapters.last.text.add(child);
+        case MarkupText() || MarkupElement():
+          if (chapters.isEmpty || waiting.isNotEmpty) start(null);
+          chapters.last.text.add(
+            child is MarkupElement ? child : (MarkupElement('p')..children.add(child)),
+          );
       }
     }
   }
 
   walk(content);
-  return <RawChapter>[
-    for (final (title, text) in chapters)
+  if (waiting.isNotEmpty) start(null);
+
+  final openings = <String>[];
+  final result = <RawChapter>[];
+  for (final (:title, :text, :before) in chapters) {
+    openings.addAll(<String>[for (final element in before) ...titleLines(element, skip: _skip)]);
+    final heading = title == null ? const <String>[] : titleLines(title, skip: _skip);
+    final hasText = text.paragraphs.length > heading.length;
+    final opening = hasText ? <String>[...openings] : const <String>[];
+    if (hasText) openings.clear();
+    result.add(
       RawChapter(
-        title: title == null ? null : joinTitle(titleLines(title, skip: _skip)),
-        paragraphs: text.paragraphs,
-        headings: leadingHeadings(text.headings, 0, text.paragraphs.length),
+        title: title == null ? null : joinTitle(heading),
+        // The opening goes after the title's lines, so that they are still found at the start.
+        paragraphs: <String>[
+          ...text.paragraphs.take(heading.length),
+          ...opening,
+          ...text.paragraphs.skip(heading.length),
+        ],
+        headings: opening.isEmpty
+            ? leadingHeadings(text.headings, 0, text.paragraphs.length)
+            : heading.length,
       ),
-  ];
+    );
+  }
+  // Body titles with no text after them still are text.
+  if (openings.isNotEmpty) result.add(RawChapter(paragraphs: openings));
+  return result;
 }
 
 /// Pictures, and the marks that point to footnotes.

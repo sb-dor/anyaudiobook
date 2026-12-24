@@ -64,7 +64,7 @@ void main() {
           },
         ),
       );
-      expect(titles(book), ['One', 'Two', 'Part 3']);
+      expect(titles(book), ['One', 'Two', 'Part 1']);
       expect(sentencesOf(book.chapters[0]), ['One', 'First.']);
       expect(book.chapters.last.titleSpoken, isFalse);
     });

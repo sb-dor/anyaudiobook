@@ -86,22 +86,29 @@ BookText bookText(RawBook raw, {required String fileName}) {
   final title = _short(_clean(raw.title)) ?? _nameOf(fileName);
   final language = detectLanguage(sample.toString(), declared: raw.language);
   final part = language == 'ru' ? 'Часть' : 'Part';
-  final result = <ChapterText>[
-    for (final (index, (chapterTitle, paragraphs)) in chapters.indexed)
+  // A made-up name counts the chapters that need one; the first of the book takes the book's.
+  var unnamed = 0;
+  final result = <ChapterText>[];
+  for (final (index, (chapterTitle, paragraphs)) in chapters.indexed) {
+    if (chapterTitle == null) unnamed++;
+    result.add(
       ChapterText(
-        title: chapterTitle ?? (index == 0 ? title : '$part ${index + 1}'),
+        title: chapterTitle ?? (index == 0 ? title : '$part $unnamed'),
         titleSpoken: chapterTitle != null,
         paragraphs: <List<String>>[
           if (chapterTitle != null) <String>[chapterTitle],
           ...paragraphs,
         ],
       ),
-  ];
+    );
+  }
+  // With text in one chapter only, the others are titles, and the book is as one without them.
+  final oneText = chapters.where((chapter) => chapter.$2.isNotEmpty).length == 1;
   return BookText(
     title: title,
     author: _short(_clean(raw.author)),
     language: language,
-    chapters: result.length == 1 ? _parts(result.single, part) : result,
+    chapters: oneText ? _cut(result, part) : result,
   );
 }
 
@@ -160,14 +167,15 @@ String _nameOf(String fileName) {
   return name.isEmpty ? fileName : name;
 }
 
-/// [chapter], the only one, cut into parts at paragraph ends when it is long.
-List<ChapterText> _parts(ChapterText chapter, String part) {
-  final total = chapter.paragraphs.fold(0, (sum, paragraph) => sum + paragraph.length);
-  if (total <= _partSentences) return <ChapterText>[chapter];
+/// [chapters], of which one holds the text, cut into parts at paragraph ends when they are long.
+List<ChapterText> _cut(List<ChapterText> chapters, String part) {
+  final paragraphs = <List<String>>[for (final chapter in chapters) ...chapter.paragraphs];
+  final total = paragraphs.fold(0, (sum, paragraph) => sum + paragraph.length);
+  if (total <= _partSentences) return chapters;
 
   final pieces = <List<List<String>>>[<List<String>>[]];
   var count = 0;
-  for (final paragraph in chapter.paragraphs) {
+  for (final paragraph in paragraphs) {
     if (count > 0 && count + paragraph.length > _partSentences) {
       pieces.add(<List<String>>[]);
       count = 0;

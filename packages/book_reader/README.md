@@ -28,7 +28,8 @@ size of XML (`lib/src/markup.dart`).
 
 A page that is not well-formed XML is read as HTML, within limits of its own
 (`lib/src/html_page.dart`); past them only its text is taken, without structure. FB2 is read the
-same way. A tag that would hide the rest of a page (`<script>`, `<title>` and the like, never
+same way, and keeps its sections, titles and data when only the text can be taken. A tag or a
+comment that would hide the rest of a page (`<script>`, `<title>`, `<!--` and the like, never
 closed) is left out.
 
 ## Choices the formats leave open
@@ -38,7 +39,9 @@ closed) is left out.
   Pages marked `linear="no"` are left out unless the table points at them. Without a table, or
   with one that cannot be read, each page is a chapter.
 - FB2 chapters are the top sections; when there is only one that holds several, the sections in
-  it. Text before the first section is a chapter; text after a section belongs to it.
+  it. Text before the first section is a chapter; text after a section belongs to it. A body
+  title that only says the book's name and author is not read; another one opens the first chapter
+  that has text.
 - DOCX chapters start at the paragraphs of the first heading level, or of a style based on it.
 - TXT chapters start at lines like "Chapter 1" or "Глава 1". Lines are joined into paragraphs only
   when the whole file looks hard-wrapped and blank lines part it.
@@ -48,7 +51,9 @@ closed) is left out.
   half the pages have, or three pages in a row, are dropped, page numbers counted as alike.
   Columns are read left first. Chapters are the top level of the outline, as in EPUB; on one page
   they are cut at the lines that say their titles.
-- A chapter's title is said once: the headings under it that say the same are not repeated.
+- A chapter's title is said once: headings under it that make it, or repeat it whole, are not
+  read again.
+- A long book with text in one chapter only is cut into parts.
 
 ## Commands
 

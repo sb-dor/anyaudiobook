@@ -64,9 +64,9 @@ void main() {
             '<poem><stanza><v>Строка одна,</v><v>строка два.</v></stanza></poem>')}'
         '${section('Вторая', '<empty-line/><subtitle>* * *</subtitle><cite><p>Три.</p></cite>')}',
       );
-      expect(titles(book), ['Антон Чехов. Степь', 'Первая', 'Вторая']);
+      // The body title is the author and the name of the book: it is not read.
+      expect(titles(book), ['Степь', 'Первая', 'Вторая']);
       expect(book.chapters[0].paragraphs, [
-        ['Антон Чехов. Степь'],
         ['Эпиграф.'],
         ['Автор'],
       ]);
@@ -145,9 +145,9 @@ void main() {
         );
         expect(book.title, 'Степь', reason: flaw);
         expect(book.author, 'Антон Чехов', reason: flaw);
-        expect(titles(book), ['Степь', 'Первая', 'Вторая'], reason: flaw);
-        expect(sentencesOf(book.chapters[1]).take(2), ['Первая', 'Раз.'], reason: flaw);
-        expect(sentencesOf(book.chapters[2]), ['Вторая', 'Два.'], reason: flaw);
+        expect(titles(book), ['Первая', 'Вторая'], reason: flaw);
+        expect(sentencesOf(book.chapters[0]).take(2), ['Первая', 'Раз.'], reason: flaw);
+        expect(sentencesOf(book.chapters[1]), ['Вторая', 'Два.'], reason: flaw);
       }
     });
 
@@ -181,6 +181,69 @@ void main() {
       expect(book.chapters.expand(sentencesOf), hasLength(30002));
     });
 
+    test('reads an FB2 too broken for HTML with its tags stripped, the book still in order', () {
+      for (final (broken, lines) in [
+        ('<p>Line.</p><empty-line>' * 300, 300),
+        ('<table>${'<p><emphasis>Line.</emphasis></p>' * 30000}', 30000),
+      ]) {
+        final book = readFb2(
+          '${section('Первая', '$broken<p>Да<a l:href="#n" type="note">[1]</a>.</p>')}'
+          '${section('Вторая', '<p>Два\nслова.</p>')}',
+          notes:
+              '<body name="notes">${section('1', '<p>Сноска.</p>')}</body>'
+              '<binary id="c.jpg">AAAA</binary>',
+        );
+        expect(book.title, 'Степь');
+        expect(book.author, 'Антон Чехов');
+        expect(titles(book), ['Первая', 'Вторая']);
+        expect(sentencesOf(book.chapters[0]), ['Первая', ...List.filled(lines, 'Line.'), 'Да.']);
+        expect(book.chapters[1].paragraphs, [
+          ['Вторая'],
+          ['Два слова.'],
+        ]);
+      }
+    });
+
+    final long = '<p>${List.filled(10, 'Он шёл.').join(' ')}</p>' * 300;
+
+    test('takes a body title of the name and the author for no chapter, and cuts the book', () {
+      final book = readFb2(
+        '<title><p>Антон Чехов</p><p>Степь</p></title>${section('Глава', long)}',
+      );
+      expect(titles(book), ['Часть 1', 'Часть 2']);
+      expect(book.chapters.first.paragraphs.take(2), [
+        ['Глава'],
+        ['Он шёл.', ...List.filled(9, 'Он шёл.')],
+      ]);
+    });
+
+    test('opens the first chapter that has text with any other body title', () {
+      final book = readFb2(
+        '<title><p>Сочинения</p></title>${section('Часть первая', '')}'
+        '${section('Глава', '<p>Раз.</p>')}${section('', '<p>Два.</p>')}',
+      );
+      expect(titles(book), ['Часть первая', 'Глава', 'Часть 1']);
+      expect(sentencesOf(book.chapters[1]), ['Глава', 'Сочинения', 'Раз.']);
+    });
+
+    test('cuts a book whose only chapter with text is long, whatever titles stand beside', () {
+      final book = readFb2('${section('Часть первая', '')}${section('', long)}');
+      expect(titles(book), ['Часть 1', 'Часть 2']);
+      expect(book.chapters.first.paragraphs.first, ['Часть первая']);
+      expect(book.chapters.expand(sentencesOf), hasLength(3001));
+    });
+
+    test('says a body title once, also after an epigraph', () {
+      for (final body in ['', section('Глава', '<p>Раз.</p>')]) {
+        final book = readFb2(
+          '<epigraph><p>Эпиграф.</p></epigraph><title><p>Пролог</p></title>'
+          '${body.isEmpty ? '<p>Раз.</p>' : body}',
+        );
+        final all = book.chapters.expand(sentencesOf).toList();
+        expect(all.where((sentence) => sentence == 'Пролог'), hasLength(1));
+      }
+    });
+
     test('says damaged for what is no FB2 and a cut zip', () {
       final zipped = zip({'book.fb2': fb2(twoSections)});
       expect(
@@ -191,9 +254,9 @@ void main() {
       expect(() => read(utf8Bytes('<html/>')), throwsProblem(BookProblem.damaged));
     });
 
-    test('says damaged, not a stack overflow, for endless nesting', () {
-      final deep = '${'<section>' * 100000}${'</section>' * 100000}';
-      expect(() => readFb2(deep), throwsProblem(BookProblem.damaged));
+    test('reads the text of endless nesting, without a stack overflow', () {
+      final deep = '${'<section>' * 100000}<p>Раз.</p>${'</section>' * 100000}';
+      expect(readFb2(deep).chapters.expand(sentencesOf), ['Раз.']);
     });
 
     test('never expands the entities a file declares, nor fetches any', () {
