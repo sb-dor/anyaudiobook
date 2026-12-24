@@ -484,4 +484,46 @@ class GeneratedLocalizationEn extends GeneratedLocalization {
 
   @override
   String get discardButton => 'Discard';
+
+  @override
+  String get bookDelete => 'Delete book';
+
+  @override
+  String bookDeleteQuestion(String title) {
+    return 'Delete “$title”?';
+  }
+
+  @override
+  String get bookDeleteOnly => 'The book and your place in it will be removed from the library.';
+
+  @override
+  String get bookDeletePlaces => 'Your saved places in it will be deleted too.';
+
+  @override
+  String bookDeleteNotes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count notes in it will be deleted too.',
+      one: '$count note in it will be deleted too.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String bookDeleteNotesAndPlaces(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count notes and your saved places in it will be deleted too.',
+      one: '$count note and your saved places in it will be deleted too.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get bookDeleteFileKept => 'The file you added it from stays where it is.';
+
+  @override
+  String get bookNotDeleted => 'The book was not deleted: something went wrong. Try again.';
 }

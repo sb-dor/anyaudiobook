@@ -9,6 +9,7 @@ import 'package:flutter_bloc/flutter_bloc.dart' show Bloc;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_book_adding.dart';
+import 'fake_book_deletion.dart';
 import 'fake_book_details.dart';
 import 'fake_library.dart';
 import 'fake_preferences.dart';
@@ -33,6 +34,7 @@ Future<Dependencies> pumpApp(
   FakeBookAddingRepository? adding,
   FakeBookFilePicker? picker,
   FakeBookDetailsRepository? details,
+  FakeBookDeletionRepository? deletion,
 }) async {
   // The queue of the app: one event at a time in each bloc.
   final transformer = Bloc.transformer;
@@ -48,7 +50,8 @@ Future<Dependencies> pumpApp(
     ..libraryRepository = library ?? FakeLibraryRepository()
     ..bookAddingRepository = adding ?? FakeBookAddingRepository()
     ..bookFilePicker = picker ?? FakeBookFilePicker(null)
-    ..bookDetailsRepository = details ?? FakeBookDetailsRepository();
+    ..bookDetailsRepository = details ?? FakeBookDetailsRepository()
+    ..bookDeletionRepository = deletion ?? FakeBookDeletionRepository();
   await tester.pumpWidget(dependencies.inject(child: const App()));
   await tester.pumpAndSettle();
   return dependencies;

@@ -156,5 +156,16 @@
   "bookChangesNotSaved": "The changes were not saved: something went wrong. Try again.",
   "discardTitle": "Discard the changes?",
   "discardKeep": "Keep editing",
-  "discardButton": "Discard"
+  "discardButton": "Discard",
+  "bookDelete": "Delete book",
+  "bookDeleteQuestion": "Delete “{title}”?",
+  "@bookDeleteQuestion": {"placeholders": {"title": {"type": "String"}}},
+  "bookDeleteOnly": "The book and your place in it will be removed from the library.",
+  "bookDeletePlaces": "Your saved places in it will be deleted too.",
+  "bookDeleteNotes": "{count, plural, one{{count} note in it will be deleted too.} other{{count} notes in it will be deleted too.}}",
+  "@bookDeleteNotes": {"placeholders": {"count": {"type": "int"}}},
+  "bookDeleteNotesAndPlaces": "{count, plural, one{{count} note and your saved places in it will be deleted too.} other{{count} notes and your saved places in it will be deleted too.}}",
+  "@bookDeleteNotesAndPlaces": {"placeholders": {"count": {"type": "int"}}},
+  "bookDeleteFileKept": "The file you added it from stays where it is.",
+  "bookNotDeleted": "The book was not deleted: something went wrong. Try again."
 }

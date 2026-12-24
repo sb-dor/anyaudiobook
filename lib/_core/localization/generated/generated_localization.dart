@@ -1012,6 +1012,54 @@ abstract class GeneratedLocalization {
   /// In en, this message translates to:
   /// **'Discard'**
   String get discardButton;
+
+  /// No description provided for @bookDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete book'**
+  String get bookDelete;
+
+  /// No description provided for @bookDeleteQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{title}”?'**
+  String bookDeleteQuestion(String title);
+
+  /// No description provided for @bookDeleteOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'The book and your place in it will be removed from the library.'**
+  String get bookDeleteOnly;
+
+  /// No description provided for @bookDeletePlaces.
+  ///
+  /// In en, this message translates to:
+  /// **'Your saved places in it will be deleted too.'**
+  String get bookDeletePlaces;
+
+  /// No description provided for @bookDeleteNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} note in it will be deleted too.} other{{count} notes in it will be deleted too.}}'**
+  String bookDeleteNotes(int count);
+
+  /// No description provided for @bookDeleteNotesAndPlaces.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} note and your saved places in it will be deleted too.} other{{count} notes and your saved places in it will be deleted too.}}'**
+  String bookDeleteNotesAndPlaces(int count);
+
+  /// No description provided for @bookDeleteFileKept.
+  ///
+  /// In en, this message translates to:
+  /// **'The file you added it from stays where it is.'**
+  String get bookDeleteFileKept;
+
+  /// No description provided for @bookNotDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'The book was not deleted: something went wrong. Try again.'**
+  String get bookNotDeleted;
 }
 
 class _GeneratedLocalizationDelegate extends LocalizationsDelegate<GeneratedLocalization> {

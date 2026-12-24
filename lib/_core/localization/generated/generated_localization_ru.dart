@@ -484,4 +484,50 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
 
   @override
   String get discardButton => 'Не сохранять';
+
+  @override
+  String get bookDelete => 'Удалить книгу';
+
+  @override
+  String bookDeleteQuestion(String title) {
+    return 'Удалить «$title»?';
+  }
+
+  @override
+  String get bookDeleteOnly => 'Книга и место, где вы остановились, будут удалены из библиотеки.';
+
+  @override
+  String get bookDeletePlaces => 'Сохранённые в ней места тоже будут удалены.';
+
+  @override
+  String bookDeleteNotes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Вместе с ней будут удалены $count заметки.',
+      many: 'Вместе с ней будут удалены $count заметок.',
+      few: 'Вместе с ней будут удалены $count заметки.',
+      one: 'Вместе с ней будет удалена $count заметка.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String bookDeleteNotesAndPlaces(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Вместе с ней будут удалены $count заметки и сохранённые места.',
+      many: 'Вместе с ней будут удалены $count заметок и сохранённые места.',
+      few: 'Вместе с ней будут удалены $count заметки и сохранённые места.',
+      one: 'Вместе с ней будут удалены $count заметка и сохранённые места.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get bookDeleteFileKept => 'Файл, из которого вы добавили книгу, останется на месте.';
+
+  @override
+  String get bookNotDeleted => 'Книга не удалена: что-то пошло не так. Попробуйте ещё раз.';
 }
