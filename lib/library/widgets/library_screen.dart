@@ -91,10 +91,11 @@ class _Header extends StatelessWidget {
     child: Padding(
       padding: const EdgeInsets.fromLTRB(24, 12, 12, 8),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+        // Both shrink when they must; the action stays at the edge when they need not.
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         spacing: 12,
         children: <Widget>[
-          Expanded(
+          Flexible(
             child: Semantics(
               header: true,
               child: Text(

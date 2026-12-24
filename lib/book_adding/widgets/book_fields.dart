@@ -121,7 +121,7 @@ class BookFields extends StatelessWidget {
       final localization = Localization.of(context);
       final muted = context.colors.muted;
       // A narrow window leaves the title less room beside a large cover.
-      final coverWidth = MediaQuery.sizeOf(context).width < 400 ? 104.0 : 128.0;
+      final coverWidth = MediaQuery.sizeOf(context).width < 380 ? 104.0 : 128.0;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -308,19 +308,29 @@ class _Row extends StatelessWidget {
             ),
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Row(
+              // Both shrink when they must; the value stays at the edge when they need not.
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               spacing: 16,
               children: <Widget>[
                 Flexible(
                   child: Text(label, style: TextStyle(fontSize: 15, color: colors.muted)),
                 ),
-                Expanded(
-                  child: Text(
-                    value,
-                    textAlign: TextAlign.end,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                Flexible(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 4,
+                    children: <Widget>[
+                      Flexible(
+                        child: Text(
+                          value,
+                          textAlign: TextAlign.end,
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      const ExcludeSemantics(child: Icon(Icons.chevron_right, size: 18)),
+                    ],
                   ),
                 ),
-                const ExcludeSemantics(child: Icon(Icons.chevron_right, size: 18)),
               ],
             ),
           ),

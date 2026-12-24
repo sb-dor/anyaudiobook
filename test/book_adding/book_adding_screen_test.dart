@@ -132,6 +132,14 @@ void main() {
     expect(find.textContaining('Something wrong?'), findsOneWidget);
   });
 
+  testWidgets('the values of the fields stand at the right edge', (tester) async {
+    await ready(tester);
+
+    final row = find.ancestor(of: find.text('English'), matching: find.byType(InkWell)).first;
+    final chevron = find.descendant(of: row, matching: find.byType(Icon));
+    expect(tester.getRect(chevron).right, tester.getRect(row).right);
+  });
+
   testWidgets('tapping Chapters lists the titles found', (tester) async {
     await ready(tester);
 
@@ -359,6 +367,22 @@ void main() {
       tester.getSemantics(find.text('Arthur Conan Doyle')),
       isSemantics(label: 'Arthur Conan Doyle', hint: 'Edit', isButton: true, hasTapAction: true),
     );
+    semantics.dispose();
+  });
+
+  testWidgets('everything that can be tapped is large enough and has a name', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await ready(tester);
+
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+    await tap(tester, find.byTooltip('Cancel'));
+    await choose(tester);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await fail(tester, const BookProblemException(BookProblem.damaged));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     semantics.dispose();
   });
 

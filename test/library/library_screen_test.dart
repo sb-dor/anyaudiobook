@@ -95,6 +95,30 @@ void main() {
     });
   }
 
+  testWidgets('on a wide window the button that adds stands at the right edge', (tester) async {
+    setWindow(tester, const Size(1280, 800));
+    await pumpApp(tester, library: _fiveBooks());
+
+    final button = find.ancestor(
+      of: find.text('Add a book'),
+      matching: find.byType(OutlinedButton),
+    );
+    // In line with the right edge of the covers below.
+    expect(tester.getRect(button).right, tester.getRect(find.byType(LibraryScreen)).right - 40);
+  });
+
+  for (final size in [_phone, const Size(1280, 800)]) {
+    testWidgets('what can be tapped is large enough and named at ${size.width}', (tester) async {
+      final semantics = tester.ensureSemantics();
+      setWindow(tester, size);
+      await pumpApp(tester, library: _fiveBooks());
+
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      semantics.dispose();
+    });
+  }
+
   testWidgets('Continue opens the book, and back returns to the library', (tester) async {
     setWindow(tester, _phone);
     await pumpApp(tester, library: _fiveBooks());
