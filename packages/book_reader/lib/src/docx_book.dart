@@ -25,14 +25,26 @@ RawBook readDocx(Uint8List bytes) {
     return name == null ? null : parseXml(decodeXml(zip.read(name)!));
   }
 
-  final body = part('word/document.xml')?.child('body');
+  // The package says which part is the document; almost always the usual one.
+  final main =
+      part('_rels/.rels')
+          ?.elements('Relationship')
+          .where((link) => link.attributes['Type']?.endsWith('/officeDocument') ?? false)
+          .map((link) => zip.find(link.attributes['Target'] ?? ''))
+          .nonNulls
+          .firstOrNull ??
+      'word/document.xml';
+  final body = part(main)?.child('body');
   if (body == null) throw const BookProblemException(BookProblem.damaged);
   final properties = part('docProps/core.xml');
   return RawBook(
     title: properties?.child('title')?.text,
     author: properties?.child('creator')?.text,
     language: properties?.child('language')?.text,
-    chapters: _chapters(_paragraphs(body), _headingStyles(part('word/styles.xml'))),
+    chapters: _chapters(
+      _paragraphs(body),
+      _headingStyles(part(zip.find('styles.xml', from: main) ?? 'word/styles.xml')),
+    ),
   );
 }
 

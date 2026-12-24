@@ -4,6 +4,11 @@ import 'package:book_reader/src/book_problem.dart';
 import 'package:book_reader/src/text_decoding.dart';
 import 'package:book_reader/src/zip_book.dart';
 
+/// The name of the stream that holds a document under a password, as OLE writes names.
+final List<int> _encryptedPackage = <int>[
+  for (final unit in 'EncryptedPackage'.codeUnits) ...<int>[unit, 0],
+];
+
 /// The kinds of book files the app reads.
 enum BookFormat { epub, fb2, docx, txt, pdf }
 
@@ -29,8 +34,13 @@ BookFormat bookFormat(Uint8List head, String extension) {
   final start = decodeByMark(sniffed) ?? String.fromCharCodes(sniffed);
 
   if (start.startsWith('%PDF-')) return BookFormat.pdf;
+  // A Word file with a password is not the zip it holds, but an OLE file around it.
+  final isOle = _startsWith(head, const <int>[0xD0, 0xCF, 0x11, 0xE0]);
+  if (isOle && _contains(head, _encryptedPackage)) {
+    throw const BookProblemException(BookProblem.locked);
+  }
   // An old Word file, RTF and Kindle books are never text, whatever they are called.
-  if (_startsWith(head, const <int>[0xD0, 0xCF, 0x11, 0xE0]) ||
+  if (isOle ||
       start.startsWith(r'{\rtf') ||
       _isAt(head, 60, 'BOOKMOBI') ||
       _isAt(head, 60, 'TEXtREAd')) {
@@ -61,7 +71,10 @@ BookFormat? _zipFormat(Uint8List head) {
   if (names.contains('META-INF/container.xml') || _isAt(head, 38, 'application/epub+zip')) {
     return BookFormat.epub;
   }
-  if (names.contains('word/document.xml')) return BookFormat.docx;
+  if (names.contains('word/document.xml') ||
+      (names.contains('[Content_Types].xml') && names.any((name) => name.startsWith('word/')))) {
+    return BookFormat.docx;
+  }
   if (names.where((name) => name.toLowerCase().endsWith('.fb2')).length == 1) return BookFormat.fb2;
   if (names.any((name) => name.toLowerCase().endsWith('.opf'))) return BookFormat.epub;
   return null;
@@ -73,6 +86,21 @@ bool _startsWith(Uint8List bytes, List<int> mark) {
     if (bytes[i] != mark[i]) return false;
   }
   return true;
+}
+
+bool _contains(Uint8List bytes, List<int> mark) {
+  for (
+    var i = bytes.indexOf(mark.first);
+    i >= 0 && i + mark.length <= bytes.length;
+    i = bytes.indexOf(mark.first, i + 1)
+  ) {
+    var found = 1;
+    while (found < mark.length && bytes[i + found] == mark[found]) {
+      found++;
+    }
+    if (found == mark.length) return true;
+  }
+  return false;
 }
 
 bool _isAt(Uint8List bytes, int offset, String text) =>

@@ -113,6 +113,24 @@ void main() {
       expect(sentencesOf(book.chapters.single), ['One.', 'Two.']);
     });
 
+    test('finds the document where the package says it is', () {
+      const w = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+      final bytes = zip({
+        '[Content_Types].xml': '<Types/>',
+        '_rels/.rels':
+            '<Relationships><Relationship Id="rId1" Target="/word/document2.xml" '
+            'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/'
+            'officeDocument"/></Relationships>',
+        'word/document2.xml':
+            '<w:document $w><w:body>${paragraph('One', style: 'h')}${paragraph('Go.')}'
+            '</w:body></w:document>',
+        'word/styles.xml':
+            '<w:styles $w><w:style w:styleId="h"><w:name w:val="heading 1"/></w:style></w:styles>',
+      });
+      expect(bookFormat(bytes, 'zip'), BookFormat.docx);
+      expect(titles(read(bytes)), ['One']);
+    });
+
     test('says damaged for a cut zip and a zip without a document', () {
       final bytes = docx(paragraph('Text.'));
       for (final broken in [

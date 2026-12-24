@@ -14,20 +14,45 @@ const int maxUnpackedBytes = 128 << 20;
 bool isZip(Uint8List bytes) =>
     bytes.length >= 4 && bytes[0] == 0x50 && bytes[1] == 0x4B && bytes[2] == 3 && bytes[3] == 4;
 
-/// The names of the entries of the zip that starts with [bytes]: from the directory when [bytes]
-/// are the whole file, and from the headers before each entry that are in sight.
+/// The longest name, and the most names, taken from the headers before the entries: a few
+/// kilobytes of a book hold a handful of short ones.
+const int _maxNameBytes = 1024;
+const int _maxNames = 1000;
+
+/// The names of the entries of the zip that starts with [bytes]: from its directory when [bytes]
+/// are the whole file, else from the headers before the entries in sight.
 Set<String> zipNames(Uint8List bytes) {
-  final names = <String>{for (final header in _directory(bytes)) header.filename};
+  final directory = <String>[for (final header in _directory(bytes)) header.filename];
+  return <String>{
+    for (final name in directory.isNotEmpty ? directory : _localNames(bytes))
+      if (!_isAddedBySystem(name)) name,
+  };
+}
+
+List<String> _localNames(Uint8List bytes) {
+  final names = <String>[];
   final data = ByteData.sublistView(bytes);
-  for (var i = 0; i + 30 <= bytes.length; i++) {
-    if (data.getUint32(i, Endian.little) != ZipFile.zipSignature) continue;
-    final end = i + 30 + data.getUint16(i + 26, Endian.little);
-    if (end <= bytes.length) {
-      names.add(utf8.decode(Uint8List.sublistView(bytes, i + 30, end), allowMalformed: true));
+  var i = 0;
+  while (i + 30 <= bytes.length && names.length < _maxNames) {
+    if (data.getUint32(i, Endian.little) != ZipFile.zipSignature) {
+      i++;
+      continue;
     }
+    final length = data.getUint16(i + 26, Endian.little);
+    final end = i + 30 + length;
+    if (length > _maxNameBytes || end > bytes.length) {
+      i += 30;
+      continue;
+    }
+    names.add(utf8.decode(Uint8List.sublistView(bytes, i + 30, end), allowMalformed: true));
+    i = end;
   }
   return names;
 }
+
+/// What macOS puts beside the files it zips, under the same names: `__MACOSX/` and `._*`.
+bool _isAddedBySystem(String name) =>
+    name.startsWith('__MACOSX/') || name.substring(name.lastIndexOf('/') + 1).startsWith('._');
 
 List<ZipFileHeader> _directory(Uint8List bytes) {
   try {
@@ -69,8 +94,9 @@ final class ZipBook {
     final entries = <String, ZipFile>{};
     for (final header in _directory(bytes)) {
       final file = header.file;
-      if (file != null && !header.filename.endsWith('/')) {
-        entries[_normalize(header.filename)] = file;
+      final name = header.filename;
+      if (file != null && !name.endsWith('/') && !_isAddedBySystem(name)) {
+        entries[_normalize(name)] = file;
       }
     }
     if (entries.isEmpty) throw const BookProblemException(BookProblem.damaged);
