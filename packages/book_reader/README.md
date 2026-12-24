@@ -6,7 +6,11 @@ language. Exported by `lib/book_reader.dart`:
 - `BookText` and `ChapterText`, what a book file becomes.
 - `bookFormat`, which tells the kind of a file by its content and then its extension, and
   `readBook`, which reads an EPUB, FB2 (also zipped), DOCX or TXT file.
-- `BookProblemException` with its `BookProblem`, the only way a bad file leaves those two.
+- `BookProblemException` with its `BookProblem`, the only way a bad file leaves those two and
+  `pdfBook`.
+- `pdfBook`, which rebuilds a PDF from the lines of its pages (`PdfPageLines`) and its outline
+  (`PdfOutlineEntry`). The app gets these with `pdfrx` (`lib/book_adding/data/pdf_text_source.dart`
+  in the app); this package does not read PDF files.
 - `splitSentences`, which cuts a paragraph into sentences the engine can speak, and
   `shortBeginning`, which cuts off the start of a long one so that it can be heard sooner.
 - `detectLanguage` and `speechLanguages`, the 31 languages the voices speak.
@@ -38,6 +42,12 @@ closed) is left out.
 - DOCX chapters start at the paragraphs of the first heading level, or of a style based on it.
 - TXT chapters start at lines like "Chapter 1" or "Глава 1". Lines are joined into paragraphs only
   when the whole file looks hard-wrapped and blank lines part it.
+- PDF lines are joined into paragraphs, broken at a gap over one and a half line pitches, at an
+  indent, and at a page or column end after a short line that ends a sentence. A hyphen at a line
+  end goes, but stays before a capital or a digit. The rows at the top and bottom of a page that
+  half the pages have, or three pages in a row, are dropped, page numbers counted as alike.
+  Columns are read left first. Chapters are the top level of the outline, as in EPUB; on one page
+  they are cut at the lines that say their titles.
 - A chapter's title is said once: the headings under it that say the same are not repeated.
 
 ## Commands
