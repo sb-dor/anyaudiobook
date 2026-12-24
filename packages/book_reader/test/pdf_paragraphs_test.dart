@@ -118,6 +118,91 @@ void main() {
     });
   });
 
+  group('text inset on both sides', () {
+    const before = 'She took the letter from the drawer and read it aloud:';
+    const after = 'He did not answer her for a long while after that.';
+
+    PdfLine inset(String text, double top, {double indent = 0, double width = 230}) =>
+        line(text, top, left: margin + 25 + indent, width: width - indent);
+
+    test('keeps its lines together', () {
+      final paragraphs = paragraphsOf([
+        pageOf([
+          line(before, 100),
+          inset('I have been thinking about the house by the water and', 124),
+          inset('what you said of it. It was never ours to keep, and we', 138),
+          inset('knew that when we came. The boards will not last another', 152),
+          inset('winter.', 166, width: 40),
+          line(after, 190),
+        ]),
+      ]);
+      expect(paragraphs, [
+        before,
+        'I have been thinking about the house by the water and what you said of it. It was never ours to keep, and we knew that when we came. The boards will not last another winter.',
+        after,
+      ]);
+    });
+
+    test('keeps its paragraphs when their first lines are indented', () {
+      final paragraphs = paragraphsOf([
+        pageOf([
+          line(before, 100),
+          inset('I have been thinking about the house by the water and', 124, indent: 14),
+          inset('what you said of it. It was never ours to keep, and we', 138),
+          inset('knew that.', 152, width: 60),
+          inset('The boards will not last another winter, so come before', 166, indent: 14),
+          inset('the frost and help me carry what is worth the carrying', 180),
+          inset('up the hill.', 194, width: 70),
+          line(after, 218),
+        ]),
+      ]);
+      expect(paragraphs, [
+        before,
+        'I have been thinking about the house by the water and what you said of it. It was never ours to keep, and we knew that.',
+        'The boards will not last another winter, so come before the frost and help me carry what is worth the carrying up the hill.',
+        after,
+      ]);
+    });
+
+    test('is one paragraph across a page', () {
+      final paragraphs = paragraphsOf([
+        pageOf([
+          ...prose(0, top: 100, end: '.'),
+          inset('I have been thinking about the house by the water and', 194),
+          inset('what you said of it. It was never ours to keep, and we', 208),
+        ]),
+        pageOf([
+          inset('knew that when we came. The boards will not last another', 62),
+          inset('winter.', 76, width: 40),
+          line(after, 100),
+        ]),
+      ]);
+      expect(
+        paragraphs,
+        contains(
+          'I have been thinking about the house by the water and what you said of it. It was never ours to keep, and we knew that when we came. The boards will not last another winter.',
+        ),
+      );
+    });
+
+    test('keeps the lines of a poem apart', () {
+      const poem = [
+        'The river runs beneath the hill',
+        'And turns the wheel of the old mill,',
+        'The night comes down on field and town',
+        'And no one walks the winding down.',
+      ];
+      final paragraphs = paragraphsOf([
+        pageOf([
+          line(before, 100),
+          for (final (i, verse) in poem.indexed) inset(verse, 124 + i * pitch, width: 170),
+          line(after, 190),
+        ]),
+      ]);
+      expect(paragraphs, [before, ...poem, after]);
+    });
+  });
+
   group('a footnote', () {
     List<PdfPageLines> book(String last, String next) => [
       pageOf([

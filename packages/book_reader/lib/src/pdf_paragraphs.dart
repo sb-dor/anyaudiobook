@@ -8,6 +8,62 @@ final RegExp _word = RegExp(r'[\p{L}\p{N}]+', unicode: true);
 
 final RegExp sentenceEnd = RegExp(r'''[.!?…:]["'»”’)\]]*$''');
 
+final RegExp _lowerStart = RegExp(r'^\p{Ll}', unicode: true);
+
+/// Text this far in from both margins is a quotation, a letter or the like, with margins of its own.
+const double _inset = 24;
+
+/// How a line stands to the margins of the text it is part of: [indent] from the left one, [short]
+/// of the right one. [inset] tells the quotations apart, 0 for the text around them.
+typedef _Place = ({double indent, double short, int inset});
+
+/// Where each of [lines] stands. A quotation is three lines or more that keep in from both sides,
+/// two of them full and going on in the same place.
+List<_Place> _places(List<(Block, int)> lines, _Sizes sizes) {
+  final places = <_Place>[
+    for (final (block, index) in lines)
+      (
+        indent: block.lines[index].left - sizes.lefts[(block.page % 2, block.column)]!,
+        short: sizes.rights[(block.page % 2, block.column)]! - block.lines[index].right,
+        inset: 0,
+      ),
+  ];
+  String text(int i) => lines[i].$1.lines[lines[i].$2].text.trim();
+
+  var from = 0;
+  var found = 0;
+  while (from < places.length) {
+    var to = from;
+    var left = double.infinity;
+    var right = double.infinity;
+    while (to < places.length && places[to].indent >= _inset) {
+      if (places[to].indent < left) left = places[to].indent;
+      if (places[to].short < right) right = places[to].short;
+      to++;
+    }
+    bool isFull(int i) => places[i].short - right <= sizes.body * 2;
+    bool isBase(int i) => places[i].indent - left < sizes.body / 2;
+    // Lines of verse begin with capitals: prose goes on in small letters.
+    var isProse = false;
+    for (var i = from; i + 2 < to && !isProse; i++) {
+      isProse =
+          isFull(i) &&
+          isFull(i + 1) &&
+          isBase(i + 1) &&
+          isBase(i + 2) &&
+          (_lowerStart.hasMatch(text(i + 1)) || _lowerStart.hasMatch(text(i + 2)));
+    }
+    if (isProse && right >= _inset) {
+      found++;
+      for (var i = from; i < to; i++) {
+        places[i] = (indent: places[i].indent - left, short: places[i].short - right, inset: found);
+      }
+    }
+    from = to == from ? from + 1 : to;
+  }
+  return places;
+}
+
 /// The words of [text] in lower case.
 String wordsOf(String text) => _word.allMatches(text.toLowerCase()).map((m) => m[0]).join(' ');
 
@@ -73,6 +129,9 @@ final class Paragraphs {
       (headings[entry.page] ??= <String>[]).add(wordsOf(entry.title));
     }
     final sizes = _Sizes.of(blocks);
+    // The lines of the text, and the footnotes of each page by the last line before them.
+    final lines = <(Block, int)>[];
+    final notes = <int, List<String>>{};
     for (final (at, block) in blocks.indexed) {
       final note = footnoteStart(
         block.lines,
@@ -82,10 +141,17 @@ final class Paragraphs {
         pageHeight: block.pageHeight,
       );
       for (var index = 0; index < note; index++) {
-        result._add(block, index, sizes, headings);
+        lines.add((block, index));
       }
-      result._notes.addAll(footnotesOf(block.lines.sublist(note), words));
+      (notes[lines.length] ??= <String>[]).addAll(footnotesOf(block.lines.sublist(note), words));
     }
+    final places = _places(lines, sizes);
+    for (final (at, (block, index)) in lines.indexed) {
+      result
+        .._notes.addAll(notes[at] ?? const <String>[])
+        .._add(block, index, places[at], sizes, headings);
+    }
+    result._notes.addAll(notes[lines.length] ?? const <String>[]);
     result._end();
     return result;
   }
@@ -111,6 +177,7 @@ final class Paragraphs {
   PdfLine? _last;
   int _lastPage = 0;
   bool _lastIsFull = false;
+  int _lastInset = 0;
 
   /// Whether the next line starts a paragraph whatever it looks like.
   bool _lastStandsAlone = false;
@@ -118,7 +185,7 @@ final class Paragraphs {
   /// Where the drop capital ends that the lines now read stand beside.
   double _capitalBottom = 0;
 
-  void _add(Block block, int index, _Sizes sizes, Map<int, List<String>> titles) {
+  void _add(Block block, int index, _Place place, _Sizes sizes, Map<int, List<String>> titles) {
     final line = block.lines[index];
     final text = line.text.trim();
     final words = wordsOf(text);
@@ -141,12 +208,13 @@ final class Paragraphs {
           (line.height - last.height).abs() > body * 0.2;
       final indented =
           !beside &&
-          line.left - sizes.lefts[(block.page % 2, block.column)]! > body * 0.8 &&
+          place.indent > body * 0.8 &&
           !(_lastIsFull &&
               sizes.sameIndent(line, last) &&
               (!endsSentence || _inQuotation(block, index, sizes)));
       starts =
           taller ||
+          place.inset != _lastInset ||
           indented ||
           (!newBlock && line.top - last.top > sizes.pitch * 1.5) ||
           (newBlock && endsSentence && !_lastIsFull) ||
@@ -175,7 +243,8 @@ final class Paragraphs {
     }
     _last = line;
     _lastPage = block.page;
-    _lastIsFull = sizes.isFull(line, block);
+    _lastIsFull = place.short <= body * 2;
+    _lastInset = place.inset;
     _lastStandsAlone = isHeading || isOrnament;
   }
 
