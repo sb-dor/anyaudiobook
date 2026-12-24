@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:anyaudiobook/initialization/data/initialization.dart';
 import 'package:anyaudiobook/initialization/models/dependencies.dart';
 import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
@@ -8,6 +10,7 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/captured_stderr.dart';
 import '../helpers/fake_preferences.dart';
 import '../helpers/fake_voice_download.dart';
 
@@ -39,7 +42,12 @@ void main() {
       () async => closed.add(('output', spy.closed)),
     ]);
 
-    await $disposeApp(dependencies);
+    // It only collects text: there is nothing to close.
+    // ignore: close_sinks
+    final console = CapturedStderr();
+    await IOOverrides.runZoned(() => $disposeApp(dependencies), stderr: () => console);
+
+    expect(console.text.toString(), contains('Closing the listening failed'));
 
     expect(closed, [('bloc', false), ('output', false)]);
     expect(bloc.isClosed, isTrue);
