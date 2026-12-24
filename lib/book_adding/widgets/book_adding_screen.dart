@@ -1,3 +1,4 @@
+import 'package:anyaudiobook/_core/layout/device_kind.dart';
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/_core/navigation/app_navigator.dart';
 import 'package:anyaudiobook/_core/navigation/app_pages.dart';
@@ -51,9 +52,12 @@ class _BookAddingScreenState extends State<BookAddingScreen> {
     // A page on its way out leads nowhere.
     if (_left || !(ModalRoute.of(context)?.isActive ?? true)) return;
     final AppPage? page;
-    // A book that was read and could not be saved stays on the page, to be saved again.
-    if (data.error != null && data.book == null) {
-      page = BookProblemPage(data.problem, colorIndex: widget.colorIndex);
+    // A copy that ended with nothing: the page goes, and nothing comes instead.
+    if (data.abandoned) {
+      page = null;
+      // A book that was read and could not be saved stays on the page, to be saved again.
+    } else if (data.error != null && data.book == null) {
+      page = BookProblemPage(data.problem, noSpace: data.noSpace, colorIndex: widget.colorIndex);
     } else if (data.addedId case final int id) {
       if (data.alreadyAdded) {
         ScaffoldMessenger.of(context)
@@ -109,17 +113,30 @@ class _BookAddingScreenState extends State<BookAddingScreen> {
                 context,
                 book,
                 saving: saving || state.data.addedId != null,
-                failed: state.data.error != null,
+                failure: state.data.error == null
+                    ? null
+                    : _notSaved(context, noSpace: state.data.noSpace),
               ),
       );
     },
   );
 
+  /// Why the book was not saved, in words.
+  String _notSaved(BuildContext context, {required bool noSpace}) {
+    final localization = Localization.of(context);
+    if (!noSpace) return localization.bookNotSaved;
+    return switch (deviceKindOf(context)) {
+      DeviceKind.phone => localization.bookNotSavedNoSpacePhone,
+      DeviceKind.tablet => localization.bookNotSavedNoSpaceTablet,
+      DeviceKind.mac => localization.bookNotSavedNoSpaceMac,
+    };
+  }
+
   Widget _check(
     BuildContext context,
     PreparedBook book, {
     required bool saving,
-    required bool failed,
+    required String? failure,
   }) {
     final localization = Localization.of(context);
     final text = book.text;
@@ -132,11 +149,11 @@ class _BookAddingScreenState extends State<BookAddingScreen> {
       onClose: saving ? null : _cancel,
       actions: <Widget>[
         // Over the buttons, where it is in sight and they are at hand.
-        if (failed)
+        if (failure != null)
           Semantics(
             liveRegion: true,
             child: Text(
-              localization.bookNotSaved,
+              failure,
               style: TextStyle(fontSize: 15, height: 1.5, color: context.colors.ink),
             ),
           ),

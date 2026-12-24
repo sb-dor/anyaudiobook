@@ -121,6 +121,117 @@ void main() {
     });
   }
 
+  /// A file that is being copied: the picker has not answered yet.
+  Future<void> copying(WidgetTester tester) async {
+    setWindow(tester, _phone);
+    picker
+      ..copies = true
+      ..gate = Completer<void>();
+    await open(tester);
+    await choose(tester);
+  }
+
+  testWidgets('while the file is copied the reading page covers the library', (tester) async {
+    await copying(tester);
+
+    expect(find.byType(BookAddingScreen), findsOneWidget);
+    expect(find.byType(LibraryScreen), findsNothing);
+    expect(find.text('Reading the book'), findsOneWidget);
+    expect(find.text('Cancel'), findsOneWidget);
+    final bar = tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator));
+    expect(bar.value, isNull);
+
+    picker.gate!.complete();
+    await settle(tester);
+    expect(find.text('Dune.epub'), findsOneWidget);
+    await tell(tester, BookAddingReady(preparedBook()));
+    expect(find.text('Start listening'), findsOneWidget);
+  });
+
+  for (final (how, leave) in <(String, Future<void> Function(WidgetTester))>[
+    ('Cancel', (tester) => tester.tap(find.text('Cancel'))),
+    ('the system back', (tester) => tester.binding.handlePopRoute()),
+  ]) {
+    testWidgets('$how stops the copy, and a new pick can be made', (tester) async {
+      await copying(tester);
+
+      await leave(tester);
+      await settle(tester);
+
+      expect(picker.cancels, 1);
+      expect(find.byType(BookAddingScreen), findsNothing);
+      expect(find.byType(LibraryScreen), findsOneWidget);
+      await choose(tester);
+      expect(picker.picks, 2);
+      expect(find.byType(BookAddingScreen), findsOneWidget);
+    });
+  }
+
+  testWidgets('a copy that ends with nothing leaves its page', (tester) async {
+    await copying(tester);
+
+    picker.file = null;
+    picker.gate!.complete();
+    await settle(tester);
+
+    expect(find.byType(BookAddingScreen), findsNothing);
+    expect(find.byType(LibraryScreen), findsOneWidget);
+  });
+
+  testWidgets('no space for the copy is said, and can be tried again', (tester) async {
+    await copying(tester);
+
+    picker.failure = const BookPickException('no_space');
+    picker.gate!.complete();
+    await settle(tester);
+
+    expect(find.text('Not enough space'), findsOneWidget);
+    expect(
+      find.text('There is not enough space on this phone for a copy of the book.'),
+      findsOneWidget,
+    );
+    picker
+      ..failure = null
+      ..gate = null;
+    await tap(tester, find.text('Try again'));
+    expect(picker.picks, 2);
+    expect(find.byType(BookAddingScreen), findsOneWidget);
+  });
+
+  testWidgets('a full disk while saving is said, and the book can be saved again', (tester) async {
+    await ready(tester);
+    repository.saveFailure = const DatabaseException(
+      'SqliteException(13): database or disk is full',
+    );
+
+    await tap(tester, find.text('Add to library'));
+
+    expect(
+      find.text('The book was not saved: there is not enough space on this phone.'),
+      findsOneWidget,
+    );
+    repository.saveFailure = null;
+    await tap(tester, find.text('Add to library'));
+    expect(repository.saved, hasLength(1));
+  });
+
+  for (final (size, device, russian) in const [
+    (_phone, 'phone', 'телефоне'),
+    (Size(800, 1280), 'tablet', 'планшете'),
+  ]) {
+    testWidgets('the words for no space name the $device, in Russian too', (tester) async {
+      setWindow(tester, size);
+      tester.platformDispatcher.localesTestValue = const <Locale>[Locale('ru')];
+      addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+      picker.failure = const BookPickException('no_space');
+      await open(tester);
+
+      await choose(tester, label: 'Выбрать файл');
+
+      expect(find.text('На этом $russian не хватает места для копии книги.'), findsOneWidget);
+    });
+  }
+
   testWidgets('the book that was read is shown to be checked', (tester) async {
     await ready(tester);
 
@@ -350,7 +461,7 @@ void main() {
     await tap(tester, find.text('Arthur Conan Doyle'));
     await tester.enterText(find.byType(TextField), 'Doyle');
     await tap(tester, find.text('Save'));
-    repository.saveFailure = const DatabaseException('SqliteException(13): full');
+    repository.saveFailure = const DatabaseException('SqliteException(10): disk I/O error');
     const notSaved = 'The book was not saved: something went wrong. Try again.';
     expect(find.text(notSaved), findsNothing);
 

@@ -237,6 +237,98 @@ void main() {
     expect(picker.discarded, hasLength(1));
   });
 
+  group('while the picker copies the chosen file', () {
+    setUp(() {
+      picker
+        ..copies = true
+        ..gate = Completer<void>();
+    });
+
+    test('the state is processing, with no name yet', () async {
+      await add(const BookAddingEvent.pick());
+
+      expect(bloc.state, isA<BookAdding$ProcessingState>());
+      expect(bloc.state.data, BookAddingData.empty);
+
+      picker.gate!.complete();
+      await pumpEventQueue();
+      expect(bloc.state.data.fileName, 'Dune.epub');
+    });
+
+    test('cancel stops the copy, and what still comes of it is not read', () async {
+      await add(const BookAddingEvent.pick());
+
+      await add(const BookAddingEvent.cancel());
+
+      expect(picker.cancels, 1);
+      expect(bloc.state, isA<BookAdding$IdleState>());
+      picker.gate!.complete();
+      await pumpEventQueue();
+      expect(repository.readings, 0);
+      expect(picker.discarded, hasLength(1));
+    });
+
+    test('a new pick starts right after a cancel', () async {
+      await add(const BookAddingEvent.pick());
+      await add(const BookAddingEvent.cancel());
+
+      await add(const BookAddingEvent.pick());
+
+      expect(picker.picks, 2);
+    });
+
+    test('closing the bloc stops the copy', () async {
+      await add(const BookAddingEvent.pick());
+
+      await bloc.close();
+
+      expect(picker.cancels, 1);
+    });
+
+    test('a copy that ends with nothing is told, for its page to leave', () async {
+      picker.file = null;
+      await add(const BookAddingEvent.pick());
+
+      picker.gate!.complete();
+      await pumpEventQueue();
+
+      expect(bloc.state, isA<BookAdding$IdleState>());
+      expect(bloc.state.data.abandoned, isTrue);
+    });
+
+    test('no space for the copy is told apart', () async {
+      picker.failure = const BookPickException('no_space');
+      await add(const BookAddingEvent.pick());
+
+      picker.gate!.complete();
+      await pumpEventQueue();
+
+      expect(bloc.state.data.noSpace, isTrue);
+    });
+  });
+
+  test('cancel leaves a picker that is only up alone', () async {
+    picker.gate = Completer<void>();
+    await add(const BookAddingEvent.pick());
+
+    await add(const BookAddingEvent.cancel());
+
+    expect(picker.cancels, 0);
+    picker.gate!.complete();
+  });
+
+  test('a full disk while saving is told apart', () async {
+    await add(const BookAddingEvent.pick());
+    await tell(BookAddingReady(preparedBook()));
+    repository.saveFailure = const DatabaseException(
+      'SqliteException(13): database or disk is full',
+    );
+
+    await add(_save);
+
+    expect(bloc.state.data.noSpace, isTrue);
+  });
+
   Future<void> ready() async {
     await add(const BookAddingEvent.pick());
     await tell(BookAddingReady(preparedBook()));

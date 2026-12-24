@@ -71,15 +71,24 @@ class FakeBookFilePicker implements IBookFilePicker {
 
   int picks = 0;
 
+  /// Tells that a copy has started, as Android's picker does, before it waits for [gate].
+  bool copies = false;
+
+  int cancels = 0;
+
   final List<PickedBook> discarded = <PickedBook>[];
 
   @override
-  Future<PickedBook?> pick() async {
+  Future<PickedBook?> pick({void Function()? onCopying}) async {
     picks++;
+    if (copies) onCopying?.call();
     await gate?.future;
     if (failure case final Exception error) throw error;
     return file;
   }
+
+  @override
+  Future<void> cancel() async => cancels++;
 
   @override
   Future<void> discard(PickedBook book) async => discarded.add(book);

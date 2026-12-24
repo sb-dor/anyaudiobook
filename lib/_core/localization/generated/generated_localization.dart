@@ -965,6 +965,48 @@ abstract class GeneratedLocalization {
   /// **'The book was not saved: something went wrong. Try again.'**
   String get bookNotSaved;
 
+  /// No description provided for @noSpaceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough space'**
+  String get noSpaceTitle;
+
+  /// No description provided for @noSpaceCopyPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'There is not enough space on this phone for a copy of the book.'**
+  String get noSpaceCopyPhone;
+
+  /// No description provided for @noSpaceCopyTablet.
+  ///
+  /// In en, this message translates to:
+  /// **'There is not enough space on this tablet for a copy of the book.'**
+  String get noSpaceCopyTablet;
+
+  /// No description provided for @noSpaceCopyMac.
+  ///
+  /// In en, this message translates to:
+  /// **'There is not enough space on this Mac for a copy of the book.'**
+  String get noSpaceCopyMac;
+
+  /// No description provided for @bookNotSavedNoSpacePhone.
+  ///
+  /// In en, this message translates to:
+  /// **'The book was not saved: there is not enough space on this phone.'**
+  String get bookNotSavedNoSpacePhone;
+
+  /// No description provided for @bookNotSavedNoSpaceTablet.
+  ///
+  /// In en, this message translates to:
+  /// **'The book was not saved: there is not enough space on this tablet.'**
+  String get bookNotSavedNoSpaceTablet;
+
+  /// No description provided for @bookNotSavedNoSpaceMac.
+  ///
+  /// In en, this message translates to:
+  /// **'The book was not saved: there is not enough space on this Mac.'**
+  String get bookNotSavedNoSpaceMac;
+
   /// No description provided for @chooseAnotherFile.
   ///
   /// In en, this message translates to:

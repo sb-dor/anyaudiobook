@@ -8,10 +8,16 @@ import 'package:path_provider/path_provider.dart';
 
 /// Lets the user choose a book file.
 abstract interface class IBookFilePicker {
-  /// The chosen file; `null` when the picker was closed.
+  /// The chosen file; `null` when the picker was closed, or the pick cancelled.
+  ///
+  /// [onCopying] is called where a chosen file first has to be copied, which can take long:
+  /// Android. Elsewhere the file comes at once.
   ///
   /// Throws [BookPickException] when the chosen file cannot be had.
-  Future<PickedBook?> pick();
+  Future<PickedBook?> pick({void Function()? onCopying});
+
+  /// Stops the copy of the open pick, which then gives `null`; a new pick can start at once.
+  Future<void> cancel();
 
   /// Removes [book] when it is a copy the picker made for the app. The user's own file stays.
   Future<void> discard(PickedBook book);
@@ -79,8 +85,13 @@ Future<XFile?> _openFile(List<XTypeGroup> groups) => openFile(acceptedTypeGroups
 /// whole file into memory and renames its ending after the MIME type.
 const MethodChannel _androidPicker = MethodChannel('anyaudiobook/book_picker');
 
-Future<PickedBook?> _pickOnAndroid() async {
+Future<PickedBook?> _pickOnAndroid(int id, void Function()? onCopying) async {
+  _androidPicker.setMethodCallHandler((call) async {
+    // By its id: what an earlier pick still had to tell is not for this one.
+    if (call.method == 'copying' && call.arguments == id) onCopying?.call();
+  });
   final answer = await _androidPicker.invokeMapMethod<String, Object?>('pick', <String, Object?>{
+    'id': id,
     'mimeTypes': _books.mimeTypes,
   });
   return switch (answer) {
@@ -112,8 +123,11 @@ final class BookFilePicker implements IBookFilePicker {
   /// The folder those copies are made in, at any depth.
   final Future<Directory> Function() _copyFolder;
 
-  /// Whether a picker is up.
-  bool _picking = false;
+  /// The id of the pick that is open.
+  int? _open;
+
+  /// How many picks were opened.
+  int _picks = 0;
 
   /// The cache folder on Android, the temporary one on iOS.
   static Future<Directory> _platformCopyFolder() async =>
@@ -121,13 +135,11 @@ final class BookFilePicker implements IBookFilePicker {
 
   /// One picker at a time: a pick asked for while one is up gives `null`.
   @override
-  Future<PickedBook?> pick() async {
-    if (_picking) return null;
-    _picking = true;
+  Future<PickedBook?> pick({void Function()? onCopying}) async {
+    if (_open != null) return null;
+    final id = _open = ++_picks;
     try {
-      if (_openFileOverride == null && defaultTargetPlatform == TargetPlatform.android) {
-        return await _pickOnAndroid();
-      }
+      if (_onAndroid) return await _pickOnAndroid(id, onCopying);
       final file = await (_openFileOverride ?? _openFile)(<XTypeGroup>[_offered]);
       return file == null ? null : PickedBook(path: file.path, name: file.name);
     } on PlatformException catch (error, stackTrace) {
@@ -135,8 +147,21 @@ final class BookFilePicker implements IBookFilePicker {
     } on Object catch (error, stackTrace) {
       Error.throwWithStackTrace(BookPickException('${error.runtimeType}'), stackTrace);
     } finally {
-      _picking = false;
+      // A cancelled pick has left the picker to the next one already.
+      if (_open == id) _open = null;
     }
+  }
+
+  /// Whether the app's own picker is the one in use.
+  bool get _onAndroid =>
+      _openFileOverride == null && defaultTargetPlatform == TargetPlatform.android;
+
+  @override
+  Future<void> cancel() async {
+    // The other systems' pickers cannot be stopped, and copy nothing that could take long.
+    if (!_onAndroid || _open == null) return;
+    _open = null;
+    await _androidPicker.invokeMethod<void>('cancel');
   }
 
   @override

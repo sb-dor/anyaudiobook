@@ -8,7 +8,8 @@ import 'package:anyaudiobook/book_adding/data/book_file_picker.dart';
 import 'package:flutter/widgets.dart';
 
 /// Opens the file picker over the screen on show, and only once a file is chosen the page that
-/// reads it: a closed picker leaves everything as it was.
+/// reads it: a closed picker leaves everything as it was. Where the file is first copied, the page
+/// opens as the copy starts.
 final class BookAddingFlow {
   BookAddingFlow({required this._repository, required this._picker});
 
@@ -27,13 +28,17 @@ final class BookAddingFlow {
     unawaited(_states?.cancel());
     _states = bloc.stream.listen((state) {
       final AppPage page;
-      if (state is BookAdding$ProcessingState && state.data.fileName != null) {
+      if (state is BookAdding$ProcessingState) {
         page = BookAddingPage(bloc: bloc, colorIndex: colorIndex);
         _bloc = null;
         unawaited(_states?.cancel());
       } else if (state is BookAdding$ErrorState) {
         // The picker itself failed: there is nothing to read.
-        page = BookProblemPage(state.data.problem, colorIndex: colorIndex);
+        page = BookProblemPage(
+          state.data.problem,
+          noSpace: state.data.noSpace,
+          colorIndex: colorIndex,
+        );
       } else {
         return;
       }

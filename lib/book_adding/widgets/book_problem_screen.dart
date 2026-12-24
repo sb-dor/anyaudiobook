@@ -1,3 +1,4 @@
+import 'package:anyaudiobook/_core/layout/device_kind.dart';
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/_core/navigation/app_navigator.dart';
 import 'package:anyaudiobook/book_adding/widgets/book_adding_flow.dart';
@@ -9,10 +10,18 @@ import 'package:ui/ui.dart' show AppColorsContext, UiButton;
 
 /// Why a file could not be added, and the way to choose another one.
 class BookProblemScreen extends StatefulWidget {
-  const BookProblemScreen({required this.problem, required this.colorIndex, super.key});
+  const BookProblemScreen({
+    required this.problem,
+    required this.colorIndex,
+    this.noSpace = false,
+    super.key,
+  });
 
   /// What is wrong with the file; `null` when the fault is not the file's.
   final BookProblem? problem;
+
+  /// Whether the file failed for lack of room on the device.
+  final bool noSpace;
 
   final int colorIndex;
 
@@ -54,6 +63,14 @@ class _BookProblemScreenState extends State<BookProblemScreen> {
       ),
       BookProblem.damaged => (localization.problemDamagedTitle, localization.problemDamagedText),
       BookProblem.noText => (localization.problemNoTextTitle, localization.problemNoTextText),
+      null when widget.noSpace => (
+        localization.noSpaceTitle,
+        switch (deviceKindOf(context)) {
+          DeviceKind.phone => localization.noSpaceCopyPhone,
+          DeviceKind.tablet => localization.noSpaceCopyTablet,
+          DeviceKind.mac => localization.noSpaceCopyMac,
+        },
+      ),
       null => (localization.somethingWentWrong, localization.problemGeneralText),
     };
     return PageFrame(
@@ -62,7 +79,8 @@ class _BookProblemScreenState extends State<BookProblemScreen> {
       centered: true,
       actions: <Widget>[
         UiButton.primary(
-          label: localization.chooseAnotherFile,
+          // The same file can be chosen once there is room.
+          label: widget.noSpace ? localization.tryAgainButton : localization.chooseAnotherFile,
           icon: Icons.insert_drive_file_outlined,
           onPressed: () => _adding.start(context, colorIndex: widget.colorIndex),
         ),

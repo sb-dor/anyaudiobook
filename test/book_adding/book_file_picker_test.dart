@@ -152,6 +152,59 @@ void main() {
       // Free again afterwards.
       expect((await picker.pick())?.name, 'a.txt');
     });
+
+    /// What the plugin sends back to the app.
+    Future<void> fromPlugin(String method, Object? arguments) =>
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
+          channel.name,
+          channel.codec.encodeMethodCall(MethodCall(method, arguments)),
+          (_) {},
+        );
+
+    int idOf(MethodCall call) => (call.arguments as Map<Object?, Object?>)['id']! as int;
+
+    test('tells that it copies, the pick it was asked about only', () async {
+      gate = Completer<Object?>();
+      var told = 0;
+
+      final pick = BookFilePicker().pick(onCopying: () => told++);
+      await pumpEventQueue();
+      await fromPlugin('copying', idOf(calls.single) - 1);
+      expect(told, 0);
+      await fromPlugin('copying', idOf(calls.single));
+      expect(told, 1);
+
+      gate!.complete();
+      await pick;
+    });
+
+    test('cancel asks the plugin, and a new pick can start at once', () async {
+      final first = gate = Completer<Object?>();
+      final picker = BookFilePicker();
+      final cancelled = picker.pick();
+      await pumpEventQueue();
+
+      gate = null;
+      await picker.cancel();
+      final second = gate = Completer<Object?>();
+      final next = picker.pick();
+      await pumpEventQueue();
+      expect(calls.map((call) => call.method), ['pick', 'cancel', 'pick']);
+
+      // The answer of the cancelled pick does not free the picker for a third one.
+      first.complete();
+      expect(await cancelled, isNull);
+      expect(await picker.pick(), isNull);
+      expect(calls, hasLength(3));
+      second.complete();
+      await next;
+    });
+
+    test('cancel without a pick asks nothing', () async {
+      await BookFilePicker().cancel();
+
+      expect(calls, isEmpty);
+    });
   });
 
   test('the types offered cover every kind of book, by extension, type id and MIME type', () async {

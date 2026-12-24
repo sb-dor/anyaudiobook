@@ -56,13 +56,14 @@ extension BookAddingEventPatterns on BookAddingEvent {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( _BookAdding$PickEvent value)?  pick,TResult Function( _BookAdding$CancelEvent value)?  cancel,TResult Function( _BookAdding$SaveEvent value)?  save,TResult Function( _BookAdding$PickedEvent value)?  picked,TResult Function( _BookAdding$PickFailedEvent value)?  pickFailed,TResult Function( _BookAdding$ProgressedEvent value)?  progressed,TResult Function( _BookAdding$FailedEvent value)?  failed,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( _BookAdding$PickEvent value)?  pick,TResult Function( _BookAdding$CancelEvent value)?  cancel,TResult Function( _BookAdding$SaveEvent value)?  save,TResult Function( _BookAdding$CopyingEvent value)?  copying,TResult Function( _BookAdding$PickedEvent value)?  picked,TResult Function( _BookAdding$PickFailedEvent value)?  pickFailed,TResult Function( _BookAdding$ProgressedEvent value)?  progressed,TResult Function( _BookAdding$FailedEvent value)?  failed,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case _BookAdding$PickEvent() when pick != null:
 return pick(_that);case _BookAdding$CancelEvent() when cancel != null:
 return cancel(_that);case _BookAdding$SaveEvent() when save != null:
-return save(_that);case _BookAdding$PickedEvent() when picked != null:
+return save(_that);case _BookAdding$CopyingEvent() when copying != null:
+return copying(_that);case _BookAdding$PickedEvent() when picked != null:
 return picked(_that);case _BookAdding$PickFailedEvent() when pickFailed != null:
 return pickFailed(_that);case _BookAdding$ProgressedEvent() when progressed != null:
 return progressed(_that);case _BookAdding$FailedEvent() when failed != null:
@@ -84,13 +85,14 @@ return failed(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( _BookAdding$PickEvent value)  pick,required TResult Function( _BookAdding$CancelEvent value)  cancel,required TResult Function( _BookAdding$SaveEvent value)  save,required TResult Function( _BookAdding$PickedEvent value)  picked,required TResult Function( _BookAdding$PickFailedEvent value)  pickFailed,required TResult Function( _BookAdding$ProgressedEvent value)  progressed,required TResult Function( _BookAdding$FailedEvent value)  failed,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( _BookAdding$PickEvent value)  pick,required TResult Function( _BookAdding$CancelEvent value)  cancel,required TResult Function( _BookAdding$SaveEvent value)  save,required TResult Function( _BookAdding$CopyingEvent value)  copying,required TResult Function( _BookAdding$PickedEvent value)  picked,required TResult Function( _BookAdding$PickFailedEvent value)  pickFailed,required TResult Function( _BookAdding$ProgressedEvent value)  progressed,required TResult Function( _BookAdding$FailedEvent value)  failed,}){
 final _that = this;
 switch (_that) {
 case _BookAdding$PickEvent():
 return pick(_that);case _BookAdding$CancelEvent():
 return cancel(_that);case _BookAdding$SaveEvent():
-return save(_that);case _BookAdding$PickedEvent():
+return save(_that);case _BookAdding$CopyingEvent():
+return copying(_that);case _BookAdding$PickedEvent():
 return picked(_that);case _BookAdding$PickFailedEvent():
 return pickFailed(_that);case _BookAdding$ProgressedEvent():
 return progressed(_that);case _BookAdding$FailedEvent():
@@ -108,13 +110,14 @@ return failed(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( _BookAdding$PickEvent value)?  pick,TResult? Function( _BookAdding$CancelEvent value)?  cancel,TResult? Function( _BookAdding$SaveEvent value)?  save,TResult? Function( _BookAdding$PickedEvent value)?  picked,TResult? Function( _BookAdding$PickFailedEvent value)?  pickFailed,TResult? Function( _BookAdding$ProgressedEvent value)?  progressed,TResult? Function( _BookAdding$FailedEvent value)?  failed,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( _BookAdding$PickEvent value)?  pick,TResult? Function( _BookAdding$CancelEvent value)?  cancel,TResult? Function( _BookAdding$SaveEvent value)?  save,TResult? Function( _BookAdding$CopyingEvent value)?  copying,TResult? Function( _BookAdding$PickedEvent value)?  picked,TResult? Function( _BookAdding$PickFailedEvent value)?  pickFailed,TResult? Function( _BookAdding$ProgressedEvent value)?  progressed,TResult? Function( _BookAdding$FailedEvent value)?  failed,}){
 final _that = this;
 switch (_that) {
 case _BookAdding$PickEvent() when pick != null:
 return pick(_that);case _BookAdding$CancelEvent() when cancel != null:
 return cancel(_that);case _BookAdding$SaveEvent() when save != null:
-return save(_that);case _BookAdding$PickedEvent() when picked != null:
+return save(_that);case _BookAdding$CopyingEvent() when copying != null:
+return copying(_that);case _BookAdding$PickedEvent() when picked != null:
 return picked(_that);case _BookAdding$PickFailedEvent() when pickFailed != null:
 return pickFailed(_that);case _BookAdding$ProgressedEvent() when progressed != null:
 return progressed(_that);case _BookAdding$FailedEvent() when failed != null:
@@ -135,12 +138,13 @@ return failed(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  pick,TResult Function()?  cancel,TResult Function( String title,  String? author,  String language,  int? voice)?  save,TResult Function( int reading,  PickedBook? file)?  picked,TResult Function( int reading,  Object error,  StackTrace stackTrace)?  pickFailed,TResult Function( int reading,  BookAddingProgress progress)?  progressed,TResult Function( int reading,  Object error,  StackTrace stackTrace)?  failed,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  pick,TResult Function()?  cancel,TResult Function( String title,  String? author,  String language,  int? voice)?  save,TResult Function( int reading)?  copying,TResult Function( int reading,  PickedBook? file)?  picked,TResult Function( int reading,  Object error,  StackTrace stackTrace)?  pickFailed,TResult Function( int reading,  BookAddingProgress progress)?  progressed,TResult Function( int reading,  Object error,  StackTrace stackTrace)?  failed,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _BookAdding$PickEvent() when pick != null:
 return pick();case _BookAdding$CancelEvent() when cancel != null:
 return cancel();case _BookAdding$SaveEvent() when save != null:
-return save(_that.title,_that.author,_that.language,_that.voice);case _BookAdding$PickedEvent() when picked != null:
+return save(_that.title,_that.author,_that.language,_that.voice);case _BookAdding$CopyingEvent() when copying != null:
+return copying(_that.reading);case _BookAdding$PickedEvent() when picked != null:
 return picked(_that.reading,_that.file);case _BookAdding$PickFailedEvent() when pickFailed != null:
 return pickFailed(_that.reading,_that.error,_that.stackTrace);case _BookAdding$ProgressedEvent() when progressed != null:
 return progressed(_that.reading,_that.progress);case _BookAdding$FailedEvent() when failed != null:
@@ -162,12 +166,13 @@ return failed(_that.reading,_that.error,_that.stackTrace);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  pick,required TResult Function()  cancel,required TResult Function( String title,  String? author,  String language,  int? voice)  save,required TResult Function( int reading,  PickedBook? file)  picked,required TResult Function( int reading,  Object error,  StackTrace stackTrace)  pickFailed,required TResult Function( int reading,  BookAddingProgress progress)  progressed,required TResult Function( int reading,  Object error,  StackTrace stackTrace)  failed,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  pick,required TResult Function()  cancel,required TResult Function( String title,  String? author,  String language,  int? voice)  save,required TResult Function( int reading)  copying,required TResult Function( int reading,  PickedBook? file)  picked,required TResult Function( int reading,  Object error,  StackTrace stackTrace)  pickFailed,required TResult Function( int reading,  BookAddingProgress progress)  progressed,required TResult Function( int reading,  Object error,  StackTrace stackTrace)  failed,}) {final _that = this;
 switch (_that) {
 case _BookAdding$PickEvent():
 return pick();case _BookAdding$CancelEvent():
 return cancel();case _BookAdding$SaveEvent():
-return save(_that.title,_that.author,_that.language,_that.voice);case _BookAdding$PickedEvent():
+return save(_that.title,_that.author,_that.language,_that.voice);case _BookAdding$CopyingEvent():
+return copying(_that.reading);case _BookAdding$PickedEvent():
 return picked(_that.reading,_that.file);case _BookAdding$PickFailedEvent():
 return pickFailed(_that.reading,_that.error,_that.stackTrace);case _BookAdding$ProgressedEvent():
 return progressed(_that.reading,_that.progress);case _BookAdding$FailedEvent():
@@ -185,12 +190,13 @@ return failed(_that.reading,_that.error,_that.stackTrace);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  pick,TResult? Function()?  cancel,TResult? Function( String title,  String? author,  String language,  int? voice)?  save,TResult? Function( int reading,  PickedBook? file)?  picked,TResult? Function( int reading,  Object error,  StackTrace stackTrace)?  pickFailed,TResult? Function( int reading,  BookAddingProgress progress)?  progressed,TResult? Function( int reading,  Object error,  StackTrace stackTrace)?  failed,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  pick,TResult? Function()?  cancel,TResult? Function( String title,  String? author,  String language,  int? voice)?  save,TResult? Function( int reading)?  copying,TResult? Function( int reading,  PickedBook? file)?  picked,TResult? Function( int reading,  Object error,  StackTrace stackTrace)?  pickFailed,TResult? Function( int reading,  BookAddingProgress progress)?  progressed,TResult? Function( int reading,  Object error,  StackTrace stackTrace)?  failed,}) {final _that = this;
 switch (_that) {
 case _BookAdding$PickEvent() when pick != null:
 return pick();case _BookAdding$CancelEvent() when cancel != null:
 return cancel();case _BookAdding$SaveEvent() when save != null:
-return save(_that.title,_that.author,_that.language,_that.voice);case _BookAdding$PickedEvent() when picked != null:
+return save(_that.title,_that.author,_that.language,_that.voice);case _BookAdding$CopyingEvent() when copying != null:
+return copying(_that.reading);case _BookAdding$PickedEvent() when picked != null:
 return picked(_that.reading,_that.file);case _BookAdding$PickFailedEvent() when pickFailed != null:
 return pickFailed(_that.reading,_that.error,_that.stackTrace);case _BookAdding$ProgressedEvent() when progressed != null:
 return progressed(_that.reading,_that.progress);case _BookAdding$FailedEvent() when failed != null:
@@ -334,6 +340,74 @@ as String,author: freezed == author ? _self.author : author // ignore: cast_null
 as String?,language: null == language ? _self.language : language // ignore: cast_nullable_to_non_nullable
 as String,voice: freezed == voice ? _self.voice : voice // ignore: cast_nullable_to_non_nullable
 as int?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class _BookAdding$CopyingEvent implements BookAddingEvent {
+  const _BookAdding$CopyingEvent(this.reading);
+  
+
+ final  int reading;
+
+/// Create a copy of BookAddingEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$BookAdding$CopyingEventCopyWith<_BookAdding$CopyingEvent> get copyWith => __$BookAdding$CopyingEventCopyWithImpl<_BookAdding$CopyingEvent>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BookAdding$CopyingEvent&&(identical(other.reading, reading) || other.reading == reading));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,reading);
+}
+
+@override
+String toString() {
+    return 'BookAddingEvent.copying(reading: $reading)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$BookAdding$CopyingEventCopyWith<$Res> implements $BookAddingEventCopyWith<$Res> {
+  factory _$BookAdding$CopyingEventCopyWith(_BookAdding$CopyingEvent value, $Res Function(_BookAdding$CopyingEvent) _then) = __$BookAdding$CopyingEventCopyWithImpl;
+@useResult
+$Res call({
+ int reading
+});
+
+
+
+
+}
+/// @nodoc
+class __$BookAdding$CopyingEventCopyWithImpl<$Res>
+    implements _$BookAdding$CopyingEventCopyWith<$Res> {
+  __$BookAdding$CopyingEventCopyWithImpl(this._self, this._then);
+
+  final _BookAdding$CopyingEvent _self;
+  final $Res Function(_BookAdding$CopyingEvent) _then;
+
+/// Create a copy of BookAddingEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? reading = null,}) {
+  return _then(_BookAdding$CopyingEvent(
+null == reading ? _self.reading : reading // ignore: cast_nullable_to_non_nullable
+as int,
   ));
 }
 
@@ -631,7 +705,8 @@ mixin _$BookAddingData {
  int? get total;/// The book, once read.
  PreparedBook? get book;/// The book in the library: the one saved, or the one that was there.
  int? get addedId;/// Whether the chosen file was in the library already.
- bool get alreadyAdded;/// Why the file could not be read or saved.
+ bool get alreadyAdded;/// Whether the copy of the chosen file ended with nothing: there is nothing to show.
+ bool get abandoned;/// Why the file could not be read or saved.
  Object? get error;
 /// Create a copy of BookAddingData
 /// with the given fields replaced by the non-null parameter values.
@@ -644,20 +719,20 @@ $BookAddingDataCopyWith<BookAddingData> get copyWith => _$BookAddingDataCopyWith
 @override
 bool operator ==(Object other) {
   final _this = this as BookAddingData;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is BookAddingData&&(identical(other.fileName, _this.fileName) || other.fileName == _this.fileName)&&(identical(other.done, _this.done) || other.done == _this.done)&&(identical(other.total, _this.total) || other.total == _this.total)&&(identical(other.book, _this.book) || other.book == _this.book)&&(identical(other.addedId, _this.addedId) || other.addedId == _this.addedId)&&(identical(other.alreadyAdded, _this.alreadyAdded) || other.alreadyAdded == _this.alreadyAdded)&&const DeepCollectionEquality().equals(other.error, _this.error));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is BookAddingData&&(identical(other.fileName, _this.fileName) || other.fileName == _this.fileName)&&(identical(other.done, _this.done) || other.done == _this.done)&&(identical(other.total, _this.total) || other.total == _this.total)&&(identical(other.book, _this.book) || other.book == _this.book)&&(identical(other.addedId, _this.addedId) || other.addedId == _this.addedId)&&(identical(other.alreadyAdded, _this.alreadyAdded) || other.alreadyAdded == _this.alreadyAdded)&&(identical(other.abandoned, _this.abandoned) || other.abandoned == _this.abandoned)&&const DeepCollectionEquality().equals(other.error, _this.error));
 }
 
 
 @override
 int get hashCode {
   final _this = this as BookAddingData;
-  return Object.hash(runtimeType,_this.fileName,_this.done,_this.total,_this.book,_this.addedId,_this.alreadyAdded,const DeepCollectionEquality().hash(_this.error));
+  return Object.hash(runtimeType,_this.fileName,_this.done,_this.total,_this.book,_this.addedId,_this.alreadyAdded,_this.abandoned,const DeepCollectionEquality().hash(_this.error));
 }
 
 @override
 String toString() {
   final _this = this as BookAddingData;
-  return 'BookAddingData(fileName: ${_this.fileName}, done: ${_this.done}, total: ${_this.total}, book: ${_this.book}, addedId: ${_this.addedId}, alreadyAdded: ${_this.alreadyAdded}, error: ${_this.error})';
+  return 'BookAddingData(fileName: ${_this.fileName}, done: ${_this.done}, total: ${_this.total}, book: ${_this.book}, addedId: ${_this.addedId}, alreadyAdded: ${_this.alreadyAdded}, abandoned: ${_this.abandoned}, error: ${_this.error})';
 }
 
 
@@ -668,7 +743,7 @@ abstract mixin class $BookAddingDataCopyWith<$Res>  {
   factory $BookAddingDataCopyWith(BookAddingData value, $Res Function(BookAddingData) _then) = _$BookAddingDataCopyWithImpl;
 @useResult
 $Res call({
- String? fileName, int done, int? total, PreparedBook? book, int? addedId, bool alreadyAdded, Object? error
+ String? fileName, int done, int? total, PreparedBook? book, int? addedId, bool alreadyAdded, bool abandoned, Object? error
 });
 
 
@@ -685,7 +760,7 @@ class _$BookAddingDataCopyWithImpl<$Res>
 
 /// Create a copy of BookAddingData
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? fileName = freezed,Object? done = null,Object? total = freezed,Object? book = freezed,Object? addedId = freezed,Object? alreadyAdded = null,Object? error = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? fileName = freezed,Object? done = null,Object? total = freezed,Object? book = freezed,Object? addedId = freezed,Object? alreadyAdded = null,Object? abandoned = null,Object? error = freezed,}) {
   return _then(BookAddingData(
 fileName: freezed == fileName ? _self.fileName : fileName // ignore: cast_nullable_to_non_nullable
 as String?,done: null == done ? _self.done : done // ignore: cast_nullable_to_non_nullable
@@ -693,6 +768,7 @@ as int,total: freezed == total ? _self.total : total // ignore: cast_nullable_to
 as int?,book: freezed == book ? _self.book : book // ignore: cast_nullable_to_non_nullable
 as PreparedBook?,addedId: freezed == addedId ? _self.addedId : addedId // ignore: cast_nullable_to_non_nullable
 as int?,alreadyAdded: null == alreadyAdded ? _self.alreadyAdded : alreadyAdded // ignore: cast_nullable_to_non_nullable
+as bool,abandoned: null == abandoned ? _self.abandoned : abandoned // ignore: cast_nullable_to_non_nullable
 as bool,error: freezed == error ? _self.error : error ,
   ));
 }
@@ -775,10 +851,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? fileName,  int done,  int? total,  PreparedBook? book,  int? addedId,  bool alreadyAdded,  Object? error)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? fileName,  int done,  int? total,  PreparedBook? book,  int? addedId,  bool alreadyAdded,  bool abandoned,  Object? error)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _BookAddingData() when $default != null:
-return $default(_that.fileName,_that.done,_that.total,_that.book,_that.addedId,_that.alreadyAdded,_that.error);case _:
+return $default(_that.fileName,_that.done,_that.total,_that.book,_that.addedId,_that.alreadyAdded,_that.abandoned,_that.error);case _:
   return orElse();
 
 }
@@ -796,10 +872,10 @@ return $default(_that.fileName,_that.done,_that.total,_that.book,_that.addedId,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? fileName,  int done,  int? total,  PreparedBook? book,  int? addedId,  bool alreadyAdded,  Object? error)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? fileName,  int done,  int? total,  PreparedBook? book,  int? addedId,  bool alreadyAdded,  bool abandoned,  Object? error)  $default,) {final _that = this;
 switch (_that) {
 case _BookAddingData():
-return $default(_that.fileName,_that.done,_that.total,_that.book,_that.addedId,_that.alreadyAdded,_that.error);}
+return $default(_that.fileName,_that.done,_that.total,_that.book,_that.addedId,_that.alreadyAdded,_that.abandoned,_that.error);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -813,10 +889,10 @@ return $default(_that.fileName,_that.done,_that.total,_that.book,_that.addedId,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? fileName,  int done,  int? total,  PreparedBook? book,  int? addedId,  bool alreadyAdded,  Object? error)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? fileName,  int done,  int? total,  PreparedBook? book,  int? addedId,  bool alreadyAdded,  bool abandoned,  Object? error)?  $default,) {final _that = this;
 switch (_that) {
 case _BookAddingData() when $default != null:
-return $default(_that.fileName,_that.done,_that.total,_that.book,_that.addedId,_that.alreadyAdded,_that.error);case _:
+return $default(_that.fileName,_that.done,_that.total,_that.book,_that.addedId,_that.alreadyAdded,_that.abandoned,_that.error);case _:
   return null;
 
 }
@@ -828,7 +904,7 @@ return $default(_that.fileName,_that.done,_that.total,_that.book,_that.addedId,_
 
 
 class _BookAddingData extends BookAddingData {
-  const _BookAddingData({this.fileName, this.done = 0, this.total, this.book, this.addedId, this.alreadyAdded = false, this.error}): super._();
+  const _BookAddingData({this.fileName, this.done = 0, this.total, this.book, this.addedId, this.alreadyAdded = false, this.abandoned = false, this.error}): super._();
   
 
 /// The name of the chosen file.
@@ -843,6 +919,8 @@ class _BookAddingData extends BookAddingData {
 @override final  int? addedId;
 /// Whether the chosen file was in the library already.
 @override@JsonKey() final  bool alreadyAdded;
+/// Whether the copy of the chosen file ended with nothing: there is nothing to show.
+@override@JsonKey() final  bool abandoned;
 /// Why the file could not be read or saved.
 @override final  Object? error;
 
@@ -856,18 +934,18 @@ _$BookAddingDataCopyWith<_BookAddingData> get copyWith => __$BookAddingDataCopyW
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BookAddingData&&(identical(other.fileName, fileName) || other.fileName == fileName)&&(identical(other.done, done) || other.done == done)&&(identical(other.total, total) || other.total == total)&&(identical(other.book, book) || other.book == book)&&(identical(other.addedId, addedId) || other.addedId == addedId)&&(identical(other.alreadyAdded, alreadyAdded) || other.alreadyAdded == alreadyAdded)&&const DeepCollectionEquality().equals(other.error, error));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BookAddingData&&(identical(other.fileName, fileName) || other.fileName == fileName)&&(identical(other.done, done) || other.done == done)&&(identical(other.total, total) || other.total == total)&&(identical(other.book, book) || other.book == book)&&(identical(other.addedId, addedId) || other.addedId == addedId)&&(identical(other.alreadyAdded, alreadyAdded) || other.alreadyAdded == alreadyAdded)&&(identical(other.abandoned, abandoned) || other.abandoned == abandoned)&&const DeepCollectionEquality().equals(other.error, error));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,fileName,done,total,book,addedId,alreadyAdded,const DeepCollectionEquality().hash(error));
+    return Object.hash(runtimeType,fileName,done,total,book,addedId,alreadyAdded,abandoned,const DeepCollectionEquality().hash(error));
 }
 
 @override
 String toString() {
-    return 'BookAddingData(fileName: $fileName, done: $done, total: $total, book: $book, addedId: $addedId, alreadyAdded: $alreadyAdded, error: $error)';
+    return 'BookAddingData(fileName: $fileName, done: $done, total: $total, book: $book, addedId: $addedId, alreadyAdded: $alreadyAdded, abandoned: $abandoned, error: $error)';
 }
 
 
@@ -878,7 +956,7 @@ abstract mixin class _$BookAddingDataCopyWith<$Res> implements $BookAddingDataCo
   factory _$BookAddingDataCopyWith(_BookAddingData value, $Res Function(_BookAddingData) _then) = __$BookAddingDataCopyWithImpl;
 @override @useResult
 $Res call({
- String? fileName, int done, int? total, PreparedBook? book, int? addedId, bool alreadyAdded, Object? error
+ String? fileName, int done, int? total, PreparedBook? book, int? addedId, bool alreadyAdded, bool abandoned, Object? error
 });
 
 
@@ -895,7 +973,7 @@ class __$BookAddingDataCopyWithImpl<$Res>
 
 /// Create a copy of BookAddingData
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? fileName = freezed,Object? done = null,Object? total = freezed,Object? book = freezed,Object? addedId = freezed,Object? alreadyAdded = null,Object? error = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? fileName = freezed,Object? done = null,Object? total = freezed,Object? book = freezed,Object? addedId = freezed,Object? alreadyAdded = null,Object? abandoned = null,Object? error = freezed,}) {
   return _then(_BookAddingData(
 fileName: freezed == fileName ? _self.fileName : fileName // ignore: cast_nullable_to_non_nullable
 as String?,done: null == done ? _self.done : done // ignore: cast_nullable_to_non_nullable
@@ -903,6 +981,7 @@ as int,total: freezed == total ? _self.total : total // ignore: cast_nullable_to
 as int?,book: freezed == book ? _self.book : book // ignore: cast_nullable_to_non_nullable
 as PreparedBook?,addedId: freezed == addedId ? _self.addedId : addedId // ignore: cast_nullable_to_non_nullable
 as int?,alreadyAdded: null == alreadyAdded ? _self.alreadyAdded : alreadyAdded // ignore: cast_nullable_to_non_nullable
+as bool,abandoned: null == abandoned ? _self.abandoned : abandoned // ignore: cast_nullable_to_non_nullable
 as bool,error: freezed == error ? _self.error : error ,
   ));
 }

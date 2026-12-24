@@ -461,6 +461,27 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
   String get bookNotSaved => 'Книга не сохранена: что-то пошло не так. Попробуйте ещё раз.';
 
   @override
+  String get noSpaceTitle => 'Не хватает места';
+
+  @override
+  String get noSpaceCopyPhone => 'На этом телефоне не хватает места для копии книги.';
+
+  @override
+  String get noSpaceCopyTablet => 'На этом планшете не хватает места для копии книги.';
+
+  @override
+  String get noSpaceCopyMac => 'На этом Mac не хватает места для копии книги.';
+
+  @override
+  String get bookNotSavedNoSpacePhone => 'Книга не сохранена: на этом телефоне не хватает места.';
+
+  @override
+  String get bookNotSavedNoSpaceTablet => 'Книга не сохранена: на этом планшете не хватает места.';
+
+  @override
+  String get bookNotSavedNoSpaceMac => 'Книга не сохранена: на этом Mac не хватает места.';
+
+  @override
   String get chooseAnotherFile => 'Выбрать другой файл';
 
   @override

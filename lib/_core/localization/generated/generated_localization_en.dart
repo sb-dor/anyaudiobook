@@ -462,6 +462,31 @@ class GeneratedLocalizationEn extends GeneratedLocalization {
   String get bookNotSaved => 'The book was not saved: something went wrong. Try again.';
 
   @override
+  String get noSpaceTitle => 'Not enough space';
+
+  @override
+  String get noSpaceCopyPhone => 'There is not enough space on this phone for a copy of the book.';
+
+  @override
+  String get noSpaceCopyTablet =>
+      'There is not enough space on this tablet for a copy of the book.';
+
+  @override
+  String get noSpaceCopyMac => 'There is not enough space on this Mac for a copy of the book.';
+
+  @override
+  String get bookNotSavedNoSpacePhone =>
+      'The book was not saved: there is not enough space on this phone.';
+
+  @override
+  String get bookNotSavedNoSpaceTablet =>
+      'The book was not saved: there is not enough space on this tablet.';
+
+  @override
+  String get bookNotSavedNoSpaceMac =>
+      'The book was not saved: there is not enough space on this Mac.';
+
+  @override
   String get chooseAnotherFile => 'Choose another file';
 
   @override

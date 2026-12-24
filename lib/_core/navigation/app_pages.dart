@@ -90,17 +90,19 @@ final class BookAddingPage extends AppPage {
       );
 }
 
-/// Why a file could not be added; [problem] is `null` when the fault is not the file's.
+/// Why a file could not be added; [problem] is `null` when the fault is not the file's, and
+/// [noSpace] tells that it is the full storage of the device.
 final class BookProblemPage extends AppPage {
-  BookProblemPage(this.problem, {required int colorIndex})
+  BookProblemPage(this.problem, {required int colorIndex, this.noSpace = false})
     : super(
         name: 'bookProblem',
         arguments: null,
-        child: BookProblemScreen(problem: problem, colorIndex: colorIndex),
+        child: BookProblemScreen(problem: problem, noSpace: noSpace, colorIndex: colorIndex),
         key: const ValueKey<String>('bookProblem'),
       );
 
   final BookProblem? problem;
+  final bool noSpace;
 }
 
 /// What is known of a book, to look at and to change.

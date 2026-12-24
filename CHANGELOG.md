@@ -18,7 +18,8 @@ changed for them, not which files changed. See `docs/rules/configuration.md`, "C
 - The library: your books with how far each one is, the last opened on top, as a list on a phone
   and as covers on a wide window.
 - Adding a book from a PDF, EPUB, FB2, DOCX or TXT file: its title, author, language and voice can
-  be changed before it is added, and a file that cannot be read says why.
+  be changed before it is added, and a file that cannot be read says why. A file that takes a
+  while to fetch can be cancelled, and a full storage is said in words.
 - Book details: change the title, author, language or voice of a book that is in the library.
 - Delete a book, with its notes and saved places; the question says what goes, and your file is not
   touched.

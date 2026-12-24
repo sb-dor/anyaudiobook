@@ -7,6 +7,7 @@ import 'package:anyaudiobook/book_adding/models/picked_book.dart';
 import 'package:anyaudiobook/book_adding/models/prepared_book.dart';
 import 'package:bloc/bloc.dart';
 import 'package:book_reader/book_reader.dart';
+import 'package:database/database.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'book_adding_bloc.freezed.dart';
@@ -27,6 +28,9 @@ sealed class BookAddingEvent with _$BookAddingEvent {
     required String language,
     required int? voice,
   }) = _BookAdding$SaveEvent;
+
+  /// The picker asked for the reading numbered [reading] copies the chosen file.
+  const factory BookAddingEvent.copying(int reading) = _BookAdding$CopyingEvent;
 
   /// The picker asked for the reading numbered [reading] has answered with the chosen file;
   /// `null` when it was closed.
@@ -67,6 +71,9 @@ sealed class BookAddingData with _$BookAddingData {
     /// Whether the chosen file was in the library already.
     @Default(false) bool alreadyAdded,
 
+    /// Whether the copy of the chosen file ended with nothing: there is nothing to show.
+    @Default(false) bool abandoned,
+
     /// Why the file could not be read or saved.
     Object? error,
   }) = _BookAddingData;
@@ -74,6 +81,14 @@ sealed class BookAddingData with _$BookAddingData {
   const BookAddingData._();
 
   static const BookAddingData empty = BookAddingData();
+
+  /// Whether it failed because the device's storage is full.
+  bool get noSpace => switch (error) {
+    BookPickException(errorType: 'no_space') => true,
+    // SQLite's code for a full disk.
+    DatabaseException(resultCode: 13) => true,
+    _ => false,
+  };
 
   /// What is wrong with the file; `null` when the fault is not the file's.
   BookProblem? get problem => switch (error) {
@@ -112,6 +127,7 @@ final class BookAddingBloc extends Bloc<BookAddingEvent, BookAddingState> {
     on<BookAddingEvent>(
       (event, emit) => switch (event) {
         final _BookAdding$PickEvent event => _bookAdding$PickEvent(event, emit),
+        final _BookAdding$CopyingEvent event => _bookAdding$CopyingEvent(event, emit),
         final _BookAdding$PickedEvent event => _bookAdding$PickedEvent(event, emit),
         final _BookAdding$PickFailedEvent event => _bookAdding$PickFailedEvent(event, emit),
         final _BookAdding$CancelEvent event => _bookAdding$CancelEvent(event, emit),
@@ -134,27 +150,34 @@ final class BookAddingBloc extends Bloc<BookAddingEvent, BookAddingState> {
 
   PickedBook? _file;
 
-  /// Whether the picker was opened and its answer not yet taken.
-  bool _picking = false;
+  /// The number of the pick whose answer has not been taken yet.
+  int? _pick;
+
+  /// Whether that pick has told that it copies.
+  bool _copying = false;
 
   /// Opens the picker, once: nothing happens while it is up or while a file is being read.
   void _bookAdding$PickEvent(_BookAdding$PickEvent event, Emitter<BookAddingState> emit) {
-    if (_picking || _reading != null) return;
-    _picking = true;
-    unawaited(_openPicker(++_number));
+    if (_pick != null || _reading != null) return;
+    final number = _pick = ++_number;
+    unawaited(_openPicker(number));
   }
 
   /// Brings the answer of the picker back as an event.
   Future<void> _openPicker(int number) async {
     final PickedBook? file;
     try {
-      file = await _picker.pick();
+      file = await _picker.pick(
+        onCopying: () {
+          if (!isClosed) add(BookAddingEvent.copying(number));
+        },
+      );
     } on Object catch (error, stackTrace) {
       if (!isClosed) add(BookAddingEvent.pickFailed(number, error, stackTrace));
       return;
     }
     // The page was left, or the adding cancelled, while the picker was up: not wanted.
-    if (isClosed || (file != null && number != _number)) {
+    if (isClosed || number != _number) {
       if (file != null) await _picker.discard(file);
       if (!isClosed) add(BookAddingEvent.picked(number, null));
       return;
@@ -164,14 +187,35 @@ final class BookAddingBloc extends Bloc<BookAddingEvent, BookAddingState> {
     add(BookAddingEvent.picked(number, file));
   }
 
+  void _bookAdding$CopyingEvent(_BookAdding$CopyingEvent event, Emitter<BookAddingState> emit) {
+    if (event.reading != _number) return;
+    _copying = true;
+    emit(const BookAddingState.processing(data: BookAddingData.empty));
+  }
+
+  /// Takes the pick numbered [number] as answered.
+  void _answered(int number) {
+    if (_pick != number) return;
+    _pick = null;
+    _copying = false;
+  }
+
   /// Starts to read the chosen file; a closed picker changes nothing.
   Future<void> _bookAdding$PickedEvent(
     _BookAdding$PickedEvent event,
     Emitter<BookAddingState> emit,
   ) async {
-    _picking = false;
+    final copied = _pick == event.reading && _copying;
+    _answered(event.reading);
     final file = event.file;
-    if (file == null || event.reading != _number) return;
+    if (event.reading != _number) return;
+    if (file == null) {
+      // A closed picker changes nothing; a copy has a page, which has nothing left to show.
+      if (copied) {
+        emit(const BookAddingState.idle(data: BookAddingData(abandoned: true)));
+      }
+      return;
+    }
     try {
       emit(BookAddingState.processing(data: BookAddingData(fileName: file.name)));
       final number = event.reading;
@@ -192,7 +236,7 @@ final class BookAddingBloc extends Bloc<BookAddingEvent, BookAddingState> {
     _BookAdding$PickFailedEvent event,
     Emitter<BookAddingState> emit,
   ) {
-    _picking = false;
+    _answered(event.reading);
     if (event.reading != _number) return;
     _fail(event.error, event.stackTrace, emit);
   }
@@ -287,12 +331,18 @@ final class BookAddingBloc extends Bloc<BookAddingEvent, BookAddingState> {
     }
   }
 
-  /// Cancels the reading, if one runs, and removes the copy of its file.
+  /// Cancels the copy or the reading, if one runs, and removes the copy of the file.
   Future<void> _stopReading() async {
+    final copying = _copying;
+    if (copying) {
+      _copying = false;
+      _pick = null;
+    }
     final reading = _reading;
     final file = _file;
     _reading = null;
     _file = null;
+    if (copying) await _picker.cancel();
     await reading?.cancel();
     if (file != null) await _picker.discard(file);
   }
