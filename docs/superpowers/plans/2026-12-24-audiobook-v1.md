@@ -156,8 +156,10 @@ Plus: `Size(411, 960)` with a half-open fold `Rect.fromLTWH(0, 480, 411, 0)` giv
 - Produces: `AppNavigator` (code in `docs/rules/navigation.md`), sealed `AppPage`; app-wide `SettingsBloc` in `Dependencies`; `$disposeApp` closes what `Dependencies` owns;
 
 ```dart
+enum ThemeChoice { system, light, dark }   // the app widget maps it to ThemeMode
+
 final class AppSettings {
-  final ThemeMode theme;      // system
+  final ThemeChoice theme;    // system
   final int readingSize;      // index into [17, 19, 21, 24, 28], default 1
   final double speed;         // one of 1, 1.25, 1.5, 2, 0.75
   final int defaultVoice;     // 0
@@ -167,9 +169,18 @@ abstract interface class ISettingsRepository {
   Future<AppSettings> load();
   Future<void> save(AppSettings settings);
 }
+
+// One event per setting, each applied to the settings in the state, so none undoes another.
+sealed class SettingsEvent {
+  const factory SettingsEvent.themeChanged(ThemeChoice theme);
+  const factory SettingsEvent.readingSizeChanged(int readingSize);
+  const factory SettingsEvent.speedChanged(double speed);
+  const factory SettingsEvent.defaultVoiceChanged(int voice);
+  const factory SettingsEvent.voiceChosen();
+}
 ```
 
-- [ ] **Step 1: Write the failing tests:** the three tabs sit at the bottom at 390×844, on the right at 466×678, on the left at 1180×820; switching a tab and back keeps the first tab's scroll offset; a stored `speed` of 9 loads as 1; saving emits `successful` with the new settings.
+- [ ] **Step 1: Write the failing tests:** the three tabs sit at the bottom at 390×844, on the right at 466×678, on the left at 1180×820; switching a tab and back keeps the first tab's scroll offset; a stored `speed` of 9 loads as 1; a change emits `successful` with the new settings; two changes added without waiting both survive.
 - [ ] **Step 2:** Run `flutter test test/home test/settings`. Expected: FAIL.
 - [ ] **Step 3:** Implement. Tabs are nested `AppNavigator`s in an `IndexedStack`; the tab bar is one widget placed by `TabsPlace`.
 - [ ] **Step 4:** Run again. Expected: PASS. Look at it on the iPhone Duo simulator, closed and open, with a screenshot of each.
