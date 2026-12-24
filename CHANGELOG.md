@@ -18,6 +18,10 @@ changed for them, not which files changed. See `docs/rules/configuration.md`, "C
 - Adding a book from a PDF, EPUB, FB2, DOCX or TXT file: its title, author, language and voice can
   be changed before it is added, and a file that cannot be read says why.
 - Book details: change the title, author, language or voice of a book that is in the library.
+- Delete a book, with its notes and saved places; the question says what goes, and your file is not
+  touched.
+- A long press or right click on a book (or Shift+F10, the Menu key, Control+Return, or a screen
+  reader's actions) offers its details and deleting it.
 
 ## [1.0.0] - 2026-12-24
 

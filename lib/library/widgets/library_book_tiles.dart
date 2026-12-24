@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/library/models/library_book.dart';
+import 'package:anyaudiobook/library/widgets/book_menu.dart';
 import 'package:anyaudiobook/library/widgets/book_status.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/ui.dart' show AppColorsContext, BookCover;
@@ -16,52 +17,56 @@ class LibraryBookRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final muted = context.colors.muted;
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(8),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Row(
-              spacing: 14,
-              children: <Widget>[
-                SizedBox(
-                  width: 48,
-                  height: 72,
-                  child: BookCover(
-                    title: book.title,
-                    colorIndex: book.colorIndex,
-                    progress: book.progress,
+    return BookMenu(
+      book: book,
+      builder: (context, actions) => MergeSemantics(
+        child: Semantics(
+          button: true,
+          customSemanticsActions: actions,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Row(
+                spacing: 14,
+                children: <Widget>[
+                  SizedBox(
+                    width: 48,
+                    height: 72,
+                    child: BookCover(
+                      title: book.title,
+                      colorIndex: book.colorIndex,
+                      progress: book.progress,
+                    ),
                   ),
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 2,
-                    children: <Widget>[
-                      Text(
-                        book.title,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                      ),
-                      if (book.author case final String author)
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 2,
+                      children: <Widget>[
                         Text(
-                          author,
-                          maxLines: 2,
+                          book.title,
+                          maxLines: 3,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 14, color: muted),
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                         ),
-                      Text(
-                        bookStatus(Localization.of(context), book),
-                        style: TextStyle(fontSize: 13, color: muted),
-                      ),
-                    ],
+                        if (book.author case final String author)
+                          Text(
+                            author,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 14, color: muted),
+                          ),
+                        Text(
+                          bookStatus(Localization.of(context), book),
+                          style: TextStyle(fontSize: 13, color: muted),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -138,28 +143,32 @@ class _Cell extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: TextStyle(fontSize: size, height: _lineHeight, color: muted),
     );
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(6),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              // The cover is a drawing to a screen reader: the book is named here.
-              Semantics(
-                label: book.title,
-                child: BookCover(
-                  title: book.title,
-                  colorIndex: book.colorIndex,
-                  progress: book.progress,
+    return BookMenu(
+      book: book,
+      builder: (context, actions) => MergeSemantics(
+        child: Semantics(
+          button: true,
+          customSemanticsActions: actions,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                // The cover is a drawing to a screen reader: the book is named here.
+                Semantics(
+                  label: book.title,
+                  child: BookCover(
+                    title: book.title,
+                    colorIndex: book.colorIndex,
+                    progress: book.progress,
+                  ),
                 ),
-              ),
-              const SizedBox(height: _textGap),
-              if (book.author case final String author) line(author, _authorSize),
-              line(bookStatus(Localization.of(context), book), _statusSize),
-            ],
+                const SizedBox(height: _textGap),
+                if (book.author case final String author) line(author, _authorSize),
+                line(bookStatus(Localization.of(context), book), _statusSize),
+              ],
+            ),
           ),
         ),
       ),
