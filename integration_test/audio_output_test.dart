@@ -101,18 +101,20 @@ void main() {
     expect(errors, isEmpty);
   });
 
-  testWidgets('what comes in the very moment it ends is played, every time', (_) async {
-    // The player on macOS stood still for good after some of these. The moment is a few
-    // milliseconds wide, so each round comes closer to it: earlier when it was too late.
-    var offset = const Duration(milliseconds: 290);
-    for (var round = 0; round < 40; round++) {
+  /// Adds a file in the very moment the one before it ends, once for each of [lengths] of that one:
+  /// the player on macOS stood still for good after some of these. The moment is a few milliseconds
+  /// wide, so each round comes closer to it: earlier when it was too late.
+  Future<void> addInTheMoment(Iterable<int> lengths) async {
+    var offset = const Duration(milliseconds: 110);
+    for (final (round, milliseconds) in lengths.indexed) {
       events.clear();
       unawaited(output.clear());
       unawaited(output.play());
-      unawaited(output.add(0, silence(const Duration(milliseconds: 200))));
+      final length = Duration(milliseconds: milliseconds);
+      unawaited(output.add(0, silence(length)));
       final next = silence(const Duration(milliseconds: 200));
       await output.started.first;
-      await Future<void>.delayed(offset);
+      await Future<void>.delayed(length + offset);
       final late = events.contains('dry');
       final over = output.ranDry.first;
       unawaited(output.add(1, next));
@@ -122,6 +124,14 @@ void main() {
       expect(events.where((event) => event != 'dry'), ['0', '1']);
     }
     expect(errors, isEmpty);
+  }
+
+  testWidgets('what comes in the very moment it ends is played, every time', (_) async {
+    await addInTheMoment(Iterable<int>.generate(30, (_) => 200));
+  });
+
+  testWidgets('also after a file long enough to be asked about', (_) async {
+    await addInTheMoment(Iterable<int>.generate(12, (round) => const [1000, 1200, 2000][round % 3]));
   });
 
   testWidgets('nothing sounds while paused, nor before play', (_) async {

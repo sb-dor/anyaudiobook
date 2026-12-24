@@ -61,6 +61,9 @@ On the Mac, 3 steps took about 0.7 of the work of 5, and 4 threads were no clear
   loses its place when several before the current one go together.
 - On macOS `just_audio` 0.10.6 can stand still for good, and call that playing, when a file is added in the
   last moments of the one before: 53 times in 202 tries made for it. `position` does not show it, because it
-  is only worked out from the clock. Setting the speed it already has started the player again every time.
+  is only worked out from the clock, nor do the player's events: the new file comes with the last position
+  of the one before. Setting the speed it already has started the player again every time.
+- Every change of the playlist on macOS makes the pause before the next file about 90 ms longer (0.10.6).
+  The files themselves take no longer. Several changes during one file cost no more than one.
 - On the 2 GB emulator Android closed another app to free memory while ours played. Phones with 2 to 3 GB
   are at risk of losing ours too.
