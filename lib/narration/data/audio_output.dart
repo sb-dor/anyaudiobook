@@ -32,7 +32,7 @@ abstract interface class IAudioOutput {
   /// last word.
   Future<void> clear();
 
-  /// Drops everything after the sentence that sounds.
+  /// Drops everything after the sentence that sounds, or is the next to.
   Future<void> dropAfterCurrent();
 
   Future<void> play();

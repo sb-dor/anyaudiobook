@@ -72,6 +72,10 @@ class FakeAudioOutput implements IAudioOutput {
 
   /// The sentences whose files the player does not take when their turn comes: they never start.
   final Set<int> refused = <int>{};
+
+  /// So long the player needs before a sentence sounds in the silence.
+  Duration timeToStart = Duration.zero;
+  Timer? _starting;
   int? _last;
 
   @override
@@ -97,7 +101,7 @@ class FakeAudioOutput implements IAudioOutput {
       throw error;
     }
     queue.add(sentence);
-    scheduleMicrotask(_sound);
+    _start();
   }
 
   @override
@@ -105,25 +109,45 @@ class FakeAudioOutput implements IAudioOutput {
     clears++;
     queue.clear();
     _last = null;
+    _endStart();
   }
 
   @override
-  Future<void> dropAfterCurrent() async => queue.removeWhere((sentence) => sentence != _last);
+  Future<void> dropAfterCurrent() async {
+    await null; // after what was added before
+    final current = queue.firstOrNull;
+    queue.removeWhere((sentence) => sentence != current);
+  }
 
   @override
   Future<void> play() async {
     isPlaying = true;
-    scheduleMicrotask(_sound);
+    _start();
   }
 
   @override
   Future<void> pause() async {
     pauses++;
     isPlaying = false;
+    _endStart();
   }
 
   @override
   Future<void> setSpeed(double speed) async => this.speed = speed;
+
+  void _start() {
+    if (!isPlaying || queue.firstOrNull == _last) return; // it sounds already, or there is nothing
+    if (timeToStart == Duration.zero) return scheduleMicrotask(_sound);
+    _starting ??= Timer(timeToStart, () {
+      _starting = null;
+      _sound();
+    });
+  }
+
+  void _endStart() {
+    _starting?.cancel();
+    _starting = null;
+  }
 
   void _sound() {
     if (!isPlaying || queue.isEmpty) return;
@@ -165,7 +189,7 @@ class FakeAudioOutput implements IAudioOutput {
   void interrupt({required bool playing}) {
     isPlaying = playing;
     _playing.add(playing);
-    _sound();
+    playing ? _start() : _endStart();
   }
 }
 

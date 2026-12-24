@@ -178,6 +178,16 @@ void main() {
     expect(events, ['0', 'dry']);
   });
 
+  test('dropped before the first sentence sounds: that one is still heard', () async {
+    [0, 0, 1, 2].forEach(add);
+    unawaited(output.dropAfterCurrent());
+    unawaited(output.play());
+    await pumpEventQueue();
+
+    expect(player.files, ['/0.wav', '/0.wav']);
+    expect(events, ['0']);
+  });
+
   test('dropped between the two pieces of a sentence: the second is still heard', () async {
     unawaited(output.play());
     [0, 0, 1].forEach(add);
