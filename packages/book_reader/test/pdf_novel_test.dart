@@ -18,6 +18,21 @@ void main() {
     });
   }
 
+  for (final seed in [1, 2, 3, 4, 5]) {
+    test('so is every word of one with letters, quotations and counted pages ($seed)', () {
+      final (:pages, :paragraphs) = typesetNovel(seed: seed, rich: true);
+      final set = <PdfLine>[for (final page in pages) ...page.lines];
+      expect(set.where((line) => line.left == margin + 25 && line.height > 7), isNotEmpty);
+      expect(set.where((line) => line.left == margin + 25 + 14), isNotEmpty);
+      // Some letter runs from the foot of a page onto the next.
+      expect(
+        pages.where((page) => page.lines.first.top < 70 && page.lines.first.height < 8),
+        isNotEmpty,
+      );
+      expect(paragraphsOf(pages), paragraphs);
+    });
+  }
+
   test('a page of a Russian novel', () {
     PdfLine at(String text, int row, {bool indented = false, double? width, double height = 10}) =>
         line(

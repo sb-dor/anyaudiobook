@@ -44,12 +44,12 @@ int footnoteStart(
   return lines.length;
 }
 
-/// Whether [lines], a page, open in small type: low boxes all, or lines set close together.
+/// Whether [lines], a page, open in small type: a low box, or lines set close together. It may be
+/// no more than the end of what ran over.
 bool _isSmall(List<PdfLine> lines, {required double body, required double pitch}) {
   if (lines.isEmpty) return false;
-  final opening = lines.take(3).toList();
-  return opening.every((line) => line.height < body * smallType) ||
-      (opening.length > 1 && opening[1].top - opening[0].top < pitch * smallType);
+  return lines.first.height < body * smallType ||
+      (lines.length > 1 && lines[1].top - lines.first.top < pitch * smallType);
 }
 
 /// The footnotes that [lines] make, one for each mark.

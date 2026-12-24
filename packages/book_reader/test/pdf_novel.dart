@@ -24,7 +24,11 @@ const List<String> _words = <String>[
 /// What the book is and what reading it should give.
 typedef Novel = ({List<PdfPageLines> pages, List<String> paragraphs});
 
-Novel typesetNovel({int chapters = 8, int seed = 1}) => _Typesetter(Random(seed)).set(chapters);
+/// A [rich] novel also has "Page N of M" on every page, a letter in small type that starts low and
+/// runs over in every chapter, quotations inset on both sides, with first-line indents and without,
+/// and notes in type only a little smaller than the text: 9 points in 10.5.
+Novel typesetNovel({int chapters = 8, int seed = 1, bool rich = false}) =>
+    _Typesetter(Random(seed), rich: rich).set(chapters);
 
 /// How high the box of [text] is, and how far below the top of the capitals it starts.
 (double, double) _box(String text) {
@@ -35,9 +39,13 @@ Novel typesetNovel({int chapters = 8, int seed = 1}) => _Typesetter(Random(seed)
 }
 
 final class _Typesetter {
-  _Typesetter(this._random);
+  _Typesetter(this._random, {required this.rich});
 
   final Random _random;
+  final bool rich;
+
+  /// The pages that a letter in small type runs over onto.
+  final List<int> _letters = <int>[];
   final List<PdfPageLines> _pages = <PdfPageLines>[];
   final List<String> _paragraphs = <String>[];
   List<PdfLine> _lines = <PdfLine>[];
@@ -51,7 +59,13 @@ final class _Typesetter {
   Novel set(int chapters) {
     for (var chapter = 1; chapter <= chapters; chapter++) {
       _open(chapter);
+      var hasLetter = !rich;
       for (var index = 0; index < 34; index++) {
+        if (!hasLetter && _y > 340 && _y < 390) {
+          hasLetter = true;
+          _letter();
+        }
+        if (rich && (index == 5 || index == 17)) _quotation(indented: index == 17);
         if (index % 11 == 10) {
           _stars();
           _paragraph(_prose(), indent: false);
@@ -63,6 +77,13 @@ final class _Typesetter {
       }
       _endPage();
       _flushNotes();
+    }
+    if (rich) {
+      for (final (index, page) in _pages.indexed) {
+        page.lines.add(
+          line('Page ${index + 1} of ${_pages.length}', 504, left: 150, width: 60, height: 6.1),
+        );
+      }
     }
     return (pages: _pages, paragraphs: _paragraphs);
   }
@@ -105,6 +126,25 @@ final class _Typesetter {
     _paragraph('T$rest', dropCapital: true);
   }
 
+  String _long() =>
+      <String>[for (var i = 0; i < 9; i++) _sentence(8 + _random.nextInt(6))].join(' ');
+
+  void _letter() {
+    final page = _pages.length;
+    _y += 8;
+    _paragraph(_long(), size: 0.75, linePitch: 11);
+    _y += 8;
+    if (_pages.length > page) _letters.add(page);
+  }
+
+  void _quotation({required bool indented}) {
+    _y += 8;
+    for (var i = 0; i < (indented ? 2 : 1); i++) {
+      _paragraph(_long(), indent: indented, inset: 25);
+    }
+    _y += 8;
+  }
+
   void _stars() {
     if (_y + 3 * pitch > _bottom) {
       _endPage();
@@ -114,7 +154,14 @@ final class _Typesetter {
     _y += 2 * pitch;
   }
 
-  void _paragraph(String text, {bool indent = true, bool dropCapital = false}) {
+  void _paragraph(
+    String text, {
+    bool indent = true,
+    bool dropCapital = false,
+    double inset = 0,
+    double size = 1,
+    double linePitch = pitch,
+  }) {
     final words = text.split(' ');
     var index = 0;
     var row = 0;
@@ -125,9 +172,11 @@ final class _Typesetter {
         if (row == 0) _flushNotes();
       }
       final besideCapital = dropCapital && row < 3;
-      final left = besideCapital ? margin + 28 : margin + (row == 0 && indent ? _indent : 0);
-      final room = margin + fullWidth - (dropCapital && row == 0 ? margin : left);
-      final fits = (room / _charWidth).floor();
+      final left = besideCapital
+          ? margin + 28
+          : margin + inset + (row == 0 && indent ? _indent : 0);
+      final room = margin + fullWidth - inset - (dropCapital && row == 0 ? margin : left);
+      final fits = (room / (_charWidth * size)).floor();
       var set = carried ?? '';
       carried = null;
       while (index < words.length) {
@@ -153,16 +202,16 @@ final class _Typesetter {
         break;
       }
       final last = index >= words.length && carried == null;
-      final width = last ? set.length * _charWidth : room;
+      final width = last ? set.length * _charWidth * size : room;
       if (dropCapital && row == 0) {
         _add('${set[0]} ${set.substring(1)}', margin + 1, width - 1, height: 31.6, top: _y);
       } else {
-        _add(set, left, width);
+        _add(set, left, width, height: size == 1 ? null : _box(set).$1 * size);
       }
-      _y += pitch;
+      _y += linePitch;
       row++;
       // A note now and then, on a page that a paragraph runs over.
-      if (_note == null && _pages.length % 5 == 2 && row == 1) _note = _sentence(12);
+      if (_note == null && size == 1 && _pages.length % 5 == 2 && row == 1) _note = _sentence(12);
     }
     _paragraphs.add(text);
     _flushNotes();
@@ -176,7 +225,8 @@ final class _Typesetter {
   void _endPage() {
     final page = _pages.length;
     if (_lines.first.height == 15) {
-      _lines.add(folio('${page + 1}'));
+      // A rich novel counts every page at the end.
+      if (!rich) _lines.add(folio('${page + 1}'));
     } else if (page.isEven) {
       _lines.add(head('THE LONG ROAD'));
     } else {
@@ -185,10 +235,10 @@ final class _Typesetter {
     if (_note case final String text) {
       _noteNumber++;
       final note = '$_noteNumber $text';
-      final at = note.lastIndexOf(' ', 50);
+      final at = note.lastIndexOf(' ', min(50, note.length - 1));
       _lines
-        ..add(line(note.substring(0, at), 468.4, width: 230, height: 7.3))
-        ..add(line(note.substring(at + 1), 478.4, width: 90, height: 5.7));
+        ..add(line(note.substring(0, at), 468.4, width: 230, height: rich ? 8.6 : 7.3))
+        ..add(line(note.substring(at + 1), 479.4, width: 90, height: rich ? 6.7 : 5.7));
       _notes.add(note);
       _note = null;
     }
