@@ -1,5 +1,5 @@
 import 'package:drift/drift.dart';
-import 'package:drift/remote.dart';
+import 'package:drift/isolate.dart' show DriftRemoteException;
 
 /// A statement the database could not run, or a database it could not open.
 ///
