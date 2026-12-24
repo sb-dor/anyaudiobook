@@ -68,7 +68,8 @@ List<RawChapter> _chapters(Iterable<MarkupElement> paragraphs, Set<String> headi
   var text = <String>[];
 
   void endChapter() {
-    chapters.add(RawChapter(title: title, paragraphs: text));
+    // A titled chapter starts with the paragraph of its heading.
+    chapters.add(RawChapter(title: title, paragraphs: text, headings: title == null ? 0 : 1));
     text = <String>[];
   }
 

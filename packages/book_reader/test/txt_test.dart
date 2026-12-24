@@ -95,6 +95,12 @@ void main() {
       expect(titles(book), ['Chapter 1']);
     });
 
+    test('speaks a title once when the text repeats its line', () {
+      final book = readText('Chapter 1\n\nCHAPTER 1\n\nText.');
+      expect(titles(book), ['CHAPTER 1']);
+      expect(sentencesOf(book.chapters.single), ['CHAPTER 1', 'Text.']);
+    });
+
     test('says no text for a book of spaces and marks', () {
       expect(() => readText('  \n\n \t * * * \n'), throwsProblem(BookProblem.noText));
       expect(() => read(Uint8List(0)), throwsProblem(BookProblem.noText));

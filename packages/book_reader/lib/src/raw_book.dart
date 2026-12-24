@@ -1,3 +1,4 @@
+import 'package:book_reader/src/block_text.dart';
 import 'package:book_reader/src/book_problem.dart';
 import 'package:book_reader/src/book_text.dart';
 import 'package:book_reader/src/language.dart';
@@ -7,23 +8,30 @@ import 'package:characters/characters.dart';
 /// The most sentences a book without chapters keeps in one piece.
 const int _partSentences = 2000;
 
-/// The longest title, in characters; a longer one is no title but a fault of the file.
+/// The longest title; a longer heading is text, not the title of a chapter.
 const int _titleLength = 200;
+
+/// The most heading lines that together make a chapter's title.
+const int _titleLines = 8;
 
 /// How much of the text decides the language.
 const int _sampleLength = 10000;
 
-final RegExp _notLetterOrDigit = RegExp(r'[^\p{L}\p{N}]', unicode: true);
+final RegExp _word = RegExp(r'[\p{L}\p{N}]+', unicode: true);
 
 /// A chapter as a format found it.
 final class RawChapter {
-  const RawChapter({required this.paragraphs, this.title});
+  const RawChapter({required this.paragraphs, this.title, this.headings = 0});
 
   /// The title the file gives it.
   final String? title;
 
-  /// The text, white space as written. The title may or may not be among the first of them.
+  /// The text, white space as written.
   final List<String> paragraphs;
+
+  /// How many of the first [paragraphs] are headings of the chapter. Only these are compared with
+  /// the [title], which may say the same.
+  final int headings;
 }
 
 /// A book as a format found it, before the rules that all formats share.
@@ -42,26 +50,40 @@ final class RawBook {
 BookText bookText(RawBook raw, {required String fileName}) {
   final sample = StringBuffer();
   final chapters = <(String?, List<List<String>>)>[];
-  var hasText = false;
+  final everything = <List<String>>[];
   for (final chapter in raw.chapters) {
-    if (chapter.paragraphs.isEmpty) continue;
     final paragraphs = <List<String>>[];
-    for (final paragraph in chapter.paragraphs) {
+    var headings = 0;
+    for (final (index, paragraph) in chapter.paragraphs.indexed) {
       final sentences = splitSentences(paragraph);
       if (sentences.isEmpty) continue;
       paragraphs.add(sentences);
+      if (index < chapter.headings) headings++;
       if (sample.length < _sampleLength) sample.writeAll(sentences, ' ');
     }
     if (paragraphs.isEmpty) continue;
-    final title = _clean(chapter.title);
-    if (title != null) _dropRepeated(paragraphs, title);
-    hasText = hasText || paragraphs.isNotEmpty;
+    everything.addAll(paragraphs);
+
+    var title = _clean(chapter.title);
+    if (title != null && title.length > _titleLength) title = null;
+    if (title != null) {
+      final (fuller, said) = _withHeadings(title, <String>[
+        for (final paragraph in paragraphs.take(headings)) paragraph.join(' '),
+      ]);
+      title = fuller;
+      paragraphs.removeRange(0, said);
+    }
     chapters.add((title, paragraphs));
   }
-  if (!hasText) throw const BookProblemException(BookProblem.noText);
+  if (chapters.isEmpty) throw const BookProblemException(BookProblem.noText);
+  // A book of nothing but headings has its text in them.
+  if (chapters.every((chapter) => chapter.$2.isEmpty)) {
+    chapters
+      ..clear()
+      ..add((null, everything));
+  }
 
-  final title = _clean(raw.title) ?? _nameOf(fileName);
-  final author = _clean(raw.author);
+  final title = _short(_clean(raw.title)) ?? _nameOf(fileName);
   final language = detectLanguage(sample.toString(), declared: raw.language);
   final part = language == 'ru' ? 'Часть' : 'Part';
   final result = <ChapterText>[
@@ -77,7 +99,7 @@ BookText bookText(RawBook raw, {required String fileName}) {
   ];
   return BookText(
     title: title,
-    author: author,
+    author: _short(_clean(raw.author)),
     language: language,
     chapters: result.length == 1 ? _parts(result.single, part) : result,
   );
@@ -87,8 +109,45 @@ BookText bookText(RawBook raw, {required String fileName}) {
 String? _clean(String? text) {
   if (text == null) return null;
   final line = splitSentences(text).join(' ');
-  if (line.isEmpty) return null;
-  return line.length <= _titleLength ? line : line.characters.take(_titleLength).toString();
+  return line.isEmpty ? null : line;
+}
+
+/// [text], the name of a book or its author, cut where it is too long to be one.
+String? _short(String? text) => text == null || text.length <= _titleLength
+    ? text
+    : text.characters.take(_titleLength).toString();
+
+/// The words of [text] in lower case, a space around each; empty when there are none.
+String _words(String text) {
+  final words = _word.allMatches(text.toLowerCase()).map((match) => match[0]).join(' ');
+  return words.isEmpty ? '' : ' $words ';
+}
+
+/// The title of a chapter that the book calls [title] and whose text starts with [headings], and
+/// how many of these it says, so that they are not read again.
+///
+/// Headings that hold the whole title and more ("Chapter 1", "The Start" for "The Start") are the
+/// fuller title; headings that are a part of the title are said by it.
+(String, int) _withHeadings(String title, List<String> headings) {
+  final wanted = _words(title);
+  if (wanted.isEmpty) return (title, 0);
+  var full = title;
+  var said = 0;
+  for (var count = 1; count <= headings.length && count <= _titleLines; count++) {
+    final joined = joinTitle(headings.take(count));
+    final words = _words(joined);
+    if (!words.contains(wanted)) continue;
+    if (joined.length <= _titleLength) {
+      if (words != wanted) full = joined;
+      said = count;
+    }
+    break;
+  }
+  final spoken = _words(full);
+  while (said < headings.length && spoken.contains(_words(headings[said]))) {
+    said++;
+  }
+  return (full, said);
 }
 
 String _nameOf(String fileName) {
@@ -98,26 +157,6 @@ String _nameOf(String fileName) {
   if (dot > 0) name = name.substring(0, dot);
   name = name.trim();
   return name.isEmpty ? fileName : name;
-}
-
-/// Takes the title off the start of [paragraphs], where the text itself starts with it: in one
-/// paragraph or over a few ("Chapter 1", "The Start"), and once more if a line repeats it.
-void _dropRepeated(List<List<String>> paragraphs, String title) {
-  String key(String text) => text.replaceAll(_notLetterOrDigit, '').toLowerCase();
-  final wanted = key(title);
-  if (wanted.isEmpty) return;
-  for (var round = 0; round < 2; round++) {
-    final found = StringBuffer();
-    for (var i = 0; i < paragraphs.length && i < 5; i++) {
-      found.write(key(paragraphs[i].join(' ')));
-      final start = found.toString();
-      if (start == wanted) {
-        paragraphs.removeRange(0, i + 1);
-        break;
-      }
-      if (!wanted.startsWith(start)) return;
-    }
-  }
 }
 
 /// [chapter], the only one, cut into parts at paragraph ends when it is long.

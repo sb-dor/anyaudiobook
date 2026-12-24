@@ -75,7 +75,7 @@ void main() {
           documents: {
             'all.xhtml': xhtml(
               '<p>Before.</p><h2 id="a">A</h2><p id="note">First.</p>'
-              '<p><a name="b"></a>B</p><p>Second.</p>',
+              '<h3><a name="b"></a>B</h3><p>Second.</p>',
             ),
           },
           toc: nav(navItem('all.xhtml#a', 'A') + navItem('all.xhtml#b', 'B')),
@@ -149,20 +149,21 @@ void main() {
       ]);
     });
 
-    test('reads list items, quotes, table cells and line breaks as paragraphs', () {
+    test('reads list items, quotes and table cells as paragraphs, two breaks as their end', () {
       final book = read(
         epub(
           documents: {
             'a.xhtml': xhtml(
               '<ul><li>One</li><li>Two</li></ul><blockquote>Three</blockquote>'
               '<table><tr><td>Four</td><td>Five</td></tr></table>'
-              '<div>Six<br/>Seven <span>and <em>a</em>half</span></div>',
+              '<div>Six<br/>Seven <span>and <em>a</em>half</span></div>'
+              '<p>Eight<br/> <br/>Nine<span><br/></span><br/>Ten</p>',
             ),
           },
         ),
       );
       expect(sentencesOf(book.chapters.single), [
-        'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven and ahalf', //
+        'One', 'Two', 'Three', 'Four', 'Five', 'Six Seven and ahalf', 'Eight', 'Nine', 'Ten', //
       ]);
     });
 
@@ -177,6 +178,64 @@ void main() {
         ['Chapter 1: The Start'],
         ['Go.'],
       ]);
+    });
+
+    test('builds titles from their lines, without note marks', () {
+      const heading =
+          '<h1>Chapter 1<br/>The Start<a epub:type="noteref" href="#n">1</a></h1><p>Go.</p>';
+      for (final book in [
+        read(
+          epub(
+            documents: {'a.xhtml': xhtml(heading)},
+            toc: nav(
+              navItem('a.xhtml', 'Chapter 1<br/>The Start<a epub:type="noteref" href="#n">1</a>'),
+            ),
+          ),
+        ),
+        read(epub(documents: {'a.xhtml': xhtml(heading)})),
+      ]) {
+        expect(titles(book), ['Chapter 1. The Start']);
+        expect(book.chapters.single.paragraphs, [
+          ['Chapter 1. The Start'],
+          ['Go.'],
+        ]);
+      }
+    });
+
+    test('takes the fuller heading for the title, and says neither twice', () {
+      for (final (label, headings, title) in [
+        ('Chapter 1', '<h1>Chapter 1: The Start</h1>', 'Chapter 1: The Start'),
+        ('The Start', '<h1>Chapter 1</h1><h2>The Start</h2>', 'Chapter 1. The Start'),
+        ('Chapter 1: The Start', '<h1>Chapter 1</h1>', 'Chapter 1: The Start'),
+        ('Chapter 1: The Start', '<h1>The Start</h1>', 'Chapter 1: The Start'),
+      ]) {
+        final book = read(
+          epub(
+            documents: {'a.xhtml': xhtml('$headings<p>Go.</p>')},
+            toc: nav(navItem('a.xhtml', label)),
+          ),
+        );
+        expect(titles(book), [title], reason: headings);
+        expect(sentencesOf(book.chapters.single), [title, 'Go.'], reason: headings);
+      }
+    });
+
+    test('keeps a first paragraph that says what the title says, and other headings', () {
+      final book = read(
+        epub(
+          documents: {'a.xhtml': xhtml('<p>Yes.</p><p>Go.</p>'), 'b.xhtml': page('Part 10', 'On.')},
+          toc: nav(navItem('a.xhtml', 'Yes') + navItem('b.xhtml', 'Part 1')),
+        ),
+      );
+      expect(sentencesOf(book.chapters[0]), ['Yes', 'Yes.', 'Go.']);
+      expect(sentencesOf(book.chapters[1]), ['Part 1', 'Part 10', 'On.']);
+    });
+
+    test('keeps the text of a heading too long to be a title', () {
+      final long = 'word ' * 60;
+      final book = read(epub(documents: {'a.xhtml': xhtml('<h1>$long</h1><p>Go.</p>')}));
+      expect(book.chapters.single.titleSpoken, isFalse);
+      expect(sentencesOf(book.chapters.single), [long.trim(), 'Go.']);
     });
 
     test('finds files in a subfolder, under other prefixes, cases, spaces and escapes', () {

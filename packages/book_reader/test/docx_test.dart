@@ -94,14 +94,23 @@ void main() {
       expect(sentencesOf(book.chapters.single), ['Outside.', 'In the box.']);
     });
 
-    test('speaks a title once, also when the text repeats it', () {
+    test('speaks a title once, and a paragraph that says the same', () {
       final book = read(
         docx(paragraph('One', style: 'Heading1') + paragraph('One.') + paragraph('Go.')),
       );
       expect(book.chapters.single.paragraphs, [
         ['One'],
+        ['One.'],
         ['Go.'],
       ]);
+    });
+
+    test('reads a document whose every paragraph is a heading', () {
+      final book = read(
+        docx(paragraph('One.', style: 'Heading1') + paragraph('Two.', style: 'Heading1')),
+      );
+      expect(titles(book), ['My draft']);
+      expect(sentencesOf(book.chapters.single), ['One.', 'Two.']);
     });
 
     test('says damaged for a cut zip and a zip without a document', () {

@@ -10,9 +10,6 @@ import 'package:book_reader/src/zip_book.dart';
 /// The bodies that hold footnotes and comments, not the book.
 const Set<String> _noteBodies = <String>{'notes', 'comments', 'footnotes'};
 
-/// Titles end a line each; joined into one they need a full stop unless one is there.
-final RegExp _endsWithMark = RegExp(r'[.!?…:;,—–-]$');
-
 /// Reads an FB2 file, plain or in a zip.
 RawBook readFb2(Uint8List bytes) {
   final root = parseXml(decodeXml(isZip(bytes) ? _unzip(bytes) : bytes));
@@ -78,18 +75,22 @@ List<String> _opening(MarkupElement element) {
 
 RawChapter _chapter(MarkupElement section, List<String> opening) {
   final heading = switch (section.child('title')) {
-    final MarkupElement title => paragraphsOf(title, skip: _skip),
+    final MarkupElement title => titleLines(title, skip: _skip),
     null => const <String>[],
   };
-  final title = StringBuffer();
-  var previous = '';
-  for (final line in heading) {
-    if (title.isNotEmpty) title.write(_endsWithMark.hasMatch(previous) ? ' ' : '. ');
-    title.write(previous = line.trim());
-  }
-  // The opening goes after the title, so that the title is still found at the start.
-  final paragraphs = paragraphsOf(section, skip: _skip)..insertAll(heading.length, opening);
-  return RawChapter(title: title.isEmpty ? null : '$title', paragraphs: paragraphs);
+  final text = BlockText(skip: _skip)..add(section);
+  return RawChapter(
+    title: heading.isEmpty ? null : joinTitle(heading),
+    // The opening goes after the title, so that the title is still found at the start.
+    paragraphs: <String>[
+      ...text.paragraphs.take(heading.length),
+      ...opening,
+      ...text.paragraphs.skip(heading.length),
+    ],
+    headings: opening.isEmpty
+        ? leadingHeadings(text.headings, 0, text.paragraphs.length)
+        : heading.length,
+  );
 }
 
 /// Pictures, and the marks that point to footnotes.

@@ -62,6 +62,7 @@ RawBook readEpub(Uint8List bytes) {
 
   // Every page in one run of paragraphs, with the places the table may point at.
   final paragraphs = <String>[];
+  final headings = <int>{};
   final places = <String, int>{};
   final pages = <({String? heading, int start, int end})>[];
   for (final page in package.pages) {
@@ -74,20 +75,30 @@ RawBook readEpub(Uint8List bytes) {
       places['$page#$key'] = start + value;
     }
     paragraphs.addAll(text.paragraphs);
+    headings.addAll(<int>[for (final index in text.headings) start + index]);
     pages.add((heading: _heading(root), start: start, end: paragraphs.length));
   }
 
-  final chapters = _chaptersByTable(entries, paragraphs, places);
+  RawChapter chapter(String? title, int start, int end) => RawChapter(
+    title: title,
+    paragraphs: paragraphs.sublist(start, end),
+    headings: leadingHeadings(headings, start, end),
+  );
+
+  final cuts = _cuts(entries, paragraphs, places);
   return RawBook(
     title: package.title,
     author: package.author,
     language: package.language,
-    chapters: chapters.isNotEmpty
-        ? chapters
-        : <RawChapter>[
-            for (final (:heading, :start, :end) in pages)
-              RawChapter(title: heading, paragraphs: paragraphs.sublist(start, end)),
-          ],
+    chapters: <RawChapter>[
+      if (cuts.isEmpty)
+        for (final (:heading, :start, :end) in pages) chapter(heading, start, end)
+      else ...<RawChapter>[
+        if (cuts.first.$1 > 0) chapter(null, 0, cuts.first.$1),
+        for (final (index, (start, title)) in cuts.indexed)
+          chapter(title, start, index + 1 < cuts.length ? cuts[index + 1].$1 : paragraphs.length),
+      ],
+    ],
   );
 }
 
@@ -221,7 +232,7 @@ final class _Package {
         if (child.name == 'a') child else if (child.name != 'ol') ...child.descendants('a'),
     ].firstOrNull;
     return _entry(
-      link?.text ?? '',
+      link == null ? '' : joinTitle(titleLines(link, skip: _skip)),
       link?.attributes['href'],
       from,
       nested == null ? const <_Entry>[] : _listEntries(nested, from),
@@ -239,12 +250,9 @@ final class _Package {
   ];
 }
 
-/// The chapters the table of contents cuts [paragraphs] into; empty when it points nowhere.
-List<RawChapter> _chaptersByTable(
-  List<_Entry> entries,
-  List<String> paragraphs,
-  Map<String, int> places,
-) {
+/// Where the table of contents cuts [paragraphs] into chapters, and their titles; empty when it
+/// points nowhere.
+List<(int, String)> _cuts(List<_Entry> entries, List<String> paragraphs, Map<String, int> places) {
   // An anchor that is not there leads to the top of its page.
   int? place(_Entry entry) => places['${entry.page}#${entry.anchor}'] ?? places[entry.page];
 
@@ -274,31 +282,20 @@ List<RawChapter> _chaptersByTable(
   }
 
   choose(entries, paragraphs.length);
-  if (starts.isEmpty) return const <RawChapter>[];
-
   // In the order of the book; of two lines for one place, the one listed first.
   starts.sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2));
-  final cuts = <(int, String)>[
+  return <(int, String)>[
     for (final (index, (start, _, title)) in starts.indexed)
       if (index == 0 || starts[index - 1].$1 != start) (start, title),
   ];
-
-  return <RawChapter>[
-    if (cuts.first.$1 > 0) RawChapter(paragraphs: paragraphs.sublist(0, cuts.first.$1)),
-    for (final (index, (start, title)) in cuts.indexed)
-      RawChapter(
-        title: title,
-        paragraphs: paragraphs.sublist(
-          start,
-          index + 1 < cuts.length ? cuts[index + 1].$1 : paragraphs.length,
-        ),
-      ),
-  ];
 }
 
+/// The first heading of a page.
 String? _heading(MarkupElement element) {
   if (_skip(element)) return null;
-  if (element.name case 'h1' || 'h2' || 'h3') return element.text;
+  if (element.name case 'h1' || 'h2' || 'h3') {
+    return joinTitle(titleLines(element, skip: _skip));
+  }
   for (final child in element.elements()) {
     if (_heading(child) case final String heading) return heading;
   }
