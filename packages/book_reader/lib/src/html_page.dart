@@ -19,7 +19,7 @@ MarkupElement parsePage(
     return parseXml(source, lowerCase: true);
   } on FormatException {
     final page = _withoutUnclosedComments(source);
-    return _parseHtml(page, ownNames) ?? _stripped(page, kept);
+    return _parseHtml(page, ownNames) ?? _stripped(page, ownNames, kept);
   }
 }
 
@@ -100,9 +100,9 @@ typedef _Tag = ({
 /// Elements whose content is no markup: what looks like a tag in it is none.
 const Set<String> _codeTags = <String>{'script', 'style'};
 
-/// The tags of [source], in one pass, those inside comments, scripts and styles left out.
-/// Comments must be closed.
-Iterable<_Tag> _tags(String source) sync* {
+/// The tags of [source], in one pass, those inside comments, scripts and styles left out; an
+/// element called one of [ownNames] is neither. Comments must be closed.
+Iterable<_Tag> _tags(String source, Set<String> ownNames) sync* {
   var next = 0;
   // Code elements that are never closed: their end is looked for once.
   final unclosed = <String>{};
@@ -140,7 +140,8 @@ Iterable<_Tag> _tags(String source) sync* {
       empty: empty,
       tooLong: tooLong,
     );
-    if (_codeTags.contains(name) && !closing && !empty && !unclosed.contains(name)) {
+    final isCode = _codeTags.contains(name) && !ownNames.contains(name);
+    if (isCode && !closing && !empty && !unclosed.contains(name)) {
       final code = RegExp('</$name', caseSensitive: false).allMatches(source, next).firstOrNull;
       if (code == null) {
         unclosed.add(name);
@@ -154,7 +155,10 @@ Iterable<_Tag> _tags(String source) sync* {
 /// Where the tags start that open a swallowing element which is never closed.
 Set<int> _neverClosed(String source, Set<String> ownNames) {
   final open = <String, List<int>>{};
-  for (final (:name, :start, nameEnd: _, end: _, :closing, :empty, tooLong: _) in _tags(source)) {
+  for (final (:name, :start, nameEnd: _, end: _, :closing, :empty, tooLong: _) in _tags(
+    source,
+    ownNames,
+  )) {
     if (!_swallowingTags.contains(name) || ownNames.contains(name) || empty) continue;
     if (!closing) {
       (open[name] ??= <int>[]).add(start);
@@ -180,8 +184,25 @@ String? _prepared(String source, Set<String> ownNames) {
   var tags = 0;
   var inTables = 0;
   final leftOut = _neverClosed(source, ownNames);
-  for (final tag in _tags(source)) {
+  var inNote = false;
+  for (final tag in _tags(source, ownNames)) {
     final (:name, :start, :nameEnd, :end, :closing, :empty, :tooLong) = tag;
+    // A note mark that is never closed would take all after it: it ends where its block does.
+    if (inNote && blockNames.contains(name)) {
+      result
+        ..write(source.substring(copied, start))
+        ..write('</a>');
+      copied = start;
+      inNote = false;
+      if ((open['a'] ?? 0) > 0) {
+        open['a'] = open['a']! - 1;
+        depth--;
+        formatting--;
+      }
+    }
+    if (name == 'a') {
+      inNote = !closing && !empty && _noteMark.hasMatch(source.substring(nameEnd, end));
+    }
     tags++;
     if ((open['table'] ?? 0) > 0) inTables++;
     if (leftOut.contains(start)) {
@@ -268,8 +289,11 @@ final RegExp _aside = RegExp(r'<!--[\s\S]*?-->|<[!?][^>]*>?');
 /// Elements whose content is not text of the page.
 const Set<String> _rawTags = <String>{'script', 'style', 'title'};
 
-/// The mark of footnotes in FB2.
-final RegExp _noteMark = RegExp(r'''\btype\s*=\s*["']?note\b''', caseSensitive: false);
+/// The attribute of a link that marks a footnote, in FB2 or in EPUB.
+final RegExp _noteMark = RegExp(
+  r'''\btype\s*=\s*["']?[^"'>]*\b(?:note|noteref)\b''',
+  caseSensitive: false,
+);
 
 /// The name of a body of notes, in an attribute.
 final RegExp _bodyName = RegExp(r'''\bname\s*=\s*["']([^"']*)["']''', caseSensitive: false);
@@ -277,12 +301,15 @@ final RegExp _bodyName = RegExp(r'''\bname\s*=\s*["']([^"']*)["']''', caseSensit
 /// The text of [source] with its tags taken out, a paragraph for each block. The elements called
 /// [kept] stay, those of a body with their names. With any [kept], the source is FB2, and the
 /// marks of footnotes are left out too.
-MarkupElement _stripped(String source, Set<String> kept) {
+MarkupElement _stripped(String source, Set<String> ownNames, Set<String> kept) {
   final page = source.replaceAll(_aside, '');
   final body = MarkupElement('body');
   final open = <MarkupElement>[body];
   MarkupElement? paragraph;
+  // A note mark is left out up to its end, or to the next block when it has none.
+  var inNote = false;
   void write(String text) {
+    if (inNote) return;
     if (paragraph == null) {
       if (text.trim().isEmpty) return;
       open.last.children.add(paragraph = MarkupElement('p'));
@@ -293,10 +320,15 @@ MarkupElement _stripped(String source, Set<String> kept) {
   // Raw elements that are never closed: their end is looked for once.
   final unclosed = <String>{};
   var copied = 0;
-  for (final (:name, :start, :nameEnd, :end, :closing, :empty, tooLong: _) in _tags(page)) {
+  final tags = _tags(page, ownNames);
+  for (final (:name, :start, :nameEnd, :end, :closing, :empty, tooLong: _) in tags) {
     if (start < copied) continue;
     write(page.substring(copied, start));
     copied = end;
+    if (blockNames.contains(name)) inNote = false;
+    if (kept.isNotEmpty && name == 'a') {
+      inNote = !closing && !empty && _noteMark.hasMatch(page.substring(nameEnd, end));
+    }
     if (kept.contains(name)) {
       paragraph = null;
       if (closing) {
@@ -317,9 +349,12 @@ MarkupElement _stripped(String source, Set<String> kept) {
     } else if (name == 'br') {
       paragraph?.children.add(MarkupElement('br'));
     }
-    final isNoteMark =
-        kept.isNotEmpty && name == 'a' && _noteMark.hasMatch(page.substring(nameEnd, end));
-    if ((isNoteMark || _rawTags.contains(name)) && !closing && !empty && !unclosed.contains(name)) {
+    // An element of the format's own, as the style of FB2, holds text.
+    if (_rawTags.contains(name) &&
+        !ownNames.contains(name) &&
+        !closing &&
+        !empty &&
+        !unclosed.contains(name)) {
       final close = RegExp('</$name', caseSensitive: false).allMatches(page, end).firstOrNull;
       if (close == null) {
         unclosed.add(name);

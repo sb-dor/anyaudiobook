@@ -428,6 +428,12 @@ void main() {
       expect(sentencesOf(book.chapters.single), ['One.', 'Two.', 'Three.']);
     });
 
+    test('loses no more than its paragraph to a note mark that is never closed', () {
+      const body = '<body><p>One<a epub:type="noteref" href="#n">1</p><p>Two.</p></body>';
+      final book = read(epub(documents: {'a.xhtml': body}));
+      expect(sentencesOf(book.chapters.single), ['One', 'Two.']);
+    });
+
     test('closes each self-closed tag, so that many of them cost nothing', () {
       final body = '<body>1 < 2${[for (var i = 0; i < 8000; i++) '<p><b id="$i"/>x'].join()}';
       final watch = Stopwatch()..start();
