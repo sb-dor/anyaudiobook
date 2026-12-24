@@ -1,0 +1,143 @@
+// Markup is joined without spaces.
+// ignore_for_file: missing_whitespace_between_adjacent_strings
+
+import 'dart:typed_data';
+
+import 'package:book_reader/book_reader.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'book_files.dart';
+
+BookText read(Uint8List bytes, {String fileName = 'steppe.fb2'}) =>
+    readBook(bytes, BookFormat.fb2, fileName: fileName);
+
+BookText readFb2(String body, {String notes = ''}) => read(utf8Bytes(fb2(body, notes: notes)));
+
+String section(String title, String body) =>
+    '<section>${title.isEmpty ? '' : '<title><p>$title</p></title>'}$body</section>';
+
+void main() {
+  group('FB2', () {
+    final twoSections = section('Первая', '<p>Раз.</p>') + section('Вторая', '<p>Два.</p>');
+
+    test('reads the title, author, language and sections', () {
+      final book = readFb2(twoSections);
+      expect(book.title, 'Степь');
+      expect(book.author, 'Антон Чехов');
+      expect(book.language, 'ru');
+      expect(titles(book), ['Первая', 'Вторая']);
+      expect(sentencesOf(book.chapters[0]), ['Первая', 'Раз.']);
+      expect(sentencesOf(book.chapters[1]), ['Вторая', 'Два.']);
+    });
+
+    test('honours the encoding it declares', () {
+      for (final bytes in [
+        cp1251(fb2(twoSections, encoding: 'windows-1251')),
+        utf16(fb2(twoSections, encoding: 'utf-16')),
+        utf16(fb2(twoSections, encoding: 'utf-16'), endian: Endian.big, mark: false),
+      ]) {
+        expect(titles(read(bytes)), ['Первая', 'Вторая']);
+      }
+    });
+
+    test('reads a zipped FB2', () {
+      expect(titles(read(zip({'book.fb2': fb2(twoSections)}))), ['Первая', 'Вторая']);
+    });
+
+    test('leaves out the notes and the marks that point to them', () {
+      final book = readFb2(
+        section('Первая', '<p>Раз<a l:href="#n1" type="note">[1]</a>.</p>'),
+        notes:
+            '<body name="notes">${section('1', '<p>Сноска.</p>')}</body>'
+            '<binary id="c.jpg" content-type="image/jpeg">AAAA</binary>',
+      );
+      expect(titles(book), ['Первая']);
+      expect(sentencesOf(book.chapters.single), ['Первая', 'Раз.']);
+    });
+
+    test('keeps nested sections, epigraphs and poems in their chapter', () {
+      final book = readFb2(
+        '<title><p>Антон Чехов</p><p>Степь</p></title>'
+        '<epigraph><p>Эпиграф.</p><text-author>Автор</text-author></epigraph>'
+        '${section('Первая', '<p><emphasis>Раз</emphasis>ор.</p>${section('Внутри', '<p>Два.</p>')}'
+            '<poem><stanza><v>Строка одна,</v><v>строка два.</v></stanza></poem>')}'
+        '${section('Вторая', '<empty-line/><subtitle>* * *</subtitle><cite><p>Три.</p></cite>')}',
+      );
+      expect(titles(book), ['Первая', 'Вторая']);
+      expect(book.chapters[0].paragraphs, [
+        ['Первая'],
+        ['Эпиграф.'],
+        ['Автор'],
+        ['Разор.'],
+        ['Внутри'],
+        ['Два.'],
+        ['Строка одна,'],
+        ['строка два.'],
+      ]);
+      expect(sentencesOf(book.chapters[1]), ['Вторая', 'Три.']);
+    });
+
+    test('takes the sections of the only section for chapters', () {
+      final book = readFb2(section('Степь', twoSections));
+      expect(titles(book), ['Первая', 'Вторая']);
+    });
+
+    test('names a section with an empty title itself, and does not speak that name', () {
+      final book = readFb2(section('  ', '<p>Раз.</p>') + section('', '<p>Два.</p>'));
+      expect(titles(book), ['Степь', 'Часть 2']);
+      expect(book.chapters.any((chapter) => chapter.titleSpoken), isFalse);
+      expect(sentencesOf(book.chapters[0]), ['Раз.']);
+    });
+
+    test('speaks a title once, also when the text repeats it', () {
+      final book = readFb2(
+        '<section><title><p>Глава 1.</p><p>Утро</p></title>'
+        '<subtitle>ГЛАВА 1. УТРО</subtitle><p>Раз.</p></section>',
+      );
+      expect(titles(book), ['Глава 1. Утро']);
+      // The title is one sentence, though it has a full stop inside.
+      expect(book.chapters.single.paragraphs, [
+        ['Глава 1. Утро'],
+        ['Раз.'],
+      ]);
+    });
+
+    test('reads a body without sections as one chapter', () {
+      final book = readFb2('<p>Раз.</p>');
+      expect(titles(book), ['Степь']);
+      expect(book.chapters.single.titleSpoken, isFalse);
+    });
+
+    test('says damaged for broken XML and a cut zip', () {
+      expect(() => readFb2('<section><p>Раз.</section>'), throwsProblem(BookProblem.damaged));
+      final zipped = zip({'book.fb2': fb2(twoSections)});
+      expect(
+        () => read(Uint8List.sublistView(zipped, 0, zipped.length ~/ 2)),
+        throwsProblem(BookProblem.damaged),
+      );
+      expect(() => read(zip({'a.txt': 'x'})), throwsProblem(BookProblem.damaged));
+      expect(() => read(utf8Bytes('<html/>')), throwsProblem(BookProblem.damaged));
+    });
+
+    test('says damaged, not a stack overflow, for endless nesting', () {
+      final deep = '${'<section>' * 100000}${'</section>' * 100000}';
+      expect(() => readFb2(deep), throwsProblem(BookProblem.damaged));
+    });
+
+    test('never expands the entities a file declares, nor fetches any', () {
+      final bomb = StringBuffer('<!DOCTYPE FictionBook [<!ENTITY a "aaaaaaaaaa">');
+      for (var i = 0; i < 9; i++) {
+        final name = String.fromCharCode(98 + i);
+        bomb.write('<!ENTITY $name "${'&${String.fromCharCode(97 + i)};' * 10}">');
+      }
+      bomb.write('<!ENTITY x SYSTEM "file:///etc/passwd">]>');
+      final text = fb2('<p>&j; &x;</p>').replaceFirst('?>', '?>$bomb');
+      final book = read(utf8Bytes(text));
+      expect(sentencesOf(book.chapters.single), ['&j; &x;']);
+    });
+
+    test('says no text for a book of spaces', () {
+      expect(() => readFb2(section('', '<p>   </p>')), throwsProblem(BookProblem.noText));
+    });
+  });
+}
