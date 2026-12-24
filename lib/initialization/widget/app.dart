@@ -1,0 +1,30 @@
+import 'package:anyaudiobook/_core/localization/localization.dart';
+import 'package:anyaudiobook/home/widgets/home_screen.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
+import 'package:material_ui/material_ui.dart';
+
+/// {@template app}
+/// App widgets.
+/// {@endtemplate}
+class App extends StatelessWidget {
+  /// {@macro app}
+  const App({super.key});
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    onGenerateTitle: (context) => Localization.of(context).appTitle,
+    debugShowCheckedModeBanner: false,
+
+    // Localizations
+    localizationsDelegates: const <LocalizationsDelegate<Object?>>[
+      GlobalMaterialLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+      GlobalCupertinoLocalizations.delegate,
+      Localization.delegate,
+    ],
+    supportedLocales: Localization.supportedLocales,
+
+    home: const HomeScreen(),
+  );
+}

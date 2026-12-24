@@ -1,0 +1,6 @@
+arb-dir: lib/_core/localization
+output-dir: lib/_core/localization/generated
+template-arb-file: intl_en.arb
+output-localization-file: generated_localization.dart
+output-class: GeneratedLocalization
+nullable-getter: false
