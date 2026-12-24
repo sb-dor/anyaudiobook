@@ -26,8 +26,12 @@ changed for them, not which files changed. See `docs/rules/configuration.md`, "C
   touched.
 - A long press or right click on a book (or Shift+F10, the Menu key, Control+Return, or a screen
   reader's actions) offers its details and deleting it.
-- The voices can be downloaded from the Voices tab: the download goes on in the background and after
-  a lost connection, can be paused, and says what to do when something is in its way.
+- The app starts with the choice of a voice: ten voices, each with a sample in English and in
+  Russian to hear before anything is downloaded. The terms of the voices can be read there too.
+- The Voices tab: hear the voices, change the default one, see the space they take and remove them.
+  Your books and notes stay. A book's own voice is chosen from the same list, with the samples.
+- The voices are downloaded in the background: the download goes on after a lost connection, can be
+  paused, and says what to do when something is in its way.
 
 ## [1.0.0] - 2026-12-24
 

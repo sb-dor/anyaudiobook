@@ -5,7 +5,7 @@ import 'package:anyaudiobook/_core/widget/page_frame.dart';
 import 'package:anyaudiobook/voice_download/bloc/voice_download_bloc.dart';
 import 'package:anyaudiobook/voice_download/models/voice_download_problem.dart';
 import 'package:anyaudiobook/voice_download/models/voice_files.dart';
-import 'package:anyaudiobook/voices/models/voice_names.dart';
+import 'package:anyaudiobook/voices/models/voice.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/ui.dart' show AppColorsContext, UiButton;
@@ -24,7 +24,7 @@ class VoiceDownloadScreen extends StatelessWidget {
 
   final VoiceDownloadBloc bloc;
 
-  /// The voice the user waits for, an index into [voiceNames].
+  /// The voice the user waits for, an index into [voices].
   final int voice;
 
   final VoidCallback onAddBook;
@@ -93,7 +93,7 @@ class _Arriving extends StatelessWidget {
         Semantics(
           header: true,
           child: Text(
-            localization.voicesOnTheWay(voiceNames[voice]),
+            localization.voicesOnTheWay(voices[voice].name(localization)),
             style: const TextStyle(
               fontSize: 32,
               height: 1.12,

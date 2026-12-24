@@ -52,7 +52,9 @@ class App extends StatelessWidget {
         ),
       ),
 
-      home: AppNavigator(pages: const <AppPage>[HomePage()]),
+      home: AppNavigator(
+        pages: <AppPage>[if (state.data.voiceChosen) const HomePage() else const VoiceChoicePage()],
+      ),
     ),
   );
 }

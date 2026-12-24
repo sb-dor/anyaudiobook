@@ -18,6 +18,7 @@ import 'package:anyaudiobook/settings/data/settings_repository.dart';
 import 'package:anyaudiobook/voice_download/bloc/voice_download_bloc.dart';
 import 'package:anyaudiobook/voice_download/data/background_file_downloader.dart';
 import 'package:anyaudiobook/voice_download/data/voice_download_repository.dart';
+import 'package:anyaudiobook/voices/data/sample_player.dart';
 import 'package:database/database.dart';
 import 'package:flutter/foundation.dart';
 import 'package:l/l.dart';
@@ -119,7 +120,8 @@ final Map<String, InitializationStep> _initializationSteps = <String, Initializa
     )
     ..bookFilePicker = BookFilePicker()
     ..bookDetailsRepository = BookDetailsRepositoryImpl(database: dependencies.database)
-    ..bookDeletionRepository = BookDeletionRepositoryImpl(database: dependencies.database),
+    ..bookDeletionRepository = BookDeletionRepositoryImpl(database: dependencies.database)
+    ..samplePlayer = SamplePlayer(),
 };
 
 /// The step that opens the voices. The look at their files goes on behind the first frame.

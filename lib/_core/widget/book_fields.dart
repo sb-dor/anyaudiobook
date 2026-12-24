@@ -1,7 +1,10 @@
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/_core/widget/language_names.dart';
 import 'package:anyaudiobook/book_adding/models/book_draft.dart';
-import 'package:anyaudiobook/voices/models/voice_names.dart';
+import 'package:anyaudiobook/voices/models/voice.dart';
+import 'package:anyaudiobook/voices/widgets/voice_list.dart';
+import 'package:anyaudiobook/voices/widgets/voice_sample.dart';
+import 'package:anyaudiobook/voices/widgets/voice_sample_config_widget.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/ui.dart' show AppColorsContext, BookCover;
 
@@ -78,14 +81,31 @@ class BookFields extends StatelessWidget {
   }
 
   Future<void> _chooseVoice(BuildContext context) async {
-    final localization = Localization.of(context);
-    final voice = await _choose<int>(
-      context,
-      title: localization.bookVoice,
-      values: <int>[for (var i = 0; i < voiceNames.length; i++) i],
-      selected: draft.value.voice ?? defaultVoice,
-      label: (voice) => voiceNames[voice],
-      note: (voice) => voice == defaultVoice ? localization.voiceDefault : null,
+    final voice = await showModalBottomSheet<int>(
+      context: context,
+      useRootNavigator: true,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => _Sheet(
+        title: Localization.of(context).bookVoice,
+        child: VoiceSampleConfigWidget(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: <Widget>[
+                const Align(alignment: Alignment.centerLeft, child: VoiceSampleLanguage()),
+                VoiceList(
+                  selected: draft.value.voice ?? defaultVoice,
+                  defaultVoice: defaultVoice,
+                  onSelected: (voice) => Navigator.pop(context, voice),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
     // The default voice is kept as none, so that the book follows the choice of the default.
     if (voice != null) {
@@ -99,16 +119,18 @@ class BookFields extends StatelessWidget {
     showDragHandle: true,
     builder: (context) => _Sheet(
       title: Localization.of(context).bookChapters,
-      itemCount: chapters.length,
-      itemBuilder: (context, index) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 12,
-          children: <Widget>[
-            Text('${index + 1}', style: TextStyle(color: context.colors.muted)),
-            Expanded(child: Text(chapters[index])),
-          ],
+      child: _SheetList(
+        itemCount: chapters.length,
+        itemBuilder: (context, index) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 12,
+            children: <Widget>[
+              Text('${index + 1}', style: TextStyle(color: context.colors.muted)),
+              Expanded(child: Text(chapters[index])),
+            ],
+          ),
         ),
       ),
     ),
@@ -181,7 +203,7 @@ class BookFields extends StatelessWidget {
           ),
           _Row(
             label: localization.bookVoice,
-            value: voiceNames[book.voice ?? defaultVoice],
+            value: voices[book.voice ?? defaultVoice].name(localization),
             onTap: enabled ? () => _chooseVoice(context) : null,
           ),
         ],
@@ -197,7 +219,6 @@ Future<T?> _choose<T>(
   required List<T> values,
   required T selected,
   required String Function(T value) label,
-  String? Function(T value)? note,
 }) => showModalBottomSheet<T>(
   context: context,
   useRootNavigator: true,
@@ -205,31 +226,28 @@ Future<T?> _choose<T>(
   isScrollControlled: true,
   builder: (context) => _Sheet(
     title: title,
-    itemCount: values.length,
-    itemBuilder: (context, index) {
-      final value = values[index];
-      return ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-        title: Text(label(value)),
-        subtitle: switch (note?.call(value)) {
-          final String note => Text(note),
-          null => null,
-        },
-        selected: value == selected,
-        trailing: value == selected ? const Icon(Icons.check) : null,
-        onTap: () => Navigator.pop(context, value),
-      );
-    },
+    child: _SheetList(
+      itemCount: values.length,
+      itemBuilder: (context, index) {
+        final value = values[index];
+        return ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+          title: Text(label(value)),
+          selected: value == selected,
+          trailing: value == selected ? const Icon(Icons.check) : null,
+          onTap: () => Navigator.pop(context, value),
+        );
+      },
+    ),
   ),
 );
 
-/// A titled list at the bottom of the window, at most most of its height.
+/// A titled sheet at the bottom of the window, at most most of its height; [child] scrolls.
 class _Sheet extends StatelessWidget {
-  const _Sheet({required this.title, required this.itemCount, required this.itemBuilder});
+  const _Sheet({required this.title, required this.child});
 
   final String title;
-  final int itemCount;
-  final IndexedWidgetBuilder itemBuilder;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -246,17 +264,26 @@ class _Sheet extends StatelessWidget {
               child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
             ),
           ),
-          Flexible(
-            child: ListView.builder(
-              shrinkWrap: true,
-              padding: const EdgeInsets.only(bottom: 16),
-              itemCount: itemCount,
-              itemBuilder: itemBuilder,
-            ),
-          ),
+          Flexible(child: child),
         ],
       ),
     ),
+  );
+}
+
+/// The rows of a [_Sheet].
+class _SheetList extends StatelessWidget {
+  const _SheetList({required this.itemCount, required this.itemBuilder});
+
+  final int itemCount;
+  final IndexedWidgetBuilder itemBuilder;
+
+  @override
+  Widget build(BuildContext context) => ListView.builder(
+    shrinkWrap: true,
+    padding: const EdgeInsets.only(bottom: 16),
+    itemCount: itemCount,
+    itemBuilder: itemBuilder,
   );
 }
 

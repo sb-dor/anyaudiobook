@@ -53,7 +53,7 @@ void main() {
     AppSettings settings = const AppSettings.defaults(),
   }) async {
     await openTab(tester, settings: settings);
-    await tap(tester, find.text('Download'));
+    await tap(tester, find.text('Download voices, 145 MB'));
   }
 
   Future<void> arrive(WidgetTester tester, int done) async {
@@ -104,7 +104,7 @@ void main() {
     await settleDownload(tester);
 
     expect(find.byType(VoiceDownloadScreen), findsNothing);
-    expect(find.text('Download'), findsNothing);
+    expect(find.text('Download voices, 145 MB'), findsNothing);
   });
 
   testWidgets('the end of the download leaves the book that is being added', (tester) async {
@@ -172,14 +172,15 @@ void main() {
     await tap(tester, find.byTooltip('Close'));
     expect(find.byType(VoiceDownloadScreen), findsNothing);
 
-    await tap(tester, find.text('Download'));
+    await tap(tester, find.text('Show download'));
     expect(find.text('58 of 145 MB'), findsOneWidget);
     expect(voices.calls, <String>['download']);
   });
 
   testWidgets('a download paused in an earlier run is shown as paused', (tester) async {
     voices.left = const UnfinishedDownload(done: 58000000, paused: true);
-    await open(tester);
+    await openTab(tester);
+    await tap(tester, find.text('Show download'));
     expect(find.text('58 of 145 MB'), findsOneWidget);
     expect(find.text('Resume'), findsOneWidget);
     expect(voices.downloads, 0);
@@ -231,7 +232,7 @@ void main() {
         await loadAppFonts();
         setLargeText(tester, size, locale);
         await openTab(tester, size: null, russian: locale.languageCode == 'ru');
-        await tap(tester, find.text(locale.languageCode == 'ru' ? 'Скачать' : 'Download'));
+        await tap(tester, find.text(locale.languageCode == 'ru' ? 'Скачать голоса, 145 МБ' : 'Download voices, 145 MB'));
         await arrive(tester, 58000000);
         expect(tester.takeException(), isNull);
         final add = find.text(locale.languageCode == 'ru' ? 'Добавить книгу' : 'Add a book');
