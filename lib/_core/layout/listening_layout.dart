@@ -1,0 +1,90 @@
+import 'dart:ui';
+
+/// How the listening screen arranges the text and what goes with it.
+enum ListeningPanes {
+  /// The text only; chapters and notes open as sheets.
+  textOnly,
+
+  /// The text, and one pane that switches between notes and chapters.
+  textAndPane,
+
+  /// Chapters, the text with the controls, and notes, side by side.
+  chaptersTextNotes,
+
+  /// The text above a fold that runs across, large controls below it.
+  foldAcross,
+}
+
+/// Where the playback controls stand.
+enum ControlsPlace { bottom, rightEdge }
+
+/// Where the app's tabs stand.
+enum TabsPlace { bottom, rightEdge, leftRail }
+
+const double _columnsMinWidth = 1100;
+const double _columnsMinHeight = 700;
+const double _paneMinWidth = 800;
+const double _paneMinHeight = 480;
+
+/// A window lower than this, and at least [_stripMinWidth] wide, has no height to spare for
+/// controls at the bottom.
+const double _stripBelowHeight = 700;
+const double _stripMinWidth = 440;
+const double _railMinWidth = 600;
+
+/// The layout of a window, chosen from its size and folds only: never from the device or the
+/// orientation.
+final class ListeningLayout {
+  const ListeningLayout._({
+    required this.panes,
+    required this.controls,
+    required this.tabs,
+    required this.fold,
+  });
+
+  /// The layout of a [window] with the display [features] of `MediaQuery.displayFeatures`.
+  factory ListeningLayout.of(Size window, {List<DisplayFeature> features = const []}) {
+    final fold = _foldOf(features);
+    final Size(:width, :height) = window;
+    final panes = switch (fold) {
+      final Rect bounds when bounds.width > bounds.height => ListeningPanes.foldAcross,
+      Rect() => ListeningPanes.textAndPane,
+      null when width >= _columnsMinWidth && height >= _columnsMinHeight =>
+        ListeningPanes.chaptersTextNotes,
+      null when width >= _paneMinWidth && width > height && height >= _paneMinHeight =>
+        ListeningPanes.textAndPane,
+      null => ListeningPanes.textOnly,
+    };
+    final controls =
+        panes != ListeningPanes.foldAcross && height < _stripBelowHeight && width >= _stripMinWidth
+        ? ControlsPlace.rightEdge
+        : ControlsPlace.bottom;
+    final tabs = switch (controls) {
+      ControlsPlace.rightEdge => TabsPlace.rightEdge,
+      ControlsPlace.bottom when width >= _railMinWidth => TabsPlace.leftRail,
+      ControlsPlace.bottom => TabsPlace.bottom,
+    };
+    return ListeningLayout._(panes: panes, controls: controls, tabs: tabs, fold: fold);
+  }
+
+  final ListeningPanes panes;
+  final ControlsPlace controls;
+  final TabsPlace tabs;
+
+  /// The half-open or separating fold, which no text or button may cross; null without one.
+  final Rect? fold;
+
+  /// A fold counts when it is half open, or when it is a hinge, which separates the screen even
+  /// when flat. A flat, seamless fold is ignored.
+  static Rect? _foldOf(List<DisplayFeature> features) {
+    for (final DisplayFeature(:bounds, :type, :state) in features) {
+      final counts = switch (type) {
+        DisplayFeatureType.hinge => true,
+        DisplayFeatureType.fold => state == DisplayFeatureState.postureHalfOpened,
+        DisplayFeatureType.cutout || DisplayFeatureType.unknown => false,
+      };
+      if (counts) return bounds;
+    }
+    return null;
+  }
+}
