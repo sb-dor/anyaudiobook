@@ -2,3 +2,4 @@
 library;
 
 export 'package:database/src/database.dart';
+export 'package:database/src/database_exception.dart' show DatabaseException;

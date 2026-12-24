@@ -4,6 +4,28 @@ The drift database of the apps of this repository: `AppDatabase`, exported by
 `lib/database.dart`. Its tables are in `lib/src/`, next to `lib/src/database.dart`. Apps import
 `package:database/database.dart`. The error log is not here: it has its own file, in `telemetry`.
 
+## What it holds
+
+| Table | A row is | Key |
+|---|---|---|
+| `books` | a book of the library | `id`; `source_hash` (SHA-256 of the file) is unique |
+| `chapters` | a chapter | `book_id`, `position` |
+| `sentences` | a sentence of the text | `book_id`, `position` (from 0 through the whole book) |
+| `notes` | what the listener wrote about a sentence | `id` |
+| `saved_places` | a marked sentence | `book_id`, `sentence` |
+
+Foreign keys are on: deleting a book deletes its chapters, sentences, notes and saved places.
+
+`AppDatabase.defaults` runs SQLite on a background isolate, in the folder the app gives: the app
+support directory, which the user and other apps do not see (the system's backups may include it).
+
+## No values in errors or logs
+
+The text of books and notes is bound to statements, and the error of SQLite repeats those values.
+`AppDatabase` replaces every error of a statement with a `DatabaseException`, which keeps only
+SQLite's code and message. Keep statement logging off (`logStatements`, `isolateDebugLog`), and do
+not write values into SQL text.
+
 ## Commands
 
 All packages of this repository are members of one pub workspace (`resolution: workspace`), so
@@ -36,14 +58,7 @@ dart run build_runner build --workspace -d
 make generate
 ```
 
-This package has no tests yet. To add them, create a `test/` folder and add `flutter_test` as a dev
-dependency:
-
-```bash
-cd packages/database && flutter pub add 'dev:flutter_test@{sdk: flutter}'
-```
-
-Then run this package's tests:
+Run this package's tests:
 
 ```bash
 cd packages/database && flutter test
@@ -59,8 +74,8 @@ For every schema change:
 1. Add or edit the table in `lib/src/` and list it in `tables:` of `@DriftDatabase` in
    `lib/src/database.dart`.
 2. Raise `schemaVersion` in `AppDatabase`.
-3. `AppDatabase` has no `migration` override yet: the first time the schema changes, override
-   `migration` with a `MigrationStrategy(onUpgrade: …)`. After that, add one step per version.
+3. The `migration` of `AppDatabase` only turns foreign keys on: the first time the schema changes,
+   give its `MigrationStrategy` an `onUpgrade`. After that, add one step per version.
 4. Run this package's generator:
 
 ```bash
