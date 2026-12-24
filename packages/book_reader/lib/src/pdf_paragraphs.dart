@@ -10,7 +10,8 @@ final RegExp sentenceEnd = RegExp(r'''[.!?…:]["'»”’)\]]*$''');
 
 final RegExp _lowerStart = RegExp(r'^\p{Ll}', unicode: true);
 
-/// Text this far in from both margins is a quotation, a letter or the like, with margins of its own.
+/// Text this far in from both margins is a quotation, a letter or the like, with margins of its
+/// own.
 const double _inset = 24;
 
 /// How a line stands to the margins of the text it is part of: [indent] from the left one, [short]

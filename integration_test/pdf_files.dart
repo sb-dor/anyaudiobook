@@ -24,8 +24,8 @@ final class PdfTestEntry {
 /// A PDF written as text, its pages 400 by 600 points, in Helvetica. Only ASCII text; other
 /// characters of WinAnsi are written as PDF escapes, `\227` for a dash.
 ///
-/// [rotate] turns every page by 90, 180 or 270 degrees: the lines are then drawn turned the other way, to stand upright on
-/// the page as it is shown. [locked] asks for a password that no one has.
+/// [rotate] turns every page by 90, 180 or 270 degrees: the lines are then drawn turned the other
+/// way, to stand upright on the page as it is shown. [locked] asks for a password that no one has.
 Uint8List pdfBytes(
   List<List<PdfTestLine>> pages, {
   List<PdfTestEntry> outline = const [],

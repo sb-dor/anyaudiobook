@@ -81,10 +81,11 @@ final class _EdgeRow {
 /// Removes from [rows] the headers, footers and page numbers, two rows deep at each edge of a
 /// page. [body] is the height of the text.
 ///
-/// A row runs when half the pages or half those of one side, or a few pages in a row, have one that says the same at that edge.
-/// It is a page number when it stands as far from its page as the numbers of other pages do, so
-/// that numbers on the first pages of chapters only are found too. A row in large type, or larger
-/// or further into the page than the others that say the same, is a heading and stays.
+/// A row runs when half the pages or half those of one side, or a few pages in a row, have one
+/// that says the same at that edge. It is a page number when it stands as far from its page as the
+/// numbers of other pages do, so that numbers on the first pages of chapters only are found too. A
+/// row in large type, or larger or further into the page than the others that say the same, is a
+/// heading and stays.
 void dropRunningRows(List<PdfPageLines> pages, List<List<List<PdfLine>>> rows, double body) {
   final found = <_EdgeRow>[];
   // The pages with text, the left-hand and the right-hand ones.
