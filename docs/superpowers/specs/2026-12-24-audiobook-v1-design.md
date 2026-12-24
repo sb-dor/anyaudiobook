@@ -32,7 +32,8 @@ screens for simple phones, foldables, iPhone Duo and larger.
 
 ## Anti-goals
 
-- A gap between sentences long enough to notice, once a book is playing.
+- A gap between sentences long enough to notice, once a book is playing. (Right after Play or a jump
+  a short wait is normal; see "Listening".)
 - A Pause that reacts late because a sentence is being prepared.
 - Book text, titles or notes in a log, a crash report or an analytics event.
 - A layout chosen by device name or orientation instead of window size.
@@ -131,13 +132,18 @@ in each chapter paragraphs of sentences.
 - A book without usable chapters longer than 2,000 sentences is cut into "Part 1", "Part 2" at
   paragraph ends. **(call)**
 - The format comes from the file's content first and its extension second.
+- **Chapter titles** are read aloud: a title taken from the file is the first sentence of its
+  chapter, shown as the heading, marked and tappable like any other, and not repeated when the text
+  itself starts with it. Titles we make up ("Part 1", a file name) are shown but not spoken. **(call)**
 - **Sentences** end at `.`, `!`, `?`, `…` and their CJK forms, with closing quotes and brackets
   kept. Not after common English and Russian abbreviations ("Mr.", "т. е."), single initials, or
   inside numbers. A sentence longer than 300 characters is cut at the last comma, semicolon,
   colon or dash before the limit, otherwise at a space. **(call)**, 300 is the engine's own limit.
 - **Language**: from the file when the engine speaks it; otherwise Ukrainian for Cyrillic text with
-  `і ї є ґ`, Russian for other Cyrillic, "Automatic" for the rest. Always changeable on "Book is
-  ready". **(call)**
+  `і ї є ґ`, Russian for other Cyrillic, "Automatic" for the rest. Always changeable. **(call)**
+- **Book is ready**: title, author, language and voice can be changed. Tapping Chapters shows the list
+  of what was found, to look at only. **(call)** The same screen opens later as "Book details" from
+  the book's menu in the Library, so a wrong language never means adding the book again.
 - Reading runs off the main thread; the screen shows progress and a Cancel.
 - The extracted text is saved; the original file is not copied. **(call)** Smaller and simpler; the
   cost is that a better reader later means adding the book again.
@@ -158,6 +164,11 @@ What can go wrong, each with its own screen in the style of screen 11 and "Choos
 - **Speaking.** Sentences are turned into audio one at a time, off the main thread, and kept ahead
   of the voice: at least 3 sentences and 30 seconds. Finished audio more than 5 sentences behind is
   deleted. Preparing never holds up a button.
+- **The first sound** after Play or a jump comes within 2 seconds as a rule. When nothing is ready and
+  the sentence is longer than 80 characters, its beginning is made first (up to the first comma,
+  semicolon, colon or dash between 30 and 80 characters, otherwise the last space before 80) and the
+  rest while it plays; the whole sentence stays marked. A wait over 0.3 seconds shows a ring around
+  the Pause button. **(call)**
 - **Following.** The current sentence has the yellow marker and is scrolled into the upper third.
   If the listener scrolls away, following stops and a "Back to the voice" button appears.
 - **Buttons.** Next and previous sentence. Next paragraph goes to its first sentence. Previous
@@ -205,7 +216,9 @@ What can go wrong, each with its own screen in the style of screen 11 and "Choos
 ## Look
 
 Fonts Onest (interface) and Literata (reading), shipped with the app, both with Cyrillic, both
-under the Open Font License. Yellow is where the voice is, blue is a note; nothing else uses them.
+under the Open Font License. Yellow belongs to the voice: the sentence it is on, its progress, the
+button that starts it, the sample that is playing, the chosen timer. Blue belongs to notes. Nothing
+else uses either.
 
 | Token | Day | Night |
 |---|---|---|
@@ -224,18 +237,20 @@ at the reading position. Interface text scale is honoured up to 1.5.
 
 ### Layout by window size
 
-Checked in this order, in logical pixels, by one pure function:
+Checked in this order, in logical pixels, by one pure function. A fold counts only when it is half open
+or physically separates the screen; a flat, seamless one is ignored:
 
 | Condition | Listening screen | Example |
 |---|---|---|
 | half-open fold that runs across | text above the fold, large controls below | Android flip phone |
+| such a fold that runs down | text and the pane, one on each side, at any size | book-style foldable, half open |
 | width ≥ 1100 and height ≥ 700 | chapters, text with controls, notes | tablet sideways, computer |
 | width ≥ 800, width > height, height ≥ 480 | text, and a pane that switches Notes / Chapters | Duo open, foldable open |
 | otherwise | text only; chapters and notes open as sheets | phones, tablet upright |
 
 Separately: controls stand in a strip at the right edge when height < 700 and width ≥ 440 (Duo
-closed and open, phone sideways), otherwise at the bottom. A vertical fold is never crossed by text
-or a button: the two panes meet at it. Tabs: right edge when controls would be there; a left rail
+closed and open, phone sideways), otherwise at the bottom. No text or button crosses a
+fold that counts. Tabs: right edge when controls would be there; a left rail
 when width ≥ 600; otherwise a bottom bar.
 
 The iPhone Duo half-folded gets the plain tall layout, which already puts controls on the lower
@@ -246,15 +261,18 @@ and pauses, arrows left and right move by sentence, with Shift by paragraph.
 
 ## Privacy
 
-The only network request of a listener is the voice download. Crash reports stay as the project has
-them (off until a key is set) and never contain book text, titles, file names or notes. No analytics
+This version adds one network request, the voice download. Crash reports stay as the project has them:
+nothing is sent until the owner connects Firebase (phones, macOS) or sets a Sentry key. Even then they
+never contain book text, titles, file names or notes. No analytics
 events are added in this version. **(call)**
 
 ## Changes from the approved screens
 
 - 129 MB became 145 MB (see "The voices").
 - A line about computer-made voices and their terms under the download button.
-- New small states the screens do not show: reading progress with Cancel, the other four problem
+- Chapters on "Book is ready" can be looked at, not changed.
+- New small states the screens do not show: the ring while a sentence is prepared, "Book details",
+  reading progress with Cancel, the other four problem
   screens, "Off" in the timer, "Back to the voice", book deletion.
 
 ## Proof that it works
@@ -263,12 +281,15 @@ The riskiest assumption is that a phone makes speech faster than it is heard. Th
 measures it on a real phone before anything else is built, in a release build:
 
 - Time to make a sentence ÷ its length is **0.4 or less** on average (at 2× speed that still leaves
-  a margin) with the screen off for 10 minutes, on one iPhone and one mid-range Android phone.
-- First sound within 2 seconds of Play with the voice loaded.
-- English and Russian sound right to the owner.
+  a margin) with the screen off for 10 minutes, on one iPhone and one mid-range Android phone from
+  2023 or later. That Android phone then stands for the slowest phone we promise.
+- First sound within 2 seconds of Play with the voice loaded, using the short beginning.
+- English and Russian sound right to the owner, who also names the ten voices.
 
 If it fails: try 3 quality steps, then 2 threads against 4, then come back to the owner with
-numbers and Piper as the alternative. Nothing after the first task starts until it passes.
+numbers and Piper as the alternative. Nothing after the first task starts until it passes on a
+real phone. If only one kind of phone is at hand, work goes on after that one passes, and the other is
+measured before a release. If one passes and the other fails, the owner decides.
 
 ## Left to the builder
 
