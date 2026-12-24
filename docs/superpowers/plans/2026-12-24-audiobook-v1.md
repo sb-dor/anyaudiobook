@@ -61,7 +61,7 @@ Tasks run in order. Each ends with an app that builds and passes its tests.
 
 ### Task 1: Prove the voice on a real phone
 
-Throwaway app, outside the repository. What stays is the result and the samples. **Nothing after this task starts until it passes.**
+Throwaway app, outside the repository. What stays is the result and the samples. **Tasks 9 and later do not start until it passes; tasks 2 to 8 may (owner, 2026-12-24).**
 
 **Files:**
 - Create: `docs/voice-test.md`, `assets/voice_samples/{0..9}_{en,ru}.m4a`, `assets/licenses/supertonic-openrail-m.txt`
