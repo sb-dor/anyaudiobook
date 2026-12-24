@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:anyaudiobook/_core/localization/localization.dart';
-import 'package:anyaudiobook/_core/widget/titled_screen.dart';
 import 'package:anyaudiobook/home/widgets/home_screen.dart';
+import 'package:anyaudiobook/library/widgets/library_screen.dart';
 import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
 import 'package:anyaudiobook/settings/models/app_settings.dart';
 import 'package:flutter/foundation.dart';
@@ -21,7 +21,7 @@ void main() {
   testWidgets('the app starts in the Library', (tester) async {
     final title = Localization.of(await _pumpApp(tester)).libraryTitle;
 
-    expect(find.widgetWithText(TitledScreen, title), findsOneWidget);
+    expect(find.widgetWithText(LibraryScreen, title), findsOneWidget);
   });
 
   testWidgets('the theme follows the system', (tester) async {

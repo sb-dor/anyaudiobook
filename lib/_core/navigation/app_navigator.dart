@@ -41,6 +41,10 @@ class AppNavigator extends StatefulWidget {
   static AppNavigatorState? maybeOf(BuildContext context) =>
       context.findAncestorStateOfType<AppNavigatorState>();
 
+  /// The navigator of the whole window, above the tabs: what it shows covers the tab bar.
+  static AppNavigatorState? rootOf(BuildContext context) =>
+      context.findRootAncestorStateOfType<AppNavigatorState>();
+
   /// Replaces the stack with what [fn] returns for the current one.
   static void change(
     BuildContext context,

@@ -3,9 +3,13 @@ import 'package:anyaudiobook/initialization/widget/app.dart';
 import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
 import 'package:anyaudiobook/settings/data/settings_repository.dart';
 import 'package:anyaudiobook/settings/models/app_settings.dart';
+import 'package:bloc_concurrency/bloc_concurrency.dart';
+import 'package:flutter_bloc/flutter_bloc.dart' show Bloc;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'fake_book_adding.dart';
+import 'fake_library.dart';
 import 'fake_preferences.dart';
 
 /// Gives the test window a size in logical pixels.
@@ -20,13 +24,24 @@ void setWindow(WidgetTester tester, Size size) {
 Future<Dependencies> pumpApp(
   WidgetTester tester, {
   AppSettings settings = const AppSettings.defaults(),
+  FakeLibraryRepository? library,
+  FakeBookAddingRepository? adding,
+  FakeBookFilePicker? picker,
 }) async {
+  // The queue of the app: one event at a time in each bloc.
+  final transformer = Bloc.transformer;
+  Bloc.transformer = sequential<Object?>();
+  addTearDown(() => Bloc.transformer = transformer);
   final bloc = SettingsBloc(
     repository: SettingsRepositoryImpl(preferences: FakePreferences()),
     initialState: SettingsState.idle(data: settings),
   );
   addTearDown(bloc.close);
-  final dependencies = Dependencies()..settingsBloc = bloc;
+  final dependencies = Dependencies()
+    ..settingsBloc = bloc
+    ..libraryRepository = library ?? FakeLibraryRepository()
+    ..bookAddingRepository = adding ?? FakeBookAddingRepository()
+    ..bookFilePicker = picker ?? FakeBookFilePicker(null);
   await tester.pumpWidget(dependencies.inject(child: const App()));
   await tester.pumpAndSettle();
   return dependencies;

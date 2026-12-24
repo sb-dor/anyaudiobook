@@ -37,7 +37,8 @@ class FakeLibraryRepository implements ILibraryRepository {
           controller.add(books);
         }
       }
-      ..onCancel = () {
+      // Async, so that the future of a cancel belongs to the zone of the test, which runs it.
+      ..onCancel = () async {
         _watchers.remove(controller);
         unawaited(controller.close());
       };

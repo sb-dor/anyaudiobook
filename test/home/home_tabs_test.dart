@@ -2,8 +2,8 @@ import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
 
 import 'package:anyaudiobook/_core/navigation/app_navigator.dart';
 import 'package:anyaudiobook/_core/navigation/app_pages.dart';
-import 'package:anyaudiobook/_core/widget/titled_screen.dart';
 import 'package:anyaudiobook/home/widgets/home_tabs.dart';
+import 'package:anyaudiobook/library/widgets/library_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,9 +19,13 @@ final Finder _bar = find.byType(HomeTabs);
 
 Finder _tab(String label) => find.descendant(of: _bar, matching: find.text(label));
 
-/// The title of the screen on show.
-Finder _title(String title) =>
-    find.descendant(of: find.byType(TitledScreen), matching: find.text(title));
+/// The title of the screen on show: the heading outside the tab bar.
+Finder _title(String title) => find.descendant(
+  of: find.byWidgetPredicate(
+    (widget) => widget is Semantics && (widget.properties.header ?? false),
+  ),
+  matching: find.text(title),
+);
 
 Future<void> _open(WidgetTester tester, String label) async {
   await tester.tap(_tab(label));
@@ -171,7 +175,6 @@ void main() {
       for (final label in ['Notes', 'Voices', 'Library']) {
         await _open(tester, label);
         expect(_title(label), findsOneWidget);
-        expect(find.byType(TitledScreen), findsOneWidget);
       }
     });
 
@@ -223,7 +226,7 @@ void main() {
         setWindow(tester, size);
         await pumpApp(tester);
         final content = find.descendant(
-          of: find.byType(TitledScreen),
+          of: find.byType(LibraryScreen),
           matching: find.byType(SafeArea),
         );
         final bar = size == _phone ? tester.getSize(_bar).height : 0;

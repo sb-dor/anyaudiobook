@@ -1,7 +1,12 @@
+import 'package:anyaudiobook/book_adding/bloc/book_adding_bloc.dart';
+import 'package:anyaudiobook/book_adding/widgets/book_adding_config_widget.dart';
+import 'package:anyaudiobook/book_adding/widgets/book_problem_screen.dart';
 import 'package:anyaudiobook/home/widgets/home_config_widget.dart';
-import 'package:anyaudiobook/library/widgets/library_screen.dart';
+import 'package:anyaudiobook/library/widgets/library_config_widget.dart';
+import 'package:anyaudiobook/listening/widgets/listening_screen.dart';
 import 'package:anyaudiobook/notes/widgets/notes_screen.dart';
 import 'package:anyaudiobook/voices/widgets/voices_screen.dart';
+import 'package:book_reader/book_reader.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Every screen of the app. Two pages are the same page when their keys are equal.
@@ -46,7 +51,7 @@ final class LibraryPage extends AppPage {
     : super(
         name: 'library',
         arguments: null,
-        child: const LibraryScreen(),
+        child: const LibraryConfigWidget(),
         key: const ValueKey<String>('library'),
       );
 }
@@ -71,4 +76,42 @@ final class VoicesPage extends AppPage {
         child: const VoicesScreen(),
         key: const ValueKey<String>('voices'),
       );
+}
+
+/// A chosen file on its way into the library. The page closes [bloc].
+final class BookAddingPage extends AppPage {
+  BookAddingPage({required BookAddingBloc bloc, required int colorIndex})
+    : super(
+        name: 'bookAdding',
+        arguments: null,
+        child: BookAddingConfigWidget(bloc: bloc, colorIndex: colorIndex),
+        key: const ValueKey<String>('bookAdding'),
+      );
+}
+
+/// Why a file could not be added; [problem] is `null` when the fault is not the file's.
+final class BookProblemPage extends AppPage {
+  BookProblemPage(this.problem, {required int colorIndex})
+    : super(
+        name: 'bookProblem',
+        arguments: null,
+        child: BookProblemScreen(problem: problem, colorIndex: colorIndex),
+        key: const ValueKey<String>('bookProblem'),
+      );
+
+  final BookProblem? problem;
+}
+
+/// A book being listened to; [play] starts the voice at once.
+final class ListeningPage extends AppPage {
+  ListeningPage(this.bookId, {this.play = false})
+    : super(
+        name: 'listening',
+        arguments: null,
+        child: ListeningScreen(bookId: bookId),
+        key: ValueKey<String>('listening-$bookId'),
+      );
+
+  final int bookId;
+  final bool play;
 }

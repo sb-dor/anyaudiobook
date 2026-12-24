@@ -13,6 +13,10 @@ changed for them, not which files changed. See `docs/rules/configuration.md`, "C
 - Large system text enlarges the app's text up to one and a half times.
 - Three tabs, Library, Notes and Voices, which stand at the bottom or at a side edge as the
   window allows.
+- The library: your books with how far each one is, the last opened on top, as a list on a phone
+  and as covers on a wide window.
+- Adding a book from a PDF, EPUB, FB2, DOCX or TXT file: its title, author, language and voice can
+  be changed before it is added, and a file that cannot be read says why.
 
 ## [1.0.0] - 2026-12-24
 

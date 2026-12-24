@@ -34,7 +34,11 @@ class FakeBookAddingRepository implements IBookAddingRepository {
     readings++;
     // A test may leave it open: nothing waits for it.
     // ignore: close_sinks
-    final controller = StreamController<BookAddingProgress>()..onCancel = () => ended++;
+    final controller = StreamController<BookAddingProgress>()
+      ..onCancel = () async {
+        // Async, so that the future of a cancel belongs to the zone of the test, which runs it.
+        ended++;
+      };
     reading = controller;
     return controller.stream;
   }

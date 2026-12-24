@@ -1,6 +1,9 @@
 import 'package:analytics/analytics.dart';
 import 'package:anyaudiobook/_core/telemetry/telemetry_setup.dart';
+import 'package:anyaudiobook/book_adding/data/book_adding_repository.dart';
+import 'package:anyaudiobook/book_adding/data/book_file_picker.dart';
 import 'package:anyaudiobook/initialization/widget/dependencies_scope.dart';
+import 'package:anyaudiobook/library/data/library_repository.dart';
 import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
 import 'package:database/database.dart';
 import 'package:flutter/widgets.dart';
@@ -31,6 +34,15 @@ class Dependencies {
 
   /// The books, their text, notes and saved places.
   late final AppDatabase database;
+
+  /// The books as the library lists them.
+  late final ILibraryRepository libraryRepository;
+
+  /// Turns a chosen file into a book.
+  late final IBookAddingRepository bookAddingRepository;
+
+  /// Lets the user choose a book file.
+  late final IBookFilePicker bookFilePicker;
 
   /// Sends analytics: Firebase Analytics or the log, as the project was created
   /// (`packages/analytics`, docs/rules/analytics.md). Controllers get it in their constructor.

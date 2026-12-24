@@ -6,7 +6,11 @@ import 'package:anyaudiobook/_core/constant/config.dart';
 import 'package:anyaudiobook/_core/telemetry/error_util.dart';
 import 'package:anyaudiobook/_core/telemetry/expected_failure.dart';
 import 'package:anyaudiobook/_core/telemetry/telemetry_setup.dart';
+import 'package:anyaudiobook/book_adding/data/book_adding_repository.dart';
+import 'package:anyaudiobook/book_adding/data/book_file_picker.dart';
+import 'package:anyaudiobook/book_adding/data/pdf_text_source.dart';
 import 'package:anyaudiobook/initialization/models/dependencies.dart';
+import 'package:anyaudiobook/library/data/library_repository.dart';
 import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
 import 'package:anyaudiobook/settings/data/settings_repository.dart';
 import 'package:database/database.dart';
@@ -89,9 +93,17 @@ final Map<String, InitializationStep> _initializationSteps = <String, Initializa
       initialState: SettingsState.idle(data: await repository.load()),
     );
   },
-  // Last, so that no later step can fail and leave it open. The file is opened on its own isolate,
-  // in the folder only the app sees.
+  // No later step can fail and leave it open. The file is opened on its own isolate, in the folder
+  // only the app sees.
   'Database': databaseStep(),
+  // Constructors only: nothing here can fail.
+  'Repositories': (dependencies) => dependencies
+    ..libraryRepository = LibraryRepositoryImpl(database: dependencies.database)
+    ..bookAddingRepository = BookAddingRepositoryImpl(
+      database: dependencies.database,
+      pdfTextSource: const PdfTextSource(),
+    )
+    ..bookFilePicker = BookFilePicker(),
 };
 
 /// The step that opens the database.
