@@ -1,0 +1,222 @@
+import 'package:anyaudiobook/voice_download/bloc/voice_download_bloc.dart';
+import 'package:anyaudiobook/voice_download/data/file_downloader.dart';
+import 'package:anyaudiobook/voice_download/data/voice_download_repository.dart';
+import 'package:anyaudiobook/voice_download/models/voice_download_problem.dart';
+import 'package:anyaudiobook/voice_download/models/voice_files.dart';
+import 'package:bloc/bloc.dart';
+import 'package:bloc_concurrency/bloc_concurrency.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../helpers/fake_voice_download.dart';
+
+const String _directory = '/support/voices/supertonic-3';
+
+/// Keeps what the blocs report.
+final class _Observer extends BlocObserver {
+  final List<Object> errors = <Object>[];
+
+  @override
+  void onError(BlocBase<Object?> bloc, Object error, StackTrace stackTrace) {
+    errors.add(error);
+    super.onError(bloc, error, stackTrace);
+  }
+}
+
+void main() {
+  late FakeVoiceDownloadRepository repository;
+  late VoiceDownloadBloc bloc;
+  late _Observer observer;
+
+  setUp(() {
+    final (transformer, previous) = (Bloc.transformer, Bloc.observer);
+    Bloc.transformer = sequential<Object?>();
+    Bloc.observer = observer = _Observer();
+    addTearDown(() {
+      Bloc.transformer = transformer;
+      Bloc.observer = previous;
+    });
+    repository = FakeVoiceDownloadRepository();
+    bloc = VoiceDownloadBloc(repository: repository);
+    addTearDown(() => bloc.close());
+  });
+
+  /// Lets every event that is queued, and what it brings about, run.
+  Future<void> settle() => pumpEventQueue();
+
+  Future<void> add(VoiceDownloadEvent event) {
+    bloc.add(event);
+    return settle();
+  }
+
+  Future<void> arrive(int done) {
+    repository.arrival!.add(done);
+    return settle();
+  }
+
+  VoicesOnDevice downloading(int done) => VoicesOnDevice.downloading(done: done, total: voiceBytes);
+  VoicesOnDevice paused(int done) => VoicesOnDevice.paused(done: done, total: voiceBytes);
+
+  test('a download goes from the first byte to the folder', () async {
+    expect(bloc.state.data, const VoicesOnDevice.missing());
+    final states = <VoiceDownloadState>[];
+    bloc.stream.listen(states.add);
+
+    await add(const VoiceDownloadEvent.start());
+    await arrive(58000000);
+    expect(bloc.state, VoiceDownloadState.processing(data: downloading(58000000)));
+    repository.finish();
+    await settle();
+
+    expect(states, <VoiceDownloadState>[
+      VoiceDownloadState.processing(data: downloading(0)),
+      VoiceDownloadState.processing(data: downloading(58000000)),
+      const VoiceDownloadState.successful(data: VoicesOnDevice.ready(directory: _directory)),
+      const VoiceDownloadState.idle(data: VoicesOnDevice.ready(directory: _directory)),
+    ]);
+  });
+
+  test('a pause and a resume keep the count and the download', () async {
+    await add(const VoiceDownloadEvent.start());
+    await arrive(58000000);
+    await add(const VoiceDownloadEvent.pause());
+    expect(bloc.state, VoiceDownloadState.idle(data: paused(58000000)));
+
+    // Bytes that were on their way when it was paused.
+    await arrive(59000000);
+    expect(bloc.state.data, paused(59000000));
+
+    await add(const VoiceDownloadEvent.resume());
+    expect(bloc.state, VoiceDownloadState.processing(data: downloading(59000000)));
+    expect(repository.calls, <String>['download', 'pause', 'resume']);
+  });
+
+  test('quick taps end in the state of the last one', () async {
+    bloc
+      ..add(const VoiceDownloadEvent.start())
+      ..add(const VoiceDownloadEvent.start())
+      ..add(const VoiceDownloadEvent.pause())
+      ..add(const VoiceDownloadEvent.resume())
+      ..add(const VoiceDownloadEvent.pause())
+      ..add(const VoiceDownloadEvent.pause());
+    await settle();
+    expect(bloc.state.data, paused(0));
+    expect(repository.calls, <String>['download', 'pause', 'resume', 'pause']);
+
+    bloc
+      ..add(const VoiceDownloadEvent.resume())
+      ..add(const VoiceDownloadEvent.remove())
+      ..add(const VoiceDownloadEvent.start());
+    await settle();
+    expect(bloc.state.data, downloading(0));
+    expect(repository.calls.skip(4), <String>['resume', 'remove', 'download']);
+
+    bloc
+      ..add(const VoiceDownloadEvent.pause())
+      ..add(const VoiceDownloadEvent.remove());
+    await settle();
+    expect(bloc.state, const VoiceDownloadState.idle(data: VoicesOnDevice.missing()));
+  });
+
+  test('removing stops the download, and nothing it still tells counts', () async {
+    await add(const VoiceDownloadEvent.start());
+    final arrival = repository.arrival!;
+    arrival.add(1000);
+    bloc.add(const VoiceDownloadEvent.remove());
+    await settle();
+
+    expect(arrival.hasListener, isFalse);
+    expect(bloc.state.data, const VoicesOnDevice.missing());
+  });
+
+  for (final (error, problem) in <(Object, VoiceDownloadProblem)>[
+    (const VoiceDownloadException(VoiceDownloadProblem.noSpace), VoiceDownloadProblem.noSpace),
+    (const VoiceDownloadException(VoiceDownloadProblem.damaged), VoiceDownloadProblem.damaged),
+    (
+      const VoiceDownloadException(VoiceDownloadProblem.noConnection),
+      VoiceDownloadProblem.noConnection,
+    ),
+    (const FileDownloadRefusedException(500), VoiceDownloadProblem.noConnection),
+  ]) {
+    test('$error is shown as $problem and can be tried again', () async {
+      await add(const VoiceDownloadEvent.start());
+      final states = <VoiceDownloadState>[];
+      bloc.stream.listen(states.add);
+      repository.fail(error);
+      await settle();
+
+      final failed = VoicesOnDevice.failed(problem: problem);
+      expect(states, <VoiceDownloadState>[
+        VoiceDownloadState.error(data: failed, error: error),
+        VoiceDownloadState.idle(data: failed),
+      ]);
+      expect(observer.errors, <Object>[error]);
+
+      await add(const VoiceDownloadEvent.start());
+      expect(bloc.state.data, downloading(0));
+      expect(repository.downloads, 2);
+    });
+  }
+
+  test('a pause that fails leaves the download running', () async {
+    await add(const VoiceDownloadEvent.start());
+    await arrive(1000);
+    repository.failure = Exception('no');
+    await add(const VoiceDownloadEvent.pause());
+    expect(bloc.state, VoiceDownloadState.processing(data: downloading(1000)));
+    expect(observer.errors, hasLength(1));
+  });
+
+  test('a removal that fails can be tried again', () async {
+    repository
+      ..directory = _directory
+      ..failure = const VoiceStorageException(1);
+    await add(const VoiceDownloadEvent.check());
+    await add(const VoiceDownloadEvent.remove());
+    expect(bloc.state.data, const VoicesOnDevice.ready(directory: _directory));
+    expect(observer.errors, hasLength(1));
+  });
+
+  group('when the app starts', () {
+    test('voices that are there are ready', () async {
+      repository.directory = _directory;
+      await add(const VoiceDownloadEvent.check());
+      expect(
+        bloc.state,
+        const VoiceDownloadState.idle(data: VoicesOnDevice.ready(directory: _directory)),
+      );
+      await add(const VoiceDownloadEvent.start());
+      expect(repository.downloads, 0);
+    });
+
+    test('nothing is downloaded that was not asked for', () async {
+      await add(const VoiceDownloadEvent.check());
+      expect(bloc.state, const VoiceDownloadState.idle(data: VoicesOnDevice.missing()));
+      expect(repository.downloads, 0);
+    });
+
+    test('a download that was under way goes on', () async {
+      repository.left = const UnfinishedDownload(done: 58000000, paused: false);
+      await add(const VoiceDownloadEvent.check());
+      expect(bloc.state, VoiceDownloadState.processing(data: downloading(58000000)));
+      expect(repository.downloads, 1);
+    });
+
+    test('a paused one stays paused until it is resumed', () async {
+      repository.left = const UnfinishedDownload(done: 58000000, paused: true);
+      await add(const VoiceDownloadEvent.check());
+      expect(bloc.state, VoiceDownloadState.idle(data: paused(58000000)));
+      expect(repository.downloads, 0);
+
+      await add(const VoiceDownloadEvent.resume());
+      expect(bloc.state, VoiceDownloadState.processing(data: downloading(58000000)));
+      expect(repository.calls, <String>['download']);
+    });
+  });
+
+  test('closing the bloc leaves the download to the system', () async {
+    await add(const VoiceDownloadEvent.start());
+    await bloc.close();
+    expect(repository.listened, isFalse);
+    expect(repository.calls, <String>['download']);
+  });
+}
