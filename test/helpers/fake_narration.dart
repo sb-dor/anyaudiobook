@@ -1,0 +1,150 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:anyaudiobook/narration/data/audio_output.dart';
+import 'package:anyaudiobook/narration/data/speech_maker.dart';
+import 'package:anyaudiobook/narration/data/work_activity.dart';
+
+/// Speaks when the test says so. The files are real, so that a test sees which are left.
+class FakeSpeechMaker implements ISpeechMaker {
+  FakeSpeechMaker(this.voices, this.folder);
+
+  final String voices;
+  final Directory folder;
+
+  /// Everything asked for, in order.
+  final List<({String text, int voice, String language})> asked = [];
+  bool closed = false;
+
+  final List<Completer<SpokenAudio>> _waiting = <Completer<SpokenAudio>>[];
+  static int _files = 0;
+
+  List<String> get texts => [for (final request in asked) request.text];
+
+  /// How many pieces are being made.
+  int get busy => _waiting.length;
+
+  @override
+  Future<SpokenAudio> speak(String text, {required int voice, required String language}) {
+    asked.add((text: text, voice: voice, language: language));
+    final completer = Completer<SpokenAudio>();
+    _waiting.add(completer);
+    return completer.future;
+  }
+
+  void finish([Duration length = const Duration(seconds: 10)]) {
+    final file = File('${folder.path}/${_files++}.wav')..createSync();
+    _waiting.removeAt(0).complete(SpokenAudio(path: file.path, length: length));
+  }
+
+  void fail() => _waiting.removeAt(0).completeError(const SpeechException(SpeechProblem.noSound));
+
+  @override
+  Future<void> close() async => closed = true;
+}
+
+/// Plays without sound: a sentence ends when the test says so.
+class FakeAudioOutput implements IAudioOutput {
+  final StreamController<int> _started = StreamController<int>.broadcast(sync: true);
+  final StreamController<void> _ranDry = StreamController<void>.broadcast(sync: true);
+  final StreamController<bool> _playing = StreamController<bool>.broadcast(sync: true);
+
+  /// The sentences given and not yet ended, the sounding one first.
+  final List<int> queue = <int>[];
+
+  /// Every sentence that sounded, in order.
+  final List<int> heard = <int>[];
+  bool isPlaying = false;
+  double speed = 1;
+  int clears = 0;
+  int pauses = 0;
+
+  /// What [add] fails with.
+  Exception? addError;
+  int? _last;
+
+  @override
+  Stream<int> get started => _started.stream;
+
+  @override
+  Stream<void> get ranDry => _ranDry.stream;
+
+  @override
+  Stream<bool> get playing => _playing.stream;
+
+  bool get isListenedTo => _started.hasListener || _ranDry.hasListener || _playing.hasListener;
+
+  @override
+  Future<void> add(int sentence, SpokenAudio audio) async {
+    if (addError case final error?) throw error;
+    queue.add(sentence);
+    scheduleMicrotask(_sound);
+  }
+
+  @override
+  Future<void> clear() async {
+    clears++;
+    queue.clear();
+    _last = null;
+  }
+
+  @override
+  Future<void> dropAfterCurrent() async => queue.removeWhere((sentence) => sentence != _last);
+
+  @override
+  Future<void> play() async {
+    isPlaying = true;
+    scheduleMicrotask(_sound);
+  }
+
+  @override
+  Future<void> pause() async {
+    pauses++;
+    isPlaying = false;
+  }
+
+  @override
+  Future<void> setSpeed(double speed) async => this.speed = speed;
+
+  void _sound() {
+    if (!isPlaying || queue.isEmpty || queue.first == _last) return;
+    _last = queue.first;
+    heard.add(queue.first);
+    _started.add(queue.first);
+  }
+
+  /// The piece that sounds has ended.
+  void end() {
+    queue.removeAt(0);
+    if (queue.isEmpty) {
+      _ranDry.add(null);
+    } else {
+      _sound();
+    }
+  }
+
+  /// [sentence] had begun by the time the rest of the queue was dropped.
+  void dropsTooLate(int sentence) {
+    queue
+      ..clear()
+      ..add(sentence);
+    _sound();
+  }
+
+  /// A call comes, or headphones are pulled out (`false`), or the call is over.
+  void interrupt({required bool playing}) {
+    isPlaying = playing;
+    _playing.add(playing);
+    _sound();
+  }
+}
+
+class FakeWorkActivity implements IWorkActivity {
+  bool held = false;
+
+  @override
+  Future<void> begin() async => held = true;
+
+  @override
+  Future<void> end() async => held = false;
+}
