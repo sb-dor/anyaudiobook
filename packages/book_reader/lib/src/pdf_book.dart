@@ -18,6 +18,7 @@ final class PdfLine {
     required this.top,
     required this.width,
     required this.height,
+    this.size,
   });
 
   final String text;
@@ -25,6 +26,11 @@ final class PdfLine {
   final double top;
   final double width;
   final double height;
+
+  /// The size of the type, about that in points; null for a line without letters. The height is
+  /// only that of the ink: "a man" is lower than "The boy" in the same type. So the size answers
+  /// what is larger or smaller, and the box where the line stands.
+  final double? size;
 
   double get right => left + width;
   double get middle => top + height / 2;

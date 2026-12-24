@@ -56,6 +56,14 @@ PdfLine join(List<PdfLine> row) {
     top: top,
     width: right - row.first.left,
     height: bottom - top,
+    // That of most of the row: of the longest piece that has one.
+    size: row
+        .where((line) => line.size != null)
+        .fold<PdfLine?>(
+          null,
+          (long, line) => (long?.text.length ?? 0) < line.text.length ? line : long,
+        )
+        ?.size,
   );
 }
 

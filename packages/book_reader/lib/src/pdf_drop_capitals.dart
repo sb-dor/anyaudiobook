@@ -38,6 +38,7 @@ List<PdfLine> withDropCapitals(List<PdfLine> lines, double body, PdfWords words)
         width: first.right - capital.left,
         // As far down as the capital reaches: the lines beside it end there.
         height: capital.top + capital.height - top,
+        size: first.size,
       );
   }
 
@@ -58,6 +59,7 @@ List<PdfLine> withDropCapitals(List<PdfLine> lines, double body, PdfWords words)
       top: line.top,
       width: line.width,
       height: line.height,
+      size: line.size,
     );
   }
   return result;
@@ -89,6 +91,7 @@ List<PdfLine> withRaisedCapitals(List<PdfLine> lines, double body, PdfWords word
       top: bottom - next.height,
       width: line.width,
       height: next.height,
+      size: line.size,
     );
   }
   return result;

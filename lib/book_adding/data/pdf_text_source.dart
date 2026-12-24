@@ -46,6 +46,37 @@ const double _minHeight = 8;
 /// The characters PDFium gives for a hyphen that cuts a word at a line end.
 const Set<int> _lineHyphens = <int>{0x02, 0xFFFE};
 
+/// The letters whose ink is one x-height high, and the share of the size of type that takes.
+final RegExp _low = RegExp('[acemnorsuvwxzавгежзиклмнопстхчшъыьэюя]');
+const double _lowShare = 0.458;
+
+/// The capitals, the digits, the letters that rise above the x-height and those that hang below
+/// the line, all about as high. The rest, "t", "j", "ф", "д" and such, are of no use.
+final RegExp _high = RegExp('[A-IK-PR-Z0-9bdfghklpqyА-ГЕЖ-ИК-ФХЧШЪ-Яабру]');
+const double _highShare = 0.672;
+
+final RegExp _anyLetter = RegExp(r'\p{L}', unicode: true);
+
+/// The size of type of a line whose [glyphs] are these, each a character and the height of its
+/// ink: the middle of what every one says, so that a raised mark or one capital does not count.
+/// Null for a line without letters. PDFium gives no size of type through pdfrx, only the ink.
+double? typeSize(List<(int, double)> glyphs) {
+  final sizes = <double>[];
+  var hasLetter = false;
+  for (final (rune, height) in glyphs) {
+    final char = String.fromCharCode(rune);
+    hasLetter = hasLetter || _anyLetter.hasMatch(char);
+    if (_low.hasMatch(char)) {
+      sizes.add(height / _lowShare);
+    } else if (_high.hasMatch(char)) {
+      sizes.add(height / _highShare);
+    }
+  }
+  if (!hasLetter || sizes.isEmpty) return null;
+  sizes.sort();
+  return sizes[sizes.length ~/ 2];
+}
+
 /// [IPdfTextSource] with PDFium, through pdfrx. PDFium works in an isolate of pdfrx; what is done
 /// here for a page is one pass over its characters.
 final class PdfTextSource implements IPdfTextSource {
@@ -97,14 +128,23 @@ Future<List<PdfLine>> _lines(PdfPage page) async {
   var right = 0.0;
   var bottom = 0.0;
   var boxed = false;
+  final glyphs = <(int, double)>[];
 
   void end() {
     final line = text.toString().trim();
     if (boxed && line.isNotEmpty) {
       lines.add(
-        PdfLine(text: line, left: left, top: top, width: right - left, height: bottom - top),
+        PdfLine(
+          text: line,
+          left: left,
+          top: top,
+          width: right - left,
+          height: bottom - top,
+          size: typeSize(glyphs),
+        ),
       );
     }
+    glyphs.clear();
     text.clear();
     boxed = false;
   }
@@ -135,6 +175,7 @@ Future<List<PdfLine>> _lines(PdfPage page) async {
           if (shown.right > right) right = shown.right;
           if (glyphBottom > bottom) bottom = glyphBottom;
         }
+        glyphs.add((rune, glyphBottom - glyphTop));
       }
       text.writeCharCode(rune);
     }

@@ -14,7 +14,15 @@ PdfLine line(
   double left = margin,
   double width = fullWidth,
   double height = 10,
-}) => PdfLine(text: text, left: left, top: top, width: width, height: height);
+  double? size,
+}) => PdfLine(
+  text: text,
+  left: left,
+  top: top,
+  width: width,
+  height: height,
+  size: size ?? (text.contains(RegExp(r'\p{L}', unicode: true)) ? 11 : null),
+);
 
 PdfPageLines pageOf(List<PdfLine> lines) => PdfPageLines(width: 360, height: 540, lines: lines);
 
