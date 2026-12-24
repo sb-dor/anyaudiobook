@@ -284,6 +284,9 @@ void main() {
       await settle(tester);
       expect(dependencies.settingsBloc.state.data.theme, ThemeChoice.dark);
       expect(Theme.of(tester.element(find.byType(BookTextView))).brightness, Brightness.dark);
+      // The open sheet turns with the page.
+      final sheet = find.descendant(of: find.byType(BottomSheet), matching: find.byType(Material));
+      expect(tester.widget<Material>(sheet.first).color, AppColors.dark.surface);
     });
   });
 

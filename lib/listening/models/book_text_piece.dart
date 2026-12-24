@@ -1,8 +1,10 @@
 import 'package:anyaudiobook/listening/models/listening_book.dart';
 import 'package:meta/meta.dart';
 
-/// A paragraph of more sentences than this is laid out in several pieces.
-const int _sentencesInRow = 40;
+/// A paragraph of more sentences or letters than this is laid out in several pieces: one of 12,000
+/// letters took a whole frame.
+const int _maxSentences = 40;
+const int _maxLetters = 3000;
 
 /// A piece of the text that is laid out by itself: the sentences from [first] to before [end], a
 /// paragraph as a rule; or a [title] that is not spoken.
@@ -49,12 +51,15 @@ final class BookTextPiece {
     var isTitle = chapter.titleSpoken;
     while (start < chapter.end) {
       final paragraph = all[start].paragraph;
-      var end = start + 1;
-      while (end < chapter.end &&
-          end - start < _sentencesInRow &&
-          all[end].paragraph == paragraph) {
+      var end = start;
+      var letters = 0;
+      do {
+        letters += all[end].text.length;
         end++;
-      }
+      } while (end < chapter.end &&
+          all[end].paragraph == paragraph &&
+          end - start < _maxSentences &&
+          letters + all[end].text.length <= _maxLetters);
       yield BookTextPiece._(
         first: start,
         sentences: all.sublist(start, end),

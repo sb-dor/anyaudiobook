@@ -1,6 +1,6 @@
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:ui/ui.dart' show AppColorsContext, UiButton;
+import 'package:ui/ui.dart' show UiButton;
 
 /// Opens a [ListeningSheet] over the whole app: it stays, with its state, when the window changes
 /// its shape.
@@ -9,7 +9,6 @@ Future<T?> showListeningSheet<T>(BuildContext context, {required WidgetBuilder b
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
-      backgroundColor: context.colors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
