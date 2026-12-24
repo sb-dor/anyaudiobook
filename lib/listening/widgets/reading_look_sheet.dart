@@ -24,7 +24,7 @@ class _ReadingLookSheet extends StatelessWidget {
         bloc: settings,
         selector: (state) => state.data,
         builder: (context, chosen) => SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 10,

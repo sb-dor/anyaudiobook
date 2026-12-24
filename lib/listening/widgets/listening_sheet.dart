@@ -33,7 +33,7 @@ class ListeningSheet extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(24, 20, 16, 4),
             child: Row(
               spacing: 8,
               children: <Widget>[
