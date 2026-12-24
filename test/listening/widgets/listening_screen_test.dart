@@ -1,0 +1,349 @@
+import 'package:anyaudiobook/_core/navigation/app_navigator.dart';
+import 'package:anyaudiobook/_core/navigation/app_pages.dart';
+import 'package:anyaudiobook/initialization/models/dependencies.dart';
+import 'package:anyaudiobook/library/widgets/library_screen.dart';
+import 'package:anyaudiobook/listening/bloc/listening_bloc.dart';
+import 'package:anyaudiobook/listening/models/listening_book.dart';
+import 'package:anyaudiobook/listening/models/sleep_timer.dart';
+import 'package:anyaudiobook/listening/widgets/book_text_view.dart';
+import 'package:anyaudiobook/listening/widgets/listening_screen.dart';
+import 'package:anyaudiobook/narration/data/book_narrator.dart';
+import 'package:anyaudiobook/settings/models/app_settings.dart';
+import 'package:anyaudiobook/voice_download/widgets/voice_download_screen.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:ui/ui.dart' show AppColors;
+
+import '../../helpers/book_text.dart';
+import '../../helpers/fake_library.dart';
+import '../../helpers/fake_listening.dart';
+import '../../helpers/fake_voice_download.dart';
+import '../../helpers/fonts.dart';
+import '../../helpers/pump_app.dart';
+import '../../helpers/sizes.dart';
+
+const Size _phone = Size(390, 844);
+
+void main() {
+  setUpAll(loadAppFonts);
+
+  late FakeNarrator narrator;
+  late FakeListeningRepository listening;
+  late FakeVoiceDownloadRepository voices;
+  late Dependencies dependencies;
+
+  setUp(() {
+    narrator = FakeNarrator();
+    listening = FakeListeningRepository([listeningBook(1, chapters: 12, place: 5)]);
+    voices = FakeVoiceDownloadRepository(directory: '/voices');
+  });
+
+  Future<void> open(
+    WidgetTester tester, {
+    int book = 1,
+    bool play = false,
+    Size? window = _phone,
+    AppSettings settings = const AppSettings.defaults(),
+  }) async {
+    if (window != null) setWindow(tester, window);
+    dependencies = await pumpApp(
+      tester,
+      library: FakeLibraryRepository([libraryBook(1)]),
+      settings: settings,
+      voices: voices,
+      narrator: narrator,
+      listening: listening,
+    );
+    AppNavigator.rootOf(tester.element(find.byType(LibraryScreen)))!
+        .show(ListeningPage(book, play: play));
+    await settle(tester);
+  }
+
+  Future<void> tap(WidgetTester tester, String label) async {
+    await tester.tap(find.bySemanticsLabel(label));
+    await tester.pump();
+    await tester.pump();
+  }
+
+  /// The voice reads [sentence] aloud.
+  Future<void> read(WidgetTester tester, int sentence) async {
+    narrator.show(sentence, NarrationStatus.playing);
+    await tester.pump();
+    await tester.pump();
+  }
+
+  final ring = find.byType(CircularProgressIndicator);
+
+  group('the book', () {
+    testWidgets('opens paused at its place, with its chapter; the button plays and pauses', (
+      tester,
+    ) async {
+      await open(tester);
+      expect(find.text('Emma'), findsOneWidget);
+      expect(find.text('Chapter 2 of 12'), findsOneWidget);
+      expect(narrator.state, const NarrationState(sentence: 5, status: NarrationStatus.paused));
+      expect(bookTextOn(tester, AppColors.light.spokenBackground), ['Sentence 5.']);
+
+      await tap(tester, 'Play');
+      expect(narrator.state.status, NarrationStatus.preparing);
+      await tap(tester, 'Pause');
+      expect(narrator.state.status, NarrationStatus.paused);
+      expect(find.bySemanticsLabel('Play'), findsOneWidget);
+    });
+
+    testWidgets('"Start listening" plays at once', (tester) async {
+      await open(tester, play: true);
+      expect(narrator.state, const NarrationState(sentence: 5, status: NarrationStatus.preparing));
+      expect(listening.opened, [1]);
+    });
+
+    testWidgets('goes on reading when the page is left', (tester) async {
+      await open(tester, play: true);
+      await tester.tap(find.byTooltip('Back'));
+      await settle(tester);
+      expect(find.byType(ListeningScreen), findsNothing);
+      expect(narrator.state.status, NarrationStatus.preparing);
+    });
+
+    testWidgets('that does not open can be tried again', (tester) async {
+      await open(tester, book: 2);
+      expect(find.text('Something went wrong'), findsOneWidget);
+      listening.books[2] = listeningBook(2, title: 'Persuasion');
+      await tester.tap(find.text('Try again'));
+      await settle(tester);
+      expect(find.text('Something went wrong'), findsNothing);
+      expect(find.text('Persuasion'), findsOneWidget);
+    });
+
+    testWidgets('a tap on a sentence jumps to it', (tester) async {
+      await open(tester);
+      await tapBookText(tester, 'Sentence 7.');
+      await settle(tester);
+      expect(narrator.calls, contains('jumpTo 7'));
+      expect(bookTextOn(tester, AppColors.light.spokenBackground), ['Sentence 7.']);
+    });
+  });
+
+  group('the buttons', () {
+    for (final (what, window) in const [
+      ('at the bottom', _phone),
+      ('on a small phone', Size(360, 640)),
+      ('in the strip', Size(466, 678)),
+      ('in the low strip', Size(844, 390)),
+    ]) {
+      testWidgets('$what move by sentence and by paragraph', (tester) async {
+        await open(tester, window: window);
+        for (final (label, sentence) in const [
+          ('Next sentence', 6),
+          ('Next paragraph', 8),
+          ('Previous sentence', 7),
+          ('Previous paragraph', 6),
+        ]) {
+          await tap(tester, label);
+          expect(narrator.state.sentence, sentence, reason: label);
+        }
+      });
+    }
+
+    testWidgets('ten quick taps on Next go ten sentences on, and no ring flashes', (tester) async {
+      await open(tester);
+      await read(tester, 5);
+      for (var i = 0; i < 10; i++) {
+        await tap(tester, 'Next sentence');
+        await tester.pump(const Duration(milliseconds: 120));
+        expect(ring, findsNothing);
+      }
+      expect(narrator.state.sentence, 15);
+      expect(bookTextOn(tester, AppColors.light.spokenBackground), ['Sentence 15.']);
+      // The voice begins as soon as the narrator lets it after a jump.
+      await tester.pump(quietAfterJump);
+      expect(ring, findsNothing);
+      narrator.sound();
+      await settle(tester);
+      expect(ring, findsNothing);
+    });
+
+    testWidgets('a wait of over 0.3 s shows the ring, and Pause works during it', (tester) async {
+      await open(tester);
+      await tap(tester, 'Play');
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(ring, findsNothing);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(ring, findsOneWidget);
+      await tap(tester, 'Pause');
+      expect(narrator.state.status, NarrationStatus.paused);
+      expect(ring, findsNothing);
+    });
+
+    testWidgets('a long wait after a jump shows the ring too, until the voice begins', (
+      tester,
+    ) async {
+      await open(tester);
+      await read(tester, 5);
+      await tap(tester, 'Next sentence');
+      await tester.pump(const Duration(milliseconds: 650));
+      expect(ring, findsOneWidget);
+      narrator.sound();
+      await tester.pump();
+      await tester.pump();
+      expect(ring, findsNothing);
+    });
+
+    testWidgets('Pause is there while the book waits for the end of a call', (tester) async {
+      await open(tester);
+      final bloc = dependencies.listeningBloc;
+      await tap(tester, 'Play');
+      narrator.sound();
+      // What the bloc does when a call begins.
+      // ignore: invalid_use_of_visible_for_testing_member
+      bloc.emit(
+        ListeningState.idle(
+          data: bloc.state.data.copyWith(goesOnAfterCall: true, status: NarrationStatus.paused),
+        ),
+      );
+      await tester.pump();
+      expect(find.bySemanticsLabel('Pause'), findsOneWidget);
+      await tap(tester, 'Pause');
+      expect(bloc.state.data.goesOnAfterCall, isFalse);
+      expect(find.bySemanticsLabel('Play'), findsOneWidget);
+    });
+
+    testWidgets('three failures in a row are told, and Play tries again', (tester) async {
+      await open(tester);
+      await read(tester, 5);
+      narrator.show(5, NarrationStatus.failed);
+      await settle(tester);
+      expect(find.textContaining('could not be read aloud'), findsOneWidget);
+      await tap(tester, 'Play');
+      expect(narrator.state.status, NarrationStatus.preparing);
+      expect(find.textContaining('could not be read aloud'), findsNothing);
+    });
+  });
+
+  group('the tools', () {
+    testWidgets('the speed goes round', (tester) async {
+      await open(tester);
+      for (final speed in ['1.25×', '1.5×', '2×', '0.75×', '1×']) {
+        await tester.tap(find.text('Speed'));
+        await settle(tester);
+        expect(find.text(speed), findsOneWidget);
+      }
+      await tester.tap(find.text('Speed'));
+      await settle(tester);
+      expect(narrator.speed, 1.25);
+      expect(dependencies.settingsBloc.state.data.speed, 1.25);
+    });
+
+    testWidgets('the timer is set in its sheet, shown, and switched off', (tester) async {
+      await open(tester);
+      await tester.tap(find.text('Timer'));
+      await settle(tester);
+      expect(find.text('Stop reading after'), findsOneWidget);
+      expect(find.text('Off'), findsNothing);
+      for (final option in ['30 minutes', '1 hour', 'This chapter']) {
+        expect(find.text(option), findsOneWidget);
+      }
+      await tester.tap(find.text('15 minutes'));
+      await settle(tester);
+      expect(find.text('Stop reading after'), findsNothing);
+      expect(
+        dependencies.listeningBloc.state.data.sleepTimer,
+        const SleepAfter(Duration(minutes: 15)),
+      );
+
+      await tester.tap(find.text('15 min'));
+      await settle(tester);
+      await tester.tap(find.text('Off'));
+      await settle(tester);
+      expect(dependencies.listeningBloc.state.data.sleepTimer, isNull);
+      expect(find.text('Timer'), findsOneWidget);
+    });
+
+    testWidgets('the voice of the book is changed in its sheet', (tester) async {
+      await open(tester);
+      await tester.tap(find.text('Nora'));
+      await settle(tester);
+      expect(find.byTooltip('Hear June'), findsOneWidget);
+      await tester.tap(find.text('June'));
+      await settle(tester);
+      expect(find.byTooltip('Hear June'), findsNothing);
+      expect(find.text('June'), findsOneWidget);
+      expect(listening.saved, contains('1: voice 3'));
+    });
+
+    testWidgets('"Aa" sets the theme and the size of the text', (tester) async {
+      double size() => tester.widget<BookTextView>(find.byType(BookTextView)).textSize;
+      await open(tester);
+      expect(size(), 19);
+      await tester.tap(find.bySemanticsLabel('Text size and theme'));
+      await settle(tester);
+      await tester.tap(find.bySemanticsLabel('Size 5 of 5'));
+      await settle(tester);
+      expect(size(), 28);
+      await tester.tap(find.text('Night'));
+      await settle(tester);
+      expect(dependencies.settingsBloc.state.data.theme, ThemeChoice.dark);
+      expect(Theme.of(tester.element(find.byType(BookTextView))).brightness, Brightness.dark);
+    });
+  });
+
+  testWidgets('the time is of the chapter, at the speed', (tester) async {
+    // At 13 letters a second and speed 1: 4 minutes and a bit behind, almost 51 minutes to go.
+    const minute = 13 * 60;
+    ListeningBook book() => bookOf([
+      for (final letters in [minute * 4 + 100, minute * 51 - 300]) ['a' * letters],
+    ], place: 1);
+    listening.books[1] = book();
+    await open(tester);
+    expect(find.text('4 min'), findsOneWidget);
+    expect(find.text('51 min left'), findsOneWidget);
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.text('Speed'));
+      await settle(tester);
+    }
+    expect(find.text('2 min'), findsOneWidget);
+    expect(find.text('26 min left'), findsOneWidget);
+  });
+
+  group('without the voices', () {
+    for (final window in const [_phone, Size(466, 678), Size(844, 390)]) {
+      testWidgets('the download stands in place of the buttons in $window', (tester) async {
+        voices.directory = null;
+        await open(tester, window: window);
+        expect(bookTextRect(tester, 'Sentence 5.'), isNotNull);
+        expect(find.bySemanticsLabel('Play'), findsNothing);
+        expect(find.text('Speed'), findsNothing);
+
+        final download = find.text('Download voices, 145 MB');
+        await tester.ensureVisible(download);
+        await tester.tap(download);
+        await settle(tester);
+        expect(find.byType(VoiceDownloadScreen), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await settle(tester);
+        expect(find.textContaining('Downloading:'), findsOneWidget);
+        expect(find.text('Show download'), findsOneWidget);
+
+        voices.finish();
+        await settleDownload(tester);
+        expect(find.bySemanticsLabel('Play'), findsOneWidget);
+      });
+    }
+  });
+
+  testWidgets('another shape of the window keeps the place looked at and an open sheet', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.drag(find.byType(BookTextView), const Offset(0, -300));
+    await settle(tester);
+    expect(find.text('Back to the voice'), findsOneWidget);
+    await tester.tap(find.text('Timer'));
+    await settle(tester);
+    setWindow(tester, const Size(844, 390));
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Stop reading after'), findsOneWidget);
+    expect(find.text('Back to the voice'), findsOneWidget);
+  });
+}

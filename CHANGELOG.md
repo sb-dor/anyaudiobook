@@ -39,6 +39,10 @@ changed for them, not which files changed. See `docs/rules/configuration.md`, "C
   pulled out pause it. The place is kept, sentence by sentence.
 - A sample of a voice pauses the book, is heard on an iPhone set to silent, and lets the music of
   another app go on after it.
+- The player: the text follows the voice, sentence by sentence, and a tap on a sentence reads from
+  there. Move by sentence or paragraph, see the time left in the chapter, change the speed and the
+  voice, set a sleep timer, and choose the size of the text and the day or night theme under "Aa".
+- On Notes and Voices a small bar shows the book being read, and pauses it.
 
 ## [1.0.0] - 2026-12-24
 

@@ -579,6 +579,9 @@ class GeneratedLocalizationEn extends GeneratedLocalization {
   String get sleepOff => 'Off';
 
   @override
+  String get sleepNotSet => 'Off';
+
+  @override
   String get sleepNote =>
       'Your place is saved when it stops, so you can go back to where you dozed off.';
 

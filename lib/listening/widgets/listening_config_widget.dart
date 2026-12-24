@@ -1,0 +1,42 @@
+import 'package:anyaudiobook/initialization/widget/dependencies_scope.dart';
+import 'package:anyaudiobook/listening/bloc/listening_bloc.dart';
+import 'package:anyaudiobook/listening/widgets/listening_screen.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+/// Opens the book [bookId] for the player. The listening itself is the app's: it goes on when the
+/// page is left.
+class ListeningConfigWidget extends StatefulWidget {
+  const ListeningConfigWidget({required this.bookId, this.play = false, super.key});
+
+  final int bookId;
+
+  /// Whether the book is read at once.
+  final bool play;
+
+  @override
+  State<ListeningConfigWidget> createState() => _ListeningConfigWidgetState();
+}
+
+class _ListeningConfigWidgetState extends State<ListeningConfigWidget> {
+  late final ListeningBloc _bloc;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _bloc = DependenciesScope.of(context).listeningBloc;
+    _open();
+  }
+
+  void _open() => _bloc.add(ListeningEvent.open(widget.bookId, play: widget.play));
+
+  @override
+  Widget build(BuildContext context) => BlocListener<ListeningBloc, ListeningState>(
+    bloc: _bloc,
+    // The failure is one state of several: it is remembered until the next attempt.
+    listenWhen: (_, state) => state is Listening$ErrorState || state is Listening$ProcessingState,
+    listener: (_, state) => setState(() => _failed = state is Listening$ErrorState),
+    child: ListeningScreen(bloc: _bloc, bookId: widget.bookId, failed: _failed, onTryAgain: _open),
+  );
+}

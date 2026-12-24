@@ -1,7 +1,14 @@
+import 'dart:math' as math;
+
 import 'package:anyaudiobook/_core/layout/listening_layout.dart';
 import 'package:anyaudiobook/_core/navigation/app_navigator.dart';
 import 'package:anyaudiobook/_core/navigation/app_pages.dart';
 import 'package:anyaudiobook/home/widgets/home_tabs.dart';
+import 'package:anyaudiobook/initialization/widget/dependencies_scope.dart';
+import 'package:anyaudiobook/listening/bloc/listening_bloc.dart';
+import 'package:anyaudiobook/listening/models/listening_book.dart';
+import 'package:anyaudiobook/listening/widgets/small_player_bar.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The frame of the app: a navigator for every tab, and the tab bar where the window has room.
@@ -62,9 +69,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       removeLeft: place == TabsPlace.leftRail,
                       removeRight: place == TabsPlace.rightEdge,
                       removeBottom: place == TabsPlace.bottom,
-                      child: IndexedStack(
+                      child: _TabContent(
+                        hasPlayer: selected != HomeTab.library,
                         index: selected.index,
-                        sizing: StackFit.expand,
                         children: <Widget>[
                           for (final tab in HomeTab.values)
                             AppNavigator(
@@ -86,6 +93,59 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ),
+        );
+      },
+    );
+  }
+}
+
+/// The tabs, of which one is seen, and under it the book that is open, on the tabs that do not show
+/// it themselves.
+class _TabContent extends StatelessWidget {
+  const _TabContent({required this.index, required this.hasPlayer, required this.children});
+
+  final int index;
+  final bool hasPlayer;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final bloc = DependenciesScope.of(context).listeningBloc;
+    return BlocSelector<ListeningBloc, ListeningState, (ListeningBook?, bool)>(
+      bloc: bloc,
+      // Without the voices its button would do nothing.
+      selector: (state) => (state.data.hasVoices ? state.data.book : null, state.data.canPause),
+      builder: (context, now) {
+        final book = hasPlayer ? now.$1 : null;
+        final inset = MediaQuery.paddingOf(context);
+        return Column(
+          children: <Widget>[
+            Expanded(
+              child: MediaQuery.removePadding(
+                context: context,
+                removeBottom: book != null,
+                child: IndexedStack(index: index, sizing: StackFit.expand, children: children),
+              ),
+            ),
+            if (book != null)
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  12 + inset.left,
+                  0,
+                  12 + inset.right,
+                  math.max(10, inset.bottom),
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 600),
+                  child: SmallPlayerBar(
+                    key: const ValueKey<String>('small player'),
+                    bloc: bloc,
+                    book: book,
+                    reads: now.$2,
+                  ),
+                ),
+              ),
+          ],
         );
       },
     );

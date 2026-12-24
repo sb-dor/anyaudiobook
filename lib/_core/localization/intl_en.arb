@@ -187,6 +187,7 @@
   "sleepHour": "1 hour",
   "sleepChapter": "This chapter",
   "sleepOff": "Off",
+  "sleepNotSet": "Off",
   "sleepNote": "Your place is saved when it stops, so you can go back to where you dozed off.",
   "sleepShortHour": "1 h",
   "sleepShortChapter": "Chapter",

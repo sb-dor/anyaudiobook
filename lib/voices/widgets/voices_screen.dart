@@ -1,18 +1,17 @@
 import 'package:anyaudiobook/_core/layout/listening_layout.dart';
 import 'package:anyaudiobook/_core/localization/localization.dart';
-import 'package:anyaudiobook/_core/navigation/app_navigator.dart';
-import 'package:anyaudiobook/_core/navigation/app_pages.dart';
 import 'package:anyaudiobook/_core/widget/link_line.dart';
 import 'package:anyaudiobook/initialization/widget/dependencies_scope.dart';
 import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
 import 'package:anyaudiobook/voice_download/bloc/voice_download_bloc.dart';
 import 'package:anyaudiobook/voice_download/models/voice_files.dart';
 import 'package:anyaudiobook/voices/widgets/voice_download_offer.dart';
+import 'package:anyaudiobook/voices/widgets/voice_download_status.dart';
 import 'package:anyaudiobook/voices/widgets/voice_sample_config_widget.dart';
 import 'package:anyaudiobook/voices/widgets/voices_layout.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:ui/ui.dart' show AppColorsContext, UiButton;
+import 'package:ui/ui.dart' show UiButton;
 
 /// The Voices tab: the voices with their samples, the default one marked, and what there is of them
 /// on this device.
@@ -89,9 +88,6 @@ class _OnDevice extends StatelessWidget {
     if (confirmed ?? false) bloc.add(const VoiceDownloadEvent.remove());
   }
 
-  void _showDownload(BuildContext context) =>
-      AppNavigator.rootOf(context)?.show(const VoiceDownloadPage());
-
   @override
   Widget build(BuildContext context) {
     final localization = Localization.of(context);
@@ -104,7 +100,7 @@ class _OnDevice extends StatelessWidget {
           ScaffoldMessenger.of(context)
               .showSnackBar(SnackBar(content: Text(localization.voicesNotRemoved))),
       builder: (context, state) => switch (state.data) {
-        VoicesReady() => _StatusRow(
+        VoicesReady() => VoiceStatusRow(
           text: localization.voicesUse(voiceMegabytes),
           action: UiButton.secondary(
             label: localization.voicesRemove,
@@ -112,52 +108,10 @@ class _OnDevice extends StatelessWidget {
             onPressed: state is VoiceDownload$ProcessingState ? null : () => _remove(context),
           ),
         ),
-        VoicesMissing() => VoiceDownloadOffer(
-          onDownload: () {
-            bloc.add(const VoiceDownloadEvent.start());
-            _showDownload(context);
-          },
-        ),
-        final data => _StatusRow(
-          text: switch (data) {
-            VoicesDownloading(:final done) => localization.voicesDownloading(
-              megabytesOf(done),
-              voiceMegabytes,
-            ),
-            VoicesPaused(:final done) => localization.voicesPaused(
-              megabytesOf(done),
-              voiceMegabytes,
-            ),
-            _ => localization.voicesStoppedTitle,
-          },
-          action: UiButton.secondary(
-            label: localization.voicesShowDownload,
-            onPressed: () => _showDownload(context),
-          ),
-        ),
+        _ => const VoiceDownloadStatus(),
       },
     );
   }
-}
-
-/// A line of words with a button at its right, or under it where large text leaves no room.
-class _StatusRow extends StatelessWidget {
-  const _StatusRow({required this.text, required this.action});
-
-  final String text;
-  final Widget action;
-
-  @override
-  Widget build(BuildContext context) => Wrap(
-    alignment: WrapAlignment.spaceBetween,
-    crossAxisAlignment: WrapCrossAlignment.center,
-    spacing: 12,
-    runSpacing: 8,
-    children: <Widget>[
-      Text(text, style: TextStyle(fontSize: 15, color: context.colors.muted)),
-      action,
-    ],
-  );
 }
 
 /// Asks before the voices are removed; `true` for yes.

@@ -1163,6 +1163,12 @@ abstract class GeneratedLocalization {
   /// **'Off'**
   String get sleepOff;
 
+  /// No description provided for @sleepNotSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get sleepNotSet;
+
   /// No description provided for @sleepNote.
   ///
   /// In en, this message translates to:

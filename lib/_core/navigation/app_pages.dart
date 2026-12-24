@@ -5,7 +5,7 @@ import 'package:anyaudiobook/book_adding/widgets/book_problem_screen.dart';
 import 'package:anyaudiobook/book_details/widgets/book_details_config_widget.dart';
 import 'package:anyaudiobook/home/widgets/home_config_widget.dart';
 import 'package:anyaudiobook/library/widgets/library_config_widget.dart';
-import 'package:anyaudiobook/listening/widgets/listening_screen.dart';
+import 'package:anyaudiobook/listening/widgets/listening_config_widget.dart';
 import 'package:anyaudiobook/notes/widgets/notes_screen.dart';
 import 'package:anyaudiobook/voice_download/widgets/voice_download_config_widget.dart';
 import 'package:anyaudiobook/voices/widgets/voice_choice_screen.dart';
@@ -172,7 +172,7 @@ final class ListeningPage extends AppPage {
     : super(
         name: 'listening',
         arguments: null,
-        child: ListeningScreen(bookId: bookId, play: play),
+        child: ListeningConfigWidget(bookId: bookId, play: play),
         key: ValueKey<String>('listening-$bookId'),
       );
 

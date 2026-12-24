@@ -574,6 +574,9 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
   String get sleepOff => 'Выключить';
 
   @override
+  String get sleepNotSet => 'Не установлен';
+
+  @override
   String get sleepNote =>
       'Когда чтение остановится, место сохранится: можно вернуться туда, где вы задремали.';
 
@@ -587,7 +590,7 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
   String get lookTheme => 'Тема';
 
   @override
-  String get lookSystem => 'Как в системе';
+  String get lookSystem => 'Авто';
 
   @override
   String get lookDay => 'День';

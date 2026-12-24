@@ -138,6 +138,10 @@ abstract class ListeningData with _$ListeningData {
 
   /// Whether the listener has asked for the voice, also while a sentence is being prepared.
   bool get isPlaying => _isWanted(status);
+
+  /// Whether the button of the player pauses: also while the book waits for the end of a call, which
+  /// it then does not go on after.
+  bool get canPause => isPlaying || goesOnAfterCall;
 }
 
 /// States of [ListeningBloc].
