@@ -16,6 +16,9 @@ class FakeSpeechMaker implements ISpeechMaker {
   final List<({String text, int voice, String language})> asked = [];
   bool closed = false;
 
+  /// What [close] fails with.
+  Exception? closeError;
+
   final List<Completer<SpokenAudio>> _waiting = <Completer<SpokenAudio>>[];
   static int _files = 0;
 
@@ -40,7 +43,10 @@ class FakeSpeechMaker implements ISpeechMaker {
   void fail() => _waiting.removeAt(0).completeError(const SpeechException(SpeechProblem.noSound));
 
   @override
-  Future<void> close() async => closed = true;
+  Future<void> close() async {
+    closed = true;
+    if (closeError case final error?) throw error;
+  }
 }
 
 /// Plays without sound: a sentence ends when the test says so.
@@ -61,6 +67,9 @@ class FakeAudioOutput implements IAudioOutput {
 
   /// What [add] fails with.
   Exception? addError;
+
+  /// The sentences whose files the player does not take when their turn comes: they never start.
+  final Set<int> refused = <int>{};
   int? _last;
 
   @override
@@ -107,7 +116,10 @@ class FakeAudioOutput implements IAudioOutput {
   Future<void> setSpeed(double speed) async => this.speed = speed;
 
   void _sound() {
-    if (!isPlaying || queue.isEmpty || queue.first == _last) return;
+    if (!isPlaying || queue.isEmpty) return;
+    queue.removeWhere(refused.contains);
+    if (queue.isEmpty) return _ranDry.add(null);
+    if (queue.first == _last) return;
     _last = queue.first;
     heard.add(queue.first);
     _started.add(queue.first);

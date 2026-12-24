@@ -71,6 +71,12 @@ class _Rig {
     async.flushMicrotasks();
   }
 
+  /// Time passes.
+  void wait(Duration time) => async.elapse(time);
+
+  /// The quiet after a jump is over.
+  void settle() => wait(quietAfterJump);
+
   void pauseAfterSentence() {
     narrator.pauseAfterSentence();
     async.flushMicrotasks();
@@ -121,7 +127,7 @@ void main() {
       fakeAsync((async) {
         final rig = _Rig(async, folder);
         body(rig);
-        async.flushMicrotasks();
+        async.elapse(quietAfterJump);
         expect(async.pendingTimers, isEmpty);
       });
     });
@@ -316,6 +322,7 @@ void main() {
 
       rig
         ..finish()
+        ..settle()
         ..expectState(30, NarrationStatus.playing);
       expect(rig.output.heard, [30]);
     });
@@ -363,6 +370,7 @@ void main() {
         ..play()
         ..finishAll()
         ..jumpTo(2)
+        ..settle()
         ..expectState(2, NarrationStatus.playing);
       expect(rig.output.heard, [0, 2]);
       expect(rig.maker.texts.last, 'Sentence 4.');
@@ -370,9 +378,216 @@ void main() {
       rig
         ..finishAll()
         ..jumpTo(1)
+        ..settle()
         ..expectState(1, NarrationStatus.playing);
       expect(rig.maker.busy, 0);
       expect(rig.output.queue, [1, 2, 3, 4, 5]);
+    });
+  });
+
+  group('quick jumps', () {
+    for (final gap in [60, 200, 250]) {
+      narration(
+        'ten taps on next, $gap ms apart, with every sentence ready: only the last is heard',
+        (rig) {
+          rig
+            ..open(_short(40))
+            ..play()
+            ..finishAll();
+          for (var i = 1; i <= 10; i++) {
+            rig
+              ..jumpTo(i)
+              ..finishAll()
+              ..expectState(i, NarrationStatus.preparing)
+              ..wait(Duration(milliseconds: gap));
+          }
+          rig
+            ..settle()
+            ..expectState(10, NarrationStatus.playing);
+          expect(rig.output.heard, [0, 10]);
+        },
+      );
+    }
+
+    narration('a single one: silent at once, and the target is heard after 300 ms', (rig) {
+      rig
+        ..open(_short(20))
+        ..play()
+        ..finishAll()
+        ..jumpTo(1);
+      expect(rig.output.queue, isEmpty);
+
+      rig
+        ..wait(const Duration(milliseconds: 299))
+        ..expectState(1, NarrationStatus.preparing);
+      expect(rig.output.queue, isEmpty);
+
+      rig
+        ..wait(const Duration(milliseconds: 1))
+        ..expectState(1, NarrationStatus.playing);
+      expect(rig.output.heard, [0, 1]);
+    });
+
+    narration('the target is made meanwhile, and what follows it, each once and whole', (rig) {
+      rig
+        ..open(['First.', 'Second.', _long, _long, 'Last.'])
+        ..play()
+        ..finish()
+        ..finish()
+        ..jumpTo(1)
+        ..finish() // thrown away, and wanted again
+        ..finish()
+        ..finish();
+      expect(rig.maker.texts, ['First.', 'Second.', _long, _long, _long, 'Last.']);
+      expect(rig.output.heard, [0]);
+
+      rig.settle();
+      expect(rig.output.heard, [0, 1]);
+      expect(rig.output.queue, [1, 2, 3]);
+      rig.finish();
+      expect(rig.maker.busy, 0);
+    });
+
+    narration('a target that is not ready begins with its short beginning', (rig) {
+      rig
+        ..open(['First.', 'Second.', _long])
+        ..play()
+        ..finish()
+        ..jumpTo(2)
+        ..finish();
+      expect(rig.maker.texts.last, _beginning);
+
+      rig
+        ..finish()
+        ..finish()
+        ..settle();
+      expect(rig.maker.texts.skip(2), [_beginning, _rest]);
+      expect(rig.output.queue, [2, 2]);
+    });
+
+    narration('a pause meanwhile stays silent; play then does not wait', (rig) {
+      rig
+        ..open(_short(20))
+        ..play()
+        ..finishAll()
+        ..jumpTo(1)
+        ..pause()
+        ..settle()
+        ..expectState(1, NarrationStatus.paused);
+      expect(rig.output.heard, [0]);
+
+      rig
+        ..play()
+        ..jumpTo(2)
+        ..pause()
+        ..play()
+        ..expectState(2, NarrationStatus.playing);
+      expect(rig.output.heard, [0, 1, 2]);
+    });
+
+    narration('a call that comes and goes meanwhile does not shorten it', (rig) {
+      rig
+        ..open(_short(20))
+        ..play()
+        ..finishAll()
+        ..jumpTo(1)
+        ..interrupt(playing: false)
+        ..expectState(1, NarrationStatus.paused)
+        ..interrupt(playing: true)
+        ..expectState(1, NarrationStatus.preparing);
+      expect(rig.output.heard, [0]);
+
+      rig
+        ..settle()
+        ..expectState(1, NarrationStatus.playing);
+    });
+
+    narration('another voice meanwhile: the target is heard in it, after the same time', (rig) {
+      rig
+        ..open(_short(20))
+        ..play()
+        ..finishAll()
+        ..jumpTo(1)
+        ..wait(const Duration(milliseconds: 200))
+        ..finishAll();
+      rig.narrator.setVoice(5);
+      rig.async.flushMicrotasks();
+      rig.finish();
+      expect(rig.maker.asked.where((piece) => piece.voice == 5).first.text, 'Sentence 1.');
+      expect(rig.output.heard, [0]);
+
+      rig
+        ..wait(const Duration(milliseconds: 100))
+        ..expectState(1, NarrationStatus.playing);
+      expect(rig.output.heard, [0, 1]);
+    });
+
+    narration('other voices meanwhile, or another language: the same', (rig) {
+      rig
+        ..open(_short(20))
+        ..play()
+        ..finishAll()
+        ..jumpTo(1);
+      rig.narrator.useVoices('/other');
+      rig.async.flushMicrotasks();
+      rig.makers.first.finish(); // of the old ones, too late
+      rig.async.flushMicrotasks();
+      rig
+        ..finish()
+        ..expectState(1, NarrationStatus.preparing);
+      rig.narrator.setLanguage('ru');
+      rig.async.flushMicrotasks();
+      rig
+        ..finish()
+        ..finish();
+      expect(rig.output.heard, [0]);
+
+      rig
+        ..settle()
+        ..expectState(1, NarrationStatus.playing);
+      expect(rig.maker.asked[2], (text: 'Sentence 1.', voice: 3, language: 'ru'));
+    });
+
+    narration('the voices taken away meanwhile: paused, and nothing sounds', (rig) {
+      rig
+        ..open(_short(20))
+        ..play()
+        ..finishAll()
+        ..jumpTo(1);
+      rig.narrator.useVoices(null);
+      rig
+        ..settle()
+        ..expectState(1, NarrationStatus.paused);
+      expect(rig.output.heard, [0]);
+    });
+
+    narration('another book meanwhile: paused in it, and play does not wait', (rig) {
+      rig
+        ..open(_short(20))
+        ..play()
+        ..finishAll()
+        ..jumpTo(1)
+        ..open(['Another book.']);
+      expect(rig.async.pendingTimers, isEmpty);
+
+      rig
+        ..expectState(0, NarrationStatus.paused)
+        ..play()
+        ..finishAll()
+        ..expectState(0, NarrationStatus.playing);
+      expect(rig.output.heard, [0, 0]);
+    });
+
+    narration('closed meanwhile: nothing sounds, and no timer is left', (rig) {
+      rig
+        ..open(_short(20))
+        ..play()
+        ..finishAll()
+        ..jumpTo(1);
+      unawaited(rig.narrator.close());
+      expect(rig.async.pendingTimers, isEmpty);
+      rig.settle();
+      expect(rig.output.heard, [0]);
     });
   });
 
@@ -420,7 +635,8 @@ void main() {
 
       rig
         ..finish()
-        ..jumpTo(1);
+        ..jumpTo(1)
+        ..settle();
       expect(rig.output.heard, [0, 1]);
       expect(rig.maker.texts, ['First.', _long, 'Next.']);
     });
@@ -656,6 +872,44 @@ void main() {
       expect(rig.maker.texts.take(3), ['Sentence 0.', 'Sentence 1.', 'Sentence 0.']);
     });
 
+    narration('the player refuses the last sentence: finished, and play starts from the top', (
+      rig,
+    ) {
+      rig.output.refused.add(1);
+      rig
+        ..open(_short(2))
+        ..play()
+        ..finishAll()
+        ..end()
+        ..expectState(1, NarrationStatus.finished)
+        ..play()
+        ..expectState(0, NarrationStatus.playing);
+    });
+
+    narration('the player refuses everything that is ready: the next sentence is made', (rig) {
+      rig.output.refused.addAll([1, 2, 3]);
+      rig
+        ..open(_short(20))
+        ..play()
+        ..finishAll()
+        ..end()
+        ..expectState(4, NarrationStatus.preparing)
+        ..finish()
+        ..expectState(4, NarrationStatus.playing);
+      expect(rig.output.heard, [0, 4]);
+    });
+
+    narration('the player refuses one in the middle: the one after it follows', (rig) {
+      rig.output.refused.add(1);
+      rig
+        ..open(_short(20))
+        ..play()
+        ..finishAll()
+        ..end()
+        ..expectState(2, NarrationStatus.playing);
+      expect(rig.output.heard, [0, 2]);
+    });
+
     narration('a sentence that fails while paused is tried again by play', (rig) {
       rig
         ..open(_short(10))
@@ -783,6 +1037,29 @@ void main() {
         ..expectState(2, NarrationStatus.paused);
     });
 
+    for (final (what, change) in <(String, void Function(BookNarrator))>[
+      ('voice', (narrator) => narrator.setVoice(5)),
+      ('language', (narrator) => narrator.setLanguage('ru')),
+      ('speed', (narrator) => narrator.setSpeed(1.5)),
+      ('folder of voices', (narrator) => narrator.useVoices('/other')),
+    ]) {
+      narration('another $what does not lose the pause after the sentence', (rig) {
+        rig
+          ..open(_short(10))
+          ..play()
+          ..finishAll()
+          ..pauseAfterSentence();
+        change(rig.narrator);
+        rig.async.flushMicrotasks();
+        rig.finishAll();
+        rig.async.flushMicrotasks();
+        rig
+          ..expectState(0, NarrationStatus.playing)
+          ..end()
+          ..expectState(1, NarrationStatus.paused);
+      });
+    }
+
     narration('a jump takes back the pause after the sentence', (rig) {
       rig
         ..open(_short(10))
@@ -790,6 +1067,7 @@ void main() {
         ..finishAll()
         ..pauseAfterSentence()
         ..jumpTo(2)
+        ..settle()
         ..end()
         ..expectState(3, NarrationStatus.playing);
     });
@@ -879,6 +1157,50 @@ void main() {
       await pumpEventQueue();
       expect(folder.listSync(), isEmpty);
       await narrator.close();
+    });
+
+    narration('a command after close does nothing', (rig) {
+      rig
+        ..open(_short(5))
+        ..play()
+        ..finishAll();
+      unawaited(rig.narrator.close());
+      final state = rig.narrator.state;
+      final (clears, pauses) = (rig.output.clears, rig.output.pauses);
+
+      for (var i = 0; i < 2; i++) {
+        rig.narrator
+          ..useVoices('/other')
+          ..open(sentences: _short(3), at: 2, voice: 1, language: 'ru', speed: 2)
+          ..play()
+          ..jumpTo(2)
+          ..setVoice(7)
+          ..setLanguage('fr')
+          ..setSpeed(2)
+          ..pauseAfterSentence()
+          ..pause()
+          ..useVoices(null);
+        rig.async.flushMicrotasks(); // the second time, close is over
+      }
+
+      expect(rig.narrator.state, state);
+      expect(rig.makers, hasLength(1));
+      expect(rig.maker.busy, 0);
+      expect((rig.output.clears, rig.output.pauses), (clears, pauses));
+      expect(rig.output.speed, 1);
+      expect(rig.output.isPlaying, isFalse);
+      expect(rig.errors, isEmpty);
+    });
+
+    narration('close completes when the speech maker fails to, and tells of it', (rig) {
+      rig.open(_short(5));
+      rig.maker.closeError = const FormatException('stuck');
+      var closed = false;
+      unawaited(rig.narrator.close().then((_) => closed = true));
+      rig.async.flushMicrotasks();
+
+      expect(closed, isTrue);
+      expect(rig.errors, [isA<FormatException>()]);
     });
 
     test('an error says nothing about the text', () {
