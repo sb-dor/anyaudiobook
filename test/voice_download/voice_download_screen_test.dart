@@ -232,7 +232,12 @@ void main() {
         await loadAppFonts();
         setLargeText(tester, size, locale);
         await openTab(tester, size: null, russian: locale.languageCode == 'ru');
-        await tap(tester, find.text(locale.languageCode == 'ru' ? 'Скачать голоса, 145 МБ' : 'Download voices, 145 MB'));
+        await tap(
+          tester,
+          find.text(
+            locale.languageCode == 'ru' ? 'Скачать голоса, 145 МБ' : 'Download voices, 145 MB',
+          ),
+        );
         await arrive(tester, 58000000);
         expect(tester.takeException(), isNull);
         final add = find.text(locale.languageCode == 'ru' ? 'Добавить книгу' : 'Add a book');
