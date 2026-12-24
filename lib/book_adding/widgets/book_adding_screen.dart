@@ -51,7 +51,8 @@ class _BookAddingScreenState extends State<BookAddingScreen> {
     // A page on its way out leads nowhere.
     if (_left || !(ModalRoute.of(context)?.isActive ?? true)) return;
     final AppPage? page;
-    if (data.error != null) {
+    // A book that was read and could not be saved stays on the page, to be saved again.
+    if (data.error != null && data.book == null) {
       page = BookProblemPage(data.problem, colorIndex: widget.colorIndex);
     } else if (data.addedId case final int id) {
       if (data.alreadyAdded) {
@@ -67,7 +68,8 @@ class _BookAddingScreenState extends State<BookAddingScreen> {
     _left = true;
     AppNavigator.change(
       context,
-      (pages) => [...pages.where((page) => page is! BookAddingPage), ?page],
+      // A page of the same book that is there already gives way to this one.
+      (pages) => [...pages.where((other) => other is! BookAddingPage && other != page), ?page],
     );
   }
 
@@ -103,12 +105,22 @@ class _BookAddingScreenState extends State<BookAddingScreen> {
         },
         child: book == null
             ? _Reading(data: state.data, onCancel: _cancel)
-            : _check(context, book, saving: saving || state.data.addedId != null),
+            : _check(
+                context,
+                book,
+                saving: saving || state.data.addedId != null,
+                failed: state.data.error != null,
+              ),
       );
     },
   );
 
-  Widget _check(BuildContext context, PreparedBook book, {required bool saving}) {
+  Widget _check(
+    BuildContext context,
+    PreparedBook book, {
+    required bool saving,
+    required bool failed,
+  }) {
     final localization = Localization.of(context);
     final text = book.text;
     final draft = _draft ??= ValueNotifier<BookDraft>(
@@ -119,6 +131,15 @@ class _BookAddingScreenState extends State<BookAddingScreen> {
       closeLabel: localization.cancelButton,
       onClose: saving ? null : _cancel,
       actions: <Widget>[
+        // Over the buttons, where it is in sight and they are at hand.
+        if (failed)
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              localization.bookNotSaved,
+              style: TextStyle(fontSize: 15, height: 1.5, color: context.colors.ink),
+            ),
+          ),
         UiButton.primary(
           label: localization.bookStartListening,
           icon: Icons.play_arrow_rounded,

@@ -345,13 +345,26 @@ void main() {
     expect(find.byType(BookAddingScreen), findsOneWidget);
   });
 
-  testWidgets('a book that cannot be saved shows the general error', (tester) async {
+  testWidgets('a book that could not be saved stays, with what was changed', (tester) async {
     await ready(tester);
+    await tap(tester, find.text('Arthur Conan Doyle'));
+    await tester.enterText(find.byType(TextField), 'Doyle');
+    await tap(tester, find.text('Save'));
     repository.saveFailure = const DatabaseException('SqliteException(13): full');
+    const notSaved = 'The book was not saved: something went wrong. Try again.';
+    expect(find.text(notSaved), findsNothing);
 
     await tap(tester, find.text('Add to library'));
 
-    expect(find.text('Something went wrong'), findsOneWidget);
+    expect(find.byType(BookAddingScreen), findsOneWidget);
+    expect(find.byType(BookProblemScreen), findsNothing);
+    expect(find.text(notSaved), findsOneWidget);
+    expect(find.text('Doyle'), findsOneWidget);
+
+    repository.saveFailure = null;
+    await tap(tester, find.text('Add to library'));
+
+    expect(repository.saved.single.author, 'Doyle');
     expect(find.byType(BookAddingScreen), findsNothing);
   });
 
