@@ -131,31 +131,38 @@ String _words(String text) {
 }
 
 /// The title of a chapter that the book calls [title] and whose text starts with [headings], and
-/// how many of these it says, so that they are not read again.
+/// how many of these it says, so that they are not read again. The cases are tabled in
+/// `test/raw_book_test.dart`.
 ///
-/// Headings that hold the whole title and more ("Chapter 1", "The Start" for "The Start") are the
-/// fuller title. Headings are said by the title when, joined in their order, they make it, and
-/// after that only a heading that repeats it whole.
+/// Headings that, joined in their order, hold the whole title are it, or the fuller title
+/// ("Chapter 1", "The Start" for "The Start"). Else they use the title up piece by piece: a
+/// heading repeats it when it is the start or the end of what is left of it, in whole words. Once
+/// the title is used up, what follows is text.
 (String, int) _withHeadings(String title, List<String> headings) {
   final wanted = _words(title);
   if (wanted.isEmpty) return (title, 0);
-  var full = title;
-  var said = 0;
   for (var count = 1; count <= headings.length && count <= _titleLines; count++) {
     final joined = joinTitle(headings.take(count));
     final words = _words(joined);
     if (!words.contains(wanted)) continue;
-    if (joined.length <= _titleLength) {
-      if (words != wanted) full = joined;
-      said = count;
-    }
-    break;
+    if (joined.length > _titleLength) break;
+    return (words == wanted ? title : joined, count);
   }
-  final repeats = <String>{wanted, _words(full)};
-  while (said < headings.length && repeats.contains(_words(headings[said]))) {
+  var left = wanted;
+  var said = 0;
+  while (said < headings.length) {
+    final words = _words(headings[said]);
+    // Both have a space around each word, so only whole words match.
+    if (words.isNotEmpty && left.startsWith(words)) {
+      left = left.substring(words.length - 1);
+    } else if (words.isNotEmpty && left.endsWith(words)) {
+      left = left.substring(0, left.length - words.length + 1);
+    } else {
+      break;
+    }
     said++;
   }
-  return (full, said);
+  return (title, said);
 }
 
 String _nameOf(String fileName) {

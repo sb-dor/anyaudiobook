@@ -112,9 +112,11 @@ void main() {
         '<subtitle>ГЛАВА 1. УТРО</subtitle><p>Раз.</p></section>',
       );
       expect(titles(book), ['Глава 1. Утро']);
-      // The title is one sentence, though it has a full stop inside.
+      // The title is one sentence, though it has a full stop inside. Its own lines have used it
+      // up: the subtitle that says it again is text.
       expect(book.chapters.single.paragraphs, [
         ['Глава 1. Утро'],
+        ['ГЛАВА 1.', 'УТРО'],
         ['Раз.'],
       ]);
     });
@@ -242,6 +244,48 @@ void main() {
         final all = book.chapters.expand(sentencesOf).toList();
         expect(all.where((sentence) => sentence == 'Пролог'), hasLength(1));
       }
+    });
+
+    test('keeps the order of an FB2 with its own style elements nested', () {
+      final book = readFb2(
+        section(
+              'Первая',
+              '<p>One <style name="a">x <style name="b">y</style> z</style> 1 < 2.</p>',
+            ) +
+            section('Вторая', '<p>Два.</p>'),
+      );
+      expect(titles(book), ['Первая', 'Вторая']);
+      expect(sentencesOf(book.chapters[0]), ['Первая', 'One x y z 1 < 2.']);
+      expect(sentencesOf(book.chapters[1]), ['Вторая', 'Два.']);
+    });
+
+    test('keeps the words of a style element in a file read with its tags stripped', () {
+      final book = readFb2(
+        section(
+          'Первая',
+          '${'<p>Line.</p><empty-line>' * 300}<p><style name="a">Seen.</style></p>',
+        ),
+      );
+      expect(sentencesOf(book.chapters.single).last, 'Seen.');
+    });
+
+    test('loses no more than its paragraph to a note mark that is never closed', () {
+      for (final broken in ['', '<empty-line>' * 300]) {
+        final book = readFb2(
+          section('Первая', '$broken<p>Раз<a l:href="#n" type="note">[1]</p><p>Два.</p>') +
+              section('Вторая', '<p>Три<a l:href="#m">.</a></p>'),
+        );
+        expect(book.chapters.expand(sentencesOf), ['Первая', 'Раз', 'Два.', 'Вторая', 'Три.']);
+      }
+    });
+
+    test('counts no text for a body title with nothing after it, and reads it in its place', () {
+      final long = '<p>${List.filled(10, 'Он шёл.').join(' ')}</p>' * 300;
+      final book = read(
+        utf8Bytes(fb2(section('Глава', long), notes: '<body><title><p>Конец</p></title></body>')),
+      );
+      expect(titles(book), ['Часть 1', 'Часть 2']);
+      expect(book.chapters.last.paragraphs.last, ['Конец']);
     });
 
     test('says damaged for what is no FB2 and a cut zip', () {

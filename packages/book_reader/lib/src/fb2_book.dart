@@ -183,8 +183,12 @@ List<RawChapter> _chapters(
       ),
     );
   }
-  // Body titles with no text after them still are text.
-  if (openings.isNotEmpty) result.add(RawChapter(paragraphs: openings));
+  // Body titles with no text after them are read in their place, as a title and no text.
+  if (openings.isNotEmpty) {
+    result.add(
+      RawChapter(title: joinTitle(openings), paragraphs: openings, headings: openings.length),
+    );
+  }
   return result;
 }
 

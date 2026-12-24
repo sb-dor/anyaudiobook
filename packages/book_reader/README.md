@@ -58,8 +58,8 @@ closed) is left out.
   their page. Columns are those with lines side by side, read left first. Chapters are the top
   level of the outline, as in EPUB; on one page they are cut at the lines that say their titles.
 - The PDF rules are in `lib/src/pdf_*.dart`, a file for each step, `pdf_book.dart` in front.
-- A chapter's title is said once: headings under it that make it, or repeat it whole, are not
-  read again.
+- A chapter's title is said once: headings under it that make it, or use it up piece by piece
+  from its start or end, are not read again (the cases are tabled in `test/raw_book_test.dart`).
 - A long book with text in one chapter only is cut into parts.
 
 ## Commands
