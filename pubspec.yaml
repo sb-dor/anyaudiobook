@@ -79,6 +79,7 @@ dependencies:
     path: packages/api_client
   book_reader:
     path: packages/book_reader
+  pdfrx: ^3.8.2
 
 dev_dependencies:
   flutter_test:

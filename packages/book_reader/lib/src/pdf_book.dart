@@ -45,7 +45,7 @@ final class PdfOutlineEntry {
 /// A scan has next to no text: fewer letters than this on a page, on average.
 const int _lettersPerPage = 20;
 
-/// A part of the outline with more letters than this is read by the chapters listed under it, as
+/// A part of the outline with more text than this is read by the chapters listed under it, as
 /// in EPUB.
 const int _longPart = 80000;
 
@@ -396,7 +396,7 @@ final class _Paragraphs {
       for (final (index, line) in lines.indexed) {
         final current = line.text.trim();
         final words = _words(current);
-        final isHeading = headings[page]?.contains(words) ?? false;
+        final isHeading = words.isNotEmpty && (headings[page]?.contains(words) ?? false);
         final before = previous;
         final lineBefore = last;
         var starts = before == null || lineBefore == null;
@@ -479,13 +479,13 @@ List<PdfOutlineEntry> _chapterEntries(List<PdfOutlineEntry> outline, List<PdfPag
     for (final (index, entry) in sorted.indexed) {
       final next = index + 1 < sorted.length ? sorted[index + 1].page : end;
       result.add(entry);
-      var letters = 0;
-      for (var page = entry.page; page < next && letters <= _longPart; page++) {
+      var length = 0;
+      for (var page = entry.page; page < next && length <= _longPart; page++) {
         for (final line in pages[page].lines) {
-          letters += line.text.length;
+          length += line.text.length;
         }
       }
-      if (letters > _longPart) add(entry.entries, next);
+      if (length > _longPart) add(entry.entries, next);
     }
   }
 
