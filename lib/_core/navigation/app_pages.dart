@@ -172,7 +172,7 @@ final class ListeningPage extends AppPage {
     : super(
         name: 'listening',
         arguments: null,
-        child: ListeningScreen(bookId: bookId),
+        child: ListeningScreen(bookId: bookId, play: play),
         key: ValueKey<String>('listening-$bookId'),
       );
 

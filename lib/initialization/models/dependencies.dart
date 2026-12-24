@@ -6,6 +6,7 @@ import 'package:anyaudiobook/book_deletion/data/book_deletion_repository.dart';
 import 'package:anyaudiobook/book_details/data/book_details_repository.dart';
 import 'package:anyaudiobook/initialization/widget/dependencies_scope.dart';
 import 'package:anyaudiobook/library/data/library_repository.dart';
+import 'package:anyaudiobook/listening/bloc/listening_bloc.dart';
 import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
 import 'package:anyaudiobook/voice_download/bloc/voice_download_bloc.dart';
 import 'package:anyaudiobook/voices/data/sample_player.dart';
@@ -59,6 +60,12 @@ class Dependencies {
 
   /// Takes books out of the library.
   late final IBookDeletionRepository bookDeletionRepository;
+
+  /// The open book and the voice that reads it, on whatever screen the user is.
+  late final ListeningBloc listeningBloc;
+
+  /// What closes the listening, in order: before the database, which the last place goes into.
+  final List<Future<void> Function()> listeningClosers = <Future<void> Function()>[];
 
   /// Sends analytics: Firebase Analytics or the log, as the project was created
   /// (`packages/analytics`, docs/rules/analytics.md). Controllers get it in their constructor.

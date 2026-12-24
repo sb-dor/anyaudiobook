@@ -51,6 +51,13 @@ Future<Dependencies> $initializeApp({
 @visibleForTesting
 Future<void> $disposeApp(Dependencies dependencies) async {
   // Close what the dependencies own, in reverse order of creation.
+  for (final close in dependencies.listeningClosers) {
+    try {
+      await close();
+    } on Object catch (error, stackTrace) {
+      await ErrorUtil.logError(error, stackTrace, hint: 'Closing the listening failed');
+    }
+  }
   await dependencies.database.close();
   await dependencies.voiceDownloadBloc.close();
   await dependencies.settingsBloc.close();

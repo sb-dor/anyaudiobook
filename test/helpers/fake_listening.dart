@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:anyaudiobook/book_details/data/book_details_repository.dart';
+import 'package:anyaudiobook/listening/bloc/listening_bloc.dart';
 import 'package:anyaudiobook/listening/data/listening_repository.dart';
 import 'package:anyaudiobook/listening/models/listening_book.dart';
 import 'package:anyaudiobook/narration/data/book_narrator.dart';
@@ -29,6 +30,21 @@ ListeningBook listeningBook(
   sentences: <BookSentence>[
     for (var i = 0; i < chapters * 4; i++) BookSentence(text: 'Sentence $i.', paragraph: i ~/ 2),
   ],
+);
+
+/// The bloc between fakes. The caller closes it.
+ListeningBloc fakeListeningBloc({
+  FakeListeningRepository? repository,
+  FakeNarrator? narrator,
+  FakeMediaControls? controls,
+  double speed = 1,
+}) => ListeningBloc(
+  repository:
+      repository ?? FakeListeningRepository([for (var id = 1; id < 10; id++) listeningBook(id)]),
+  narrator: narrator ?? FakeNarrator(),
+  controls: controls ?? FakeMediaControls(),
+  sound: FakeSoundSession(),
+  speed: speed,
 );
 
 /// Narrates in silence: a sentence is over when the test says so.

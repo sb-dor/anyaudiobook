@@ -34,6 +34,11 @@ changed for them, not which files changed. See `docs/rules/configuration.md`, "C
   uses.
 - The voices are downloaded in the background: the download goes on after a lost connection, can be
   paused, and says what to do when something is in its way.
+- Books are read aloud, also with the screen off. The lock screen, the notification and headphones
+  play, pause and move by a sentence; a call pauses the book, which goes on after it, and headphones
+  pulled out pause it. The place is kept, sentence by sentence.
+- A sample of a voice pauses the book, is heard on an iPhone set to silent, and lets the music of
+  another app go on after it.
 
 ## [1.0.0] - 2026-12-24
 

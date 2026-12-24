@@ -23,17 +23,25 @@ class CloseSpy extends QueryInterceptor {
 }
 
 void main() {
-  test('disposing the app closes the settings bloc and the database', () async {
+  test('disposing the app closes the listening, the settings bloc and the database', () async {
     final bloc = SettingsBloc(repository: SettingsRepositoryImpl(preferences: FakePreferences()));
     final voices = VoiceDownloadBloc(repository: FakeVoiceDownloadRepository());
     final spy = CloseSpy();
+    // The last place is still to be stored when the listening closes.
+    final closed = <(String, bool)>[];
     final dependencies = Dependencies()
       ..settingsBloc = bloc
       ..voiceDownloadBloc = voices
       ..database = AppDatabase(NativeDatabase.memory().interceptWith(spy));
+    dependencies.listeningClosers.addAll(<Future<void> Function()>[
+      () async => closed.add(('bloc', spy.closed)),
+      () async => throw StateError('one that fails'),
+      () async => closed.add(('output', spy.closed)),
+    ]);
 
     await $disposeApp(dependencies);
 
+    expect(closed, [('bloc', false), ('output', false)]);
     expect(bloc.isClosed, isTrue);
     expect(voices.isClosed, isTrue);
     expect(spy.closed, isTrue);

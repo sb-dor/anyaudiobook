@@ -487,7 +487,19 @@ class GeneratedLocalizationEn extends GeneratedLocalization {
   String get chooseAnotherFile => 'Choose another file';
 
   @override
-  String get listeningNotReady => 'Listening is not ready yet.';
+  String get listeningChannel => 'Listening';
+
+  @override
+  String get listeningPlay => 'Play';
+
+  @override
+  String get listeningPause => 'Pause';
+
+  @override
+  String get listeningNextSentence => 'Next sentence';
+
+  @override
+  String get listeningPreviousSentence => 'Previous sentence';
 
   @override
   String get bookDetails => 'Book details';

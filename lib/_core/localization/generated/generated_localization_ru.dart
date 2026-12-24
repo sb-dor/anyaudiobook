@@ -482,7 +482,19 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
   String get chooseAnotherFile => 'Выбрать другой файл';
 
   @override
-  String get listeningNotReady => 'Прослушивание пока не готово.';
+  String get listeningChannel => 'Чтение вслух';
+
+  @override
+  String get listeningPlay => 'Слушать';
+
+  @override
+  String get listeningPause => 'Пауза';
+
+  @override
+  String get listeningNextSentence => 'Следующее предложение';
+
+  @override
+  String get listeningPreviousSentence => 'Предыдущее предложение';
 
   @override
   String get bookDetails => 'О книге';
