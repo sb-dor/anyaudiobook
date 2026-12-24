@@ -59,14 +59,24 @@ List<_Place> _places(List<(Block, int)> lines, _Sizes sizes) {
       if (places[to].short < right) right = places[to].short;
       to++;
     }
-    final left = _mostShared(<double>[
-      for (var i = from; i < to; i++) places[i].indent,
-    ], sizes.body);
     bool isFull(int i) => places[i].short - right <= sizes.body * 2;
+    // Short lines before the first full one, and all but one after the last, are not of it:
+    // dialogue indented as far.
+    var first = from;
+    while (first < to && !isFull(first)) {
+      first++;
+    }
+    var end = to;
+    while (end - 2 >= first && !isFull(end - 2)) {
+      end--;
+    }
+    final left = _mostShared(<double>[
+      for (var i = first; i < end; i++) places[i].indent,
+    ], sizes.body);
     bool isBase(int i) => places[i].indent - left < sizes.body / 2;
     // Lines of verse begin with capitals: prose goes on in small letters.
     var isProse = false;
-    for (var i = from; i + 2 < to && !isProse; i++) {
+    for (var i = first; i + 2 < end && !isProse; i++) {
       isProse =
           isFull(i) &&
           isFull(i + 1) &&
@@ -76,7 +86,7 @@ List<_Place> _places(List<(Block, int)> lines, _Sizes sizes) {
     }
     if (isProse) {
       found++;
-      for (var i = from; i < to; i++) {
+      for (var i = first; i < end; i++) {
         places[i] = (indent: places[i].indent - left, short: places[i].short - right, inset: found);
       }
     }

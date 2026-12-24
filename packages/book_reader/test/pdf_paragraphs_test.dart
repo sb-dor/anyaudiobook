@@ -264,6 +264,28 @@ void main() {
       ]);
     });
 
+    test('takes in no short lines indented as far before it or after it', () {
+      final paragraphs = paragraphsOf([
+        pageOf([
+          line('“There it is,” he said.', 100, left: 76, width: 130),
+          line('She took the letter and read it aloud:', 114, left: 76, width: 180),
+          line(quote[0], 128, left: 76, width: 208),
+          line(quote[1], 142, left: 76, width: 208),
+          line(quote[2], 156, left: 76, width: 130),
+          line('“And then?”', 170, left: 76, width: 60),
+          line('“Nothing more.”', 184, left: 76, width: 80),
+          line('He did not answer her for a while.', 198, left: 76, width: 180),
+        ]),
+      ]);
+      expect(paragraphs.take(5), [
+        '“There it is,” he said.',
+        'She took the letter and read it aloud:',
+        quote.join(' '),
+        '“And then?”',
+        '“Nothing more.”',
+      ]);
+    });
+
     test('takes its margin from most of its lines', () {
       final paragraphs = paragraphsOf([
         pageOf([
