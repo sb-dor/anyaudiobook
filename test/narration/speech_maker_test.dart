@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:anyaudiobook/narration/data/speech_maker.dart';
@@ -17,19 +18,27 @@ int _asked = 0;
 /// Stands in for the engine. A few texts make it misbehave.
 Duration _engine(SpeechRequest request) {
   switch (request) {
-    case SpeakRequest(:final text, :final path):
+    case SpeakRequest(:final text):
       _tell('speak $text, ${++_asked} here');
       switch (text) {
         case 'slow':
           sleep(const Duration(milliseconds: 50));
+        case 'too slow':
+          sleep(const Duration(milliseconds: 500));
+        case 'silent':
+          throw const SpeechException(SpeechProblem.noSound);
         case 'stuck':
           while (true) {}
         case 'exit':
           Isolate.exit();
       }
-      File(path)
-        ..parent.createSync(recursive: true)
-        ..writeAsStringSync(text);
+      try {
+        request.write(Uint8List.fromList(text.codeUnits));
+      } on Object {
+        _tell('not written');
+        rethrow;
+      }
+      _tell('written');
       return const Duration(seconds: 1);
     case FreeRequest():
       _tell('free');
@@ -95,7 +104,7 @@ void main() {
     expect(File(second.path).readAsStringSync(), 'two');
 
     await speech.close();
-    expect(log, ['speak one, 1 here', 'speak two, 2 here', 'free']);
+    expect(log, ['speak one, 1 here', 'written', 'speak two, 2 here', 'written', 'free']);
     expect(files(), isEmpty);
     expect(errors, isEmpty);
     await expectLater(speak(speech, 'late'), throwsStateError);
@@ -122,7 +131,7 @@ void main() {
     await speech.close();
 
     expect((await piece).length, const Duration(seconds: 1));
-    expect(log, ['speak slow, 1 here', 'free']);
+    expect(log, ['speak slow, 1 here', 'written', 'free']);
     expect(files(), isEmpty);
     expect(errors, isEmpty);
   });
@@ -138,11 +147,56 @@ void main() {
       await expectLater(speak(speech, 'stuck'), throwsProblem(SpeechProblem.noAnswer));
       await speak(speech, 'three');
 
-      expect(log, ['speak one, 1 here', 'speak stuck, 2 here', 'speak three, 1 here']);
+      expect(log.where((line) => line != 'written'), [
+        'speak one, 1 here',
+        'speak stuck, 2 here',
+        'speak three, 1 here',
+      ]);
       await speech.close();
       expect(files(), isEmpty);
     },
   );
+
+  test('after a piece that took too long the next one waits until the engine is freed', () async {
+    final speech = maker(speakTimeout: const Duration(milliseconds: 300));
+    await expectLater(speak(speech, 'too slow'), throwsProblem(SpeechProblem.noAnswer));
+    await speak(speech, 'two');
+
+    expect(log.where((line) => !line.contains('written')), [
+      'speak too slow, 1 here',
+      'free',
+      'speak two, 1 here',
+    ]);
+    await speech.close();
+    expect(errors, isEmpty);
+  });
+
+  test('a piece that took too long leaves no file, before close and after it', () async {
+    final speech = maker(
+      speakTimeout: const Duration(milliseconds: 300),
+      closingTimeout: const Duration(milliseconds: 20),
+    );
+    final late = Completer<void>();
+    onLog = (_) =>
+        log.where((line) => line.contains('written')).length == 2 ? late.complete() : null;
+    await speak(speech, 'one');
+    await expectLater(speak(speech, 'too slow'), throwsProblem(SpeechProblem.noAnswer));
+    expect(files(), hasLength(1));
+
+    await speech.close();
+    expect(files(), isEmpty);
+    await late.future; // the isolate is that far only now
+    expect(files(), isEmpty);
+    expect(Directory('${folder.path}/narration').listSync(), isEmpty);
+  });
+
+  test('a piece without sound leaves no file', () async {
+    final speech = maker();
+    await expectLater(speak(speech, 'silent'), throwsProblem(SpeechProblem.noSound));
+
+    expect(files(), isEmpty);
+    await speech.close();
+  });
 
   test('close completes over an engine that is stuck, and does the rest', () async {
     final speech = maker(
@@ -175,7 +229,7 @@ void main() {
     await expectLater(speak(speech, 'exit'), throwsStateError);
     await speak(speech, 'two');
 
-    expect(log, ['speak exit, 1 here', 'speak two, 1 here']);
+    expect(log, ['speak exit, 1 here', 'speak two, 1 here', 'written']);
     await speech.close();
   });
 
@@ -203,6 +257,12 @@ void main() {
   test('a folder that the system has deleted already is no failure', () async {
     final speech = maker();
     await speak(speech, 'one');
+    for (final entry in folder.listSync()) {
+      entry.deleteSync(recursive: true);
+    }
+    final two = await speak(speech, 'two'); // makes it again
+    expect(File(two.path).existsSync(), isTrue);
+
     for (final entry in folder.listSync()) {
       entry.deleteSync(recursive: true);
     }
