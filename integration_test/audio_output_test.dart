@@ -217,7 +217,8 @@ void main() {
       output.add(0, gone),
       throwsA(isA<SpeechException>().having((e) => '$e', 'text', isNot(contains('nowhere')))),
     );
-    expect(events, isEmpty);
+    expect(events, ['dry']);
+    events.clear();
 
     unawaited(output.clear());
     // Not shorter: Android does not start a file under half a second when the next one is missing.
@@ -226,8 +227,7 @@ void main() {
     unawaited(output.add(3, silence()));
     // The player on Android tries again for about 3 seconds before it gives up.
     await output.ranDry.first.timeout(const Duration(seconds: 15));
-    // The player on macOS comes to the second before it sees that it cannot be played.
-    expect(events.where((event) => event != '2'), ['1', '3', 'dry']);
+    expect(events, ['1', '3', 'dry']);
     expect(errors, everyElement(isA<SpeechException>()));
   });
 

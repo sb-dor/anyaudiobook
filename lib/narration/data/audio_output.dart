@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:anyaudiobook/narration/data/speech_maker.dart';
 import 'package:just_audio/just_audio.dart';
@@ -11,7 +12,7 @@ abstract interface class IAudioOutput {
   /// The sentence that now sounds. Told once for a sentence that comes in two pieces.
   Stream<int> get started;
 
-  /// The last of what was given has ended.
+  /// The last of what was given has ended, or could not be played.
   Stream<void> get ranDry;
 
   /// Whether it plays, told only when something other than [play] and [pause] changed it: `false`
@@ -83,8 +84,8 @@ final class AudioOutput implements IAudioOutput {
   /// Whether the playlist is being changed: the player's index means nothing meanwhile.
   bool _changing = false;
 
-  /// Whether the player stopped over a file during that change.
-  bool _failedMeanwhile = false;
+  /// The first file that the player stopped over during that change.
+  PlayerException? _failedMeanwhile;
 
   @override
   Stream<int> get started => _started.stream;
@@ -103,8 +104,15 @@ final class AudioOutput implements IAudioOutput {
       queue.waiting--;
       if (queue != _queue) return;
       final piece = _Piece(sentence, AudioSource.file(audio.path));
-      if (queue.isOver) {
-        await _load(queue, <_Piece>[...queue.pieces, piece]);
+      if (queue.isOver && queue.pieces.isNotEmpty) {
+        queue.pieces.add(piece); // loaded with the others, right after this
+      } else if (queue.isOver) {
+        try {
+          await _load(queue, <_Piece>[piece]);
+        } on Object {
+          _tellDry(queue);
+          rethrow;
+        }
       } else {
         queue.pieces.add(piece);
         await _change(() => _player.addAudioSource(piece.source));
@@ -122,7 +130,7 @@ final class AudioOutput implements IAudioOutput {
     final heard = _player.playbackEvent.currentIndex;
     if (queue != _queue || queue.isOver || heard == null || heard <= _heardToKeep) return;
     queue.pieces.removeAt(0);
-    await _change(() => _player.removeAudioSourceAt(0));
+    await _change(() => _player.removeAudioSourceAt(0), takenFromFront: 1);
   }
 
   @override
@@ -216,9 +224,11 @@ final class AudioOutput implements IAudioOutput {
     _playPlayer();
   }
 
-  Future<void> _change(Future<void> Function() change) async {
+  /// Has [change] change the playlist. [takenFromFront] is how many files it takes from before the
+  /// one that plays.
+  Future<void> _change(Future<void> Function() change, {int takenFromFront = 0}) async {
     _changing = true;
-    _failedMeanwhile = false;
+    _failedMeanwhile = null;
     try {
       await change();
     } on PlayerException catch (_, stackTrace) {
@@ -226,9 +236,11 @@ final class AudioOutput implements IAudioOutput {
     } finally {
       _changing = false;
     }
-    final event = _player.playbackEvent;
-    if (_failedMeanwhile && event.processingState == ProcessingState.idle) {
-      _onRefused(event.currentIndex);
+    // Not the index the player has now: on macOS and iOS it goes back to 0 when a file is added to a
+    // player that has stopped.
+    if (_failedMeanwhile?.index case final index?
+        when _player.playbackEvent.processingState == ProcessingState.idle) {
+      _onRefused(max(0, index - takenFromFront));
     } else {
       _look();
     }
@@ -244,6 +256,8 @@ final class AudioOutput implements IAudioOutput {
     switch (event.processingState) {
       case ProcessingState.ready:
         final sentence = queue.pieces[index].sentence;
+        // A file without length: on macOS and iOS the player sees only now that it cannot play it.
+        if (event.duration == Duration.zero) return;
         // Not backwards either: when a file is added just as another ends, the player on macOS
         // goes back to the ended one for a moment.
         if (!_player.playing || sentence <= queue.told) return;
@@ -299,7 +313,7 @@ final class AudioOutput implements IAudioOutput {
 
   void _onPlayerError(PlayerException error) {
     if (_changing) {
-      _failedMeanwhile = true;
+      _failedMeanwhile ??= error;
     } else {
       _onRefused(error.index);
     }
