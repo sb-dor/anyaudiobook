@@ -16,8 +16,13 @@ The drift database of the apps of this repository: `AppDatabase`, exported by
 
 Foreign keys are on: deleting a book deletes its chapters, sentences, notes and saved places.
 
-`AppDatabase.defaults` runs SQLite on a background isolate, in the folder the app gives: the app
-support directory, which the user and other apps do not see (the system's backups may include it).
+`AppDatabase.defaults` runs SQLite on a background isolate, in the folder whose path the app gives:
+the app support directory, which the user and other apps do not see (the system's backups may
+include it).
+
+The app finds that folder, and the temporary one, before it builds the database, and fails its
+start without the path if it cannot. drift opens a connection at once, so an error of looking for a
+folder from inside it would be thrown with no one to catch it.
 
 ## No values in errors or logs
 

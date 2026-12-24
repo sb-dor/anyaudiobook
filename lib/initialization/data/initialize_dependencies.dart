@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:analytics/analytics.dart';
 import 'package:anyaudiobook/_core/constant/config.dart';
@@ -9,6 +10,7 @@ import 'package:anyaudiobook/initialization/models/dependencies.dart';
 import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
 import 'package:anyaudiobook/settings/data/settings_repository.dart';
 import 'package:database/database.dart';
+import 'package:flutter/foundation.dart';
 import 'package:l/l.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,11 +21,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// closed, and an [InitializationException] is thrown.
 Future<Dependencies> $initializeDependencies({
   void Function(int progress, String message)? onProgress,
+  @visibleForTesting Map<String, InitializationStep>? steps,
 }) async {
+  final run = steps ?? _initializationSteps;
   final dependencies = Dependencies();
-  final totalSteps = _initializationSteps.length;
+  final totalSteps = run.length;
   var currentStep = 0;
-  for (final step in _initializationSteps.entries) {
+  for (final step in run.entries) {
     final stopwatch = Stopwatch()..start();
     try {
       currentStep++;
@@ -59,9 +63,10 @@ final class InitializationException implements Exception {
   String toString() => 'Initialization failed at step "$step": $error';
 }
 
-typedef _InitializationStep = FutureOr<void> Function(Dependencies dependencies);
+/// Fills its part of [Dependencies].
+typedef InitializationStep = FutureOr<void> Function(Dependencies dependencies);
 
-final Map<String, _InitializationStep> _initializationSteps = <String, _InitializationStep>{
+final Map<String, InitializationStep> _initializationSteps = <String, InitializationStep>{
   // First, so every later step and its failure is in the log (docs/rules/dependencies.md, "The
   // error log and the reporter").
   'Error log': (dependencies) async => dependencies.telemetryRuntime = await startTelemetryLog(
@@ -86,8 +91,47 @@ final Map<String, _InitializationStep> _initializationSteps = <String, _Initiali
   },
   // Last, so that no later step can fail and leave it open. The file is opened on its own isolate,
   // in the folder only the app sees.
-  'Database': (dependencies) => dependencies.database = AppDatabase.defaults(
-    name: 'anyaudiobook',
-    directory: getApplicationSupportDirectory,
-  ),
+  'Database': databaseStep(),
 };
+
+/// The step that opens the database.
+@visibleForTesting
+InitializationStep databaseStep({
+  Future<Directory> Function() supportDirectory = getApplicationSupportDirectory,
+  Future<Directory> Function() temporaryDirectory = getTemporaryDirectory,
+}) => (dependencies) async {
+  dependencies.database = AppDatabase.defaults(
+    name: 'anyaudiobook',
+    directory: await _folder(supportDirectory),
+    temporaryDirectory: await _folder(temporaryDirectory),
+  );
+};
+
+/// The path of the folder [find] gives. The error of one that cannot be made holds its path, and so
+/// the user's name: only its type and the code of the system go on.
+Future<String> _folder(Future<Directory> Function() find) async {
+  // The web has no folders: the database is kept by the browser.
+  if (kIsWeb) return '';
+  try {
+    return (await find()).path;
+  } on Object catch (error, stackTrace) {
+    Error.throwWithStackTrace(
+      StorageFolderException(
+        '${error.runtimeType}',
+        error is FileSystemException ? error.osError?.errorCode : null,
+      ),
+      stackTrace,
+    );
+  }
+}
+
+/// A folder the app keeps its data in cannot be had.
+final class StorageFolderException implements Exception {
+  const StorageFolderException(this.errorType, this.osErrorCode);
+
+  final String errorType;
+  final int? osErrorCode;
+
+  @override
+  String toString() => 'StorageFolderException($errorType, OS error $osErrorCode)';
+}
