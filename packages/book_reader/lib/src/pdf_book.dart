@@ -80,7 +80,8 @@ BookText pdfBook(
   }
 
   final entries = chapterEntries(outline, pages);
-  final text = Paragraphs.of(_readingOrder(pages), entries);
+  final (blocks, words) = _readingOrder(pages);
+  final text = Paragraphs.of(blocks, entries, words);
   return bookText(
     RawBook(title: title, author: author, chapters: chapters(text, entries)),
     fileName: fileName,
@@ -88,10 +89,10 @@ BookText pdfBook(
 }
 
 /// The lines of one page that belong together: the whole page, or one column of it.
-typedef Block = ({int page, int column, List<PdfLine> lines});
+typedef Block = ({int page, double pageHeight, int column, List<PdfLine> lines});
 
 /// The pages as blocks of lines, in the order they are read, the running lines left out.
-List<Block> _readingOrder(List<PdfPageLines> pages) {
+(List<Block>, PdfWords) _readingOrder(List<PdfPageLines> pages) {
   final lines = <List<PdfLine>>[
     for (final page in pages)
       <PdfLine>[
@@ -108,11 +109,17 @@ List<Block> _readingOrder(List<PdfPageLines> pages) {
     for (final page in lines) rowsOf(withDropCapitals(page, body, words)),
   ];
   dropRunningRows(pages, rows, body);
-  return <Block>[
+  final blocks = <Block>[
     for (final (index, page) in pages.indexed)
       for (final (column, lines) in columns(<PdfLine>[
         for (final row in rows[index]) ...row,
       ], page.width))
-        (page: index, column: column, lines: <PdfLine>[for (final row in rowsOf(lines)) join(row)]),
+        (
+          page: index,
+          pageHeight: page.height,
+          column: column,
+          lines: <PdfLine>[for (final row in rowsOf(lines)) join(row)],
+        ),
   ];
+  return (blocks, words);
 }

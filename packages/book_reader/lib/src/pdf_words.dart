@@ -7,10 +7,21 @@ final RegExp _word = RegExp(
 );
 final RegExp _firstWord = RegExp(r'^[\p{L}\p{M}\p{N}]+', unicode: true);
 final RegExp _cutEnd = RegExp(r'[-\u00AD\u2010\u2011]$');
-final RegExp _quote = RegExp(r'^[“"\x27«„(]');
+final RegExp _cutWord = RegExp(
+  r'''([\p{L}\p{M}\p{N}]+(?:[-\u2010\u2011’'][\p{L}\p{M}\p{N}]+)*)[-\u2010\u2011]$''',
+  unicode: true,
+);
+final RegExp _upperOrDigit = RegExp(r'^[\p{Lu}\p{N}]', unicode: true);
+final RegExp _quote = RegExp('^[“"\'«„(]');
 
 /// The capitals that can be a word of their own, English and Russian.
 const Set<String> _oneLetterWords = <String>{'A', 'I', 'O', 'Я', 'А', 'В', 'И', 'К', 'О', 'С', 'У'};
+
+/// Russian particles that a hyphen joins to a word: "кто-то", "где-либо".
+const Set<String> _particles = <String>{'то', 'либо', 'нибудь', 'ка'};
+
+/// The ends of the Russian adverbs with "по-": "по-прежнему", "по-русски".
+final RegExp _adverbEnd = RegExp(r'(ому|ему|ски|ки)$');
 
 /// The words the book writes inside its lines, to decide how to join what was cut apart.
 final class PdfWords {
@@ -31,6 +42,41 @@ final class PdfWords {
   }
 
   final Map<String, int> _counts = <String, int>{};
+
+  /// Whether [text], a line, ends with a hyphen after a letter or a figure.
+  static bool isCut(String text) => _cutWord.hasMatch(text);
+
+  /// Adds the line [next] to [text], the lines of a paragraph so far: after a space, or as the
+  /// rest of the word the last of them ends with. A soft hyphen always goes; a hyphen stays where
+  /// it is part of the word.
+  void addLine(List<String> text, String next) {
+    final before = text.last;
+    if (before.endsWith('\u00AD')) {
+      text.last = before.substring(0, before.length - 1);
+    } else if (_cutWord.firstMatch(before) case final match?) {
+      if (!_staysCut(match[1]!, next)) text.last = before.substring(0, before.length - 1);
+    } else {
+      text.add(' ');
+    }
+    text.add(next);
+  }
+
+  /// Whether the hyphen between [head] and the start of [next] belongs to the word: what the book
+  /// writes elsewhere decides, then the Russian rules.
+  bool _staysCut(String head, String next) {
+    if (_upperOrDigit.hasMatch(next)) return true;
+    final first = head.toLowerCase();
+    final second = _firstWord.firstMatch(next)?[0]?.toLowerCase() ?? '';
+    final hyphenated = _counts['$first-$second'] ?? 0;
+    final whole = _counts['$first$second'] ?? 0;
+    if (hyphenated > whole) return true;
+    if (whole > 0) return false;
+    return _particles.contains(second) ||
+        first == 'кое' ||
+        first == 'кой' ||
+        (first == 'из' && (second == 'за' || second == 'под')) ||
+        (first == 'по' && _adverbEnd.hasMatch(second));
+  }
 
   /// The drop capital [capital] and the [rest] of its line: one word cut in two, unless the
   /// capital is a word of its own ("I" before "was").

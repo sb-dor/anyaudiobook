@@ -1,0 +1,167 @@
+import 'package:book_reader/book_reader.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'pdf_pages.dart';
+
+/// The paragraphs of one page with [texts] one under the other.
+List<String> page(List<String> texts) => paragraphsOf([
+  pageOf([for (final (index, text) in texts.indexed) line(text, 150 + index * pitch)]),
+]);
+
+void main() {
+  group('hyphens at a line end', () {
+    test('stay in a compound the book writes with one elsewhere', () {
+      expect(
+        page([
+          'He is a well-known man, and to-day he is at home to all',
+          'who call. She is well-',
+          'known too, as everyone can tell you by to-',
+          'day, and more is to come to-',
+          'morrow.',
+        ]).single,
+        contains('She is well-known too, as everyone can tell you by to-day'),
+      );
+    });
+
+    test('go from a word the book writes whole elsewhere', () {
+      expect(
+        page([
+          'There is nothing to say of the matter at all, and no',
+          'one could say that there was. It was no-',
+          'thing but talk.',
+        ]).single,
+        contains('It was nothing but talk.'),
+      );
+    });
+
+    for (final (head, tail) in [
+      ('кто', 'то'),
+      ('где', 'либо'),
+      ('как', 'нибудь'),
+      ('скажи', 'ка'),
+      ('кое', 'что'),
+      ('из', 'за'),
+      ('из', 'под'),
+      ('по', 'прежнему'),
+      ('по', 'русски'),
+    ]) {
+      test('stays in $head-$tail', () {
+        expect(
+          page(['Он долго молчал и смотрел в окно, а потом сказал $head-', '$tail и ушёл.']).single,
+          contains('$head-$tail и ушёл'),
+        );
+      });
+    }
+
+    test('goes from any other Russian word', () {
+      expect(
+        page(['Он долго молчал и смотрел в окно, а потом встал и по-', 'шёл домой.']).single,
+        contains('пошёл домой'),
+      );
+    });
+  });
+
+  group('paragraphs', () {
+    test('parts lines of dialogue that are one line each', () {
+      expect(
+        paragraphsOf([
+          pageOf([
+            line('They stood at the door for a while and then he asked', 150),
+            line('“Is that you by your own name?”', 164, left: 54, width: 145),
+            line('“He did.”', 178, left: 54, width: 41, height: 7.8),
+            line('“Then we are lost,” she said.', 192, left: 54, width: 140),
+            line(
+              '“All of us, every one of us, and the dog too, and more!”',
+              206,
+              left: 54,
+              width: 266,
+            ),
+            line('“No.”', 220, left: 54, width: 30, height: 7.8),
+          ]),
+        ]).skip(1),
+        [
+          '“Is that you by your own name?”',
+          '“He did.”',
+          '“Then we are lost,” she said.',
+          '“All of us, every one of us, and the dog too, and more!”',
+          '“No.”',
+        ],
+      );
+    });
+
+    test('keeps an indented quotation whose lines end sentences', () {
+      final paragraphs = paragraphsOf([
+        pageOf([
+          line('He read the letter to them as it was written:', 150),
+          for (var i = 0; i < 3; i++)
+            line('we are all well here, and so is the dog.', 164 + i * pitch, left: 70, width: 250),
+          line('and so it ends.', 206, left: 70, width: 90),
+        ]),
+      ]);
+      expect(paragraphs, hasLength(2));
+    });
+
+    test('ends a paragraph at a row of stars, and starts one after it', () {
+      expect(
+        paragraphsOf([
+          pageOf([
+            line('and that was the last that anyone saw of him in', 150),
+            line('* * *', 172, left: 166, width: 20, height: 4.5),
+            line('Years went by before the story was told again', 190),
+          ]),
+        ]),
+        [
+          'and that was the last that anyone saw of him in',
+          'Years went by before the story was told again',
+        ],
+      );
+    });
+  });
+
+  group('a footnote', () {
+    List<PdfPageLines> book(String last, String next) => [
+      pageOf([
+        line('They walked to the river together, past the mill, and it', 410),
+        line('was there that the stranger waited, with a letter which', 424),
+        line(last, 438),
+        line(
+          '1 A letter of this kind was sealed and never read by',
+          468.4,
+          width: 194,
+          height: 7.3,
+        ),
+        line('the one who carried it.', 478.4, width: 71, height: 5.7),
+      ]),
+      pageOf([line(next, 62), line('turned it over.', 76, width: 70)]),
+    ];
+
+    const note = '1 A letter of this kind was sealed and never read by the one who carried it.';
+
+    test('is read after the paragraph that crosses its page', () {
+      final paragraphs = paragraphsOf(
+        book('he had carried for many days across the whole of the', 'country. Martin'),
+      );
+      expect(paragraphs, hasLength(2));
+      expect(paragraphs.first, endsWith('the whole of the country. Martin turned it over.'));
+      expect(paragraphs.last, note);
+    });
+
+    test('takes no hyphen from the text', () {
+      final paragraphs = paragraphsOf(
+        book('he had carried for many days across the whole of the coun-', 'try. Martin'),
+      );
+      expect(paragraphs.first, contains('the whole of the country.'));
+      expect(paragraphs.last, note);
+    });
+
+    test('is not a short last line in low letters', () {
+      final paragraphs = paragraphsOf([
+        pageOf([
+          line('It was a long day and the sun was low over the', 410),
+          line('sea as never', 446, width: 60, height: 5.3),
+        ]),
+      ]);
+      expect(paragraphs.last, 'sea as never');
+    });
+  });
+}
