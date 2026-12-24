@@ -465,4 +465,23 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
 
   @override
   String get listeningNotReady => 'Прослушивание пока не готово.';
+
+  @override
+  String get bookDetails => 'О книге';
+
+  @override
+  String get bookGone => 'Этой книги больше нет в библиотеке.';
+
+  @override
+  String get bookChangesNotSaved =>
+      'Изменения не сохранены: что-то пошло не так. Попробуйте ещё раз.';
+
+  @override
+  String get discardTitle => 'Не сохранять изменения?';
+
+  @override
+  String get discardKeep => 'Вернуться к книге';
+
+  @override
+  String get discardButton => 'Не сохранять';
 }

@@ -17,6 +17,7 @@ changed for them, not which files changed. See `docs/rules/configuration.md`, "C
   and as covers on a wide window.
 - Adding a book from a PDF, EPUB, FB2, DOCX or TXT file: its title, author, language and voice can
   be changed before it is added, and a file that cannot be read says why.
+- Book details: change the title, author, language or voice of a book that is in the library.
 
 ## [1.0.0] - 2026-12-24
 

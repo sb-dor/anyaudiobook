@@ -150,5 +150,11 @@
   "problemGeneralText": "The book could not be added.",
   "bookNotSaved": "The book was not saved: something went wrong. Try again.",
   "chooseAnotherFile": "Choose another file",
-  "listeningNotReady": "Listening is not ready yet."
+  "listeningNotReady": "Listening is not ready yet.",
+  "bookDetails": "Book details",
+  "bookGone": "This book is no longer in the library.",
+  "bookChangesNotSaved": "The changes were not saved: something went wrong. Try again.",
+  "discardTitle": "Discard the changes?",
+  "discardKeep": "Keep editing",
+  "discardButton": "Discard"
 }

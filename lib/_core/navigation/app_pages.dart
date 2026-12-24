@@ -1,6 +1,7 @@
 import 'package:anyaudiobook/book_adding/bloc/book_adding_bloc.dart';
 import 'package:anyaudiobook/book_adding/widgets/book_adding_config_widget.dart';
 import 'package:anyaudiobook/book_adding/widgets/book_problem_screen.dart';
+import 'package:anyaudiobook/book_details/widgets/book_details_config_widget.dart';
 import 'package:anyaudiobook/home/widgets/home_config_widget.dart';
 import 'package:anyaudiobook/library/widgets/library_config_widget.dart';
 import 'package:anyaudiobook/listening/widgets/listening_screen.dart';
@@ -100,6 +101,19 @@ final class BookProblemPage extends AppPage {
       );
 
   final BookProblem? problem;
+}
+
+/// What is known of a book, to look at and to change.
+final class BookDetailsPage extends AppPage {
+  BookDetailsPage(this.bookId)
+    : super(
+        name: 'bookDetails',
+        arguments: null,
+        child: BookDetailsConfigWidget(bookId: bookId),
+        key: ValueKey<String>('bookDetails-$bookId'),
+      );
+
+  final int bookId;
 }
 
 /// A book being listened to; [play] starts the voice at once.

@@ -466,4 +466,22 @@ class GeneratedLocalizationEn extends GeneratedLocalization {
 
   @override
   String get listeningNotReady => 'Listening is not ready yet.';
+
+  @override
+  String get bookDetails => 'Book details';
+
+  @override
+  String get bookGone => 'This book is no longer in the library.';
+
+  @override
+  String get bookChangesNotSaved => 'The changes were not saved: something went wrong. Try again.';
+
+  @override
+  String get discardTitle => 'Discard the changes?';
+
+  @override
+  String get discardKeep => 'Keep editing';
+
+  @override
+  String get discardButton => 'Discard';
 }

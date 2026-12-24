@@ -9,6 +9,7 @@ import 'package:anyaudiobook/_core/telemetry/telemetry_setup.dart';
 import 'package:anyaudiobook/book_adding/data/book_adding_repository.dart';
 import 'package:anyaudiobook/book_adding/data/book_file_picker.dart';
 import 'package:anyaudiobook/book_adding/data/pdf_text_source.dart';
+import 'package:anyaudiobook/book_details/data/book_details_repository.dart';
 import 'package:anyaudiobook/initialization/models/dependencies.dart';
 import 'package:anyaudiobook/library/data/library_repository.dart';
 import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
@@ -103,7 +104,8 @@ final Map<String, InitializationStep> _initializationSteps = <String, Initializa
       database: dependencies.database,
       pdfTextSource: const PdfTextSource(),
     )
-    ..bookFilePicker = BookFilePicker(),
+    ..bookFilePicker = BookFilePicker()
+    ..bookDetailsRepository = BookDetailsRepositoryImpl(database: dependencies.database),
 };
 
 /// The step that opens the database.

@@ -976,6 +976,42 @@ abstract class GeneratedLocalization {
   /// In en, this message translates to:
   /// **'Listening is not ready yet.'**
   String get listeningNotReady;
+
+  /// No description provided for @bookDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Book details'**
+  String get bookDetails;
+
+  /// No description provided for @bookGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This book is no longer in the library.'**
+  String get bookGone;
+
+  /// No description provided for @bookChangesNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The changes were not saved: something went wrong. Try again.'**
+  String get bookChangesNotSaved;
+
+  /// No description provided for @discardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard the changes?'**
+  String get discardTitle;
+
+  /// No description provided for @discardKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get discardKeep;
+
+  /// No description provided for @discardButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get discardButton;
 }
 
 class _GeneratedLocalizationDelegate extends LocalizationsDelegate<GeneratedLocalization> {
