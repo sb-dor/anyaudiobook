@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:anyaudiobook/book_adding/models/picked_book.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 /// Lets the user choose a book file.
@@ -18,7 +19,8 @@ abstract interface class IBookFilePicker {
 
 /// The picker failed.
 ///
-/// The error of the platform may name the file, so only its type is kept.
+/// The error of the platform may name the file, so only its type is kept: the code of the app's
+/// own Android picker (`no_space`, `read_failed`), or the class of any other error.
 final class BookPickException implements Exception {
   const BookPickException(this.errorType);
 
@@ -57,40 +59,83 @@ const XTypeGroup _books = XTypeGroup(
   ],
 );
 
+/// On iOS another app may name its own type for .fb2, which would leave such files grey: any
+/// file may be chosen there, and its content is checked.
+XTypeGroup get _offered => defaultTargetPlatform == TargetPlatform.iOS
+    ? XTypeGroup(
+        label: _books.label,
+        extensions: _books.extensions,
+        uniformTypeIdentifiers: <String>[..._books.uniformTypeIdentifiers!, 'public.data'],
+        mimeTypes: _books.mimeTypes,
+      )
+    : _books;
+
+/// A system picker that gives one of the files of the [groups].
+typedef OpenBookFile = Future<XFile?> Function(List<XTypeGroup> groups);
+
 Future<XFile?> _openFile(List<XTypeGroup> groups) => openFile(acceptedTypeGroups: groups);
+
+/// The app's own picker on Android (`BookPickerPlugin.kt`). The one of `file_selector` reads the
+/// whole file into memory and renames its ending after the MIME type.
+const MethodChannel _androidPicker = MethodChannel('anyaudiobook/book_picker');
+
+Future<PickedBook?> _pickOnAndroid() async {
+  final answer = await _androidPicker.invokeMapMethod<String, Object?>('pick', <String, Object?>{
+    'mimeTypes': _books.mimeTypes,
+  });
+  return switch (answer) {
+    null => null,
+    {'path': final String path, 'name': final String name} => PickedBook(path: path, name: name),
+    _ => throw const FormatException('Unexpected answer of the picker'),
+  };
+}
 
 /// [IBookFilePicker] over the system's file picker.
 final class BookFilePicker implements IBookFilePicker {
   BookFilePicker({
-    Future<XFile?> Function(List<XTypeGroup> groups) openFile = _openFile,
+    OpenBookFile? openFile,
     bool? picksCopies,
     Future<Directory> Function()? copyFolder,
-  }) : _open = openFile,
+  }) : _openFileOverride = openFile,
        _picksCopies =
            picksCopies ??
            (defaultTargetPlatform == TargetPlatform.android ||
                defaultTargetPlatform == TargetPlatform.iOS),
        _copyFolder = copyFolder ?? _platformCopyFolder;
 
-  final Future<XFile?> Function(List<XTypeGroup> groups) _open;
+  /// Stands in for the system's picker in tests.
+  final OpenBookFile? _openFileOverride;
 
   /// Android and iOS give a copy of the chosen file; macOS gives the file itself.
   final bool _picksCopies;
 
-  /// The folder those copies are made in.
+  /// The folder those copies are made in, at any depth.
   final Future<Directory> Function() _copyFolder;
+
+  /// Whether a picker is up.
+  bool _picking = false;
 
   /// The cache folder on Android, the temporary one on iOS.
   static Future<Directory> _platformCopyFolder() async =>
       defaultTargetPlatform == TargetPlatform.iOS ? Directory.systemTemp : getTemporaryDirectory();
 
+  /// One picker at a time: a pick asked for while one is up gives `null`.
   @override
   Future<PickedBook?> pick() async {
+    if (_picking) return null;
+    _picking = true;
     try {
-      final file = await _open(const <XTypeGroup>[_books]);
+      if (_openFileOverride == null && defaultTargetPlatform == TargetPlatform.android) {
+        return await _pickOnAndroid();
+      }
+      final file = await (_openFileOverride ?? _openFile)(<XTypeGroup>[_offered]);
       return file == null ? null : PickedBook(path: file.path, name: file.name);
+    } on PlatformException catch (error, stackTrace) {
+      Error.throwWithStackTrace(BookPickException(error.code), stackTrace);
     } on Object catch (error, stackTrace) {
       Error.throwWithStackTrace(BookPickException('${error.runtimeType}'), stackTrace);
+    } finally {
+      _picking = false;
     }
   }
 

@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:anyaudiobook/book_adding/data/book_file_picker.dart';
 import 'package:anyaudiobook/book_adding/models/picked_book.dart';
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -48,6 +51,107 @@ void main() {
       pick,
       throwsA(isA<BookPickException>().having((e) => '$e', 'text', isNot(contains('Secret')))),
     );
+  });
+
+  Future<XTypeGroup> offeredOn(TargetPlatform platform) async {
+    debugDefaultTargetPlatformOverride = platform;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    late XTypeGroup offered;
+    await BookFilePicker(
+      openFile: (groups) async {
+        offered = groups.single;
+        return null;
+      },
+    ).pick();
+    debugDefaultTargetPlatformOverride = null;
+    return offered;
+  }
+
+  test('on iOS any file can be chosen: FB2 is not greyed by another app naming it', () async {
+    expect((await offeredOn(TargetPlatform.iOS)).uniformTypeIdentifiers, contains('public.data'));
+  });
+
+  test('macOS keeps to the kinds of books, which it also knows by their ending', () async {
+    final offered = await offeredOn(TargetPlatform.macOS);
+
+    expect(offered.uniformTypeIdentifiers, isNot(contains('public.data')));
+    expect(offered.extensions, contains('fb2'));
+  });
+
+  group('the Android picker', () {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const channel = MethodChannel('anyaudiobook/book_picker');
+    late List<MethodCall> calls;
+    Completer<Object?>? gate;
+    Object? answer;
+
+    setUp(() {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      calls = <MethodCall>[];
+      gate = null;
+      answer = null;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        (call) async {
+          calls.add(call);
+          await gate?.future;
+          if (answer case final PlatformException error) throw error;
+          return answer;
+        },
+      );
+    });
+
+    tearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      );
+    });
+
+    test('asks the app itself, with the MIME types, and gives the path and the name', () async {
+      answer = <String, Object?>{'path': '/cache/picked/1/Дюна.txt', 'name': 'Дюна.txt'};
+
+      final book = await BookFilePicker().pick();
+
+      expect(book?.path, '/cache/picked/1/Дюна.txt');
+      expect(book?.name, 'Дюна.txt');
+      expect(calls.single.method, 'pick');
+      final arguments = calls.single.arguments as Map<Object?, Object?>;
+      expect(arguments['mimeTypes'], containsAll(<String>['application/pdf', 'text/plain']));
+    });
+
+    test('a closed picker gives nothing', () async {
+      expect(await BookFilePicker().pick(), isNull);
+    });
+
+    test('an error keeps its code, and nothing that names the file', () async {
+      answer = PlatformException(code: 'no_space', message: 'content://Secret.pdf');
+
+      await expectLater(
+        BookFilePicker().pick(),
+        throwsA(
+          isA<BookPickException>()
+              .having((e) => e.errorType, 'type', 'no_space')
+              .having((e) => '$e', 'text', isNot(contains('Secret'))),
+        ),
+      );
+    });
+
+    test('a second pick while one is open gives nothing and opens nothing', () async {
+      gate = Completer<Object?>();
+      answer = <String, Object?>{'path': '/cache/picked/1/a.txt', 'name': 'a.txt'};
+      final picker = BookFilePicker();
+
+      final first = picker.pick();
+      expect(await picker.pick(), isNull);
+      gate!.complete();
+
+      expect((await first)?.name, 'a.txt');
+      expect(calls, hasLength(1));
+      // Free again afterwards.
+      expect((await picker.pick())?.name, 'a.txt');
+    });
   });
 
   test('the types offered cover every kind of book, by extension, type id and MIME type', () async {
