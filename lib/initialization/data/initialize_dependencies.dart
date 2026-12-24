@@ -48,8 +48,15 @@ Future<Dependencies> $initializeDependencies({
     } on Object catch (error, stackTrace) {
       // Before the log closes: a report after that is lost.
       await ErrorUtil.logError(error, stackTrace, hint: 'STARTUP ERROR', fatal: true);
-      await ErrorUtil.settled();
       // Close what the finished steps opened, the error log last.
+      for (final close in dependencies.failedStartClosers.reversed) {
+        try {
+          await close();
+        } on Object catch (error, stackTrace) {
+          await ErrorUtil.logError(error, stackTrace, hint: 'STARTUP CLOSE ERROR');
+        }
+      }
+      await ErrorUtil.settled();
       await dependencies.closeErrorLog();
       Error.throwWithStackTrace(InitializationException(step.key, error), stackTrace);
     }
@@ -93,26 +100,13 @@ final Map<String, InitializationStep> _initializationSteps = <String, Initializa
   // Before the first frame: the theme is drawn from the stored choice at once.
   'Load settings': (dependencies) async {
     final repository = SettingsRepositoryImpl(preferences: dependencies.sharedPreferences);
-    dependencies.settingsBloc = SettingsBloc(
+    final bloc = dependencies.settingsBloc = SettingsBloc(
       repository: repository,
       initialState: SettingsState.idle(data: await repository.load()),
     );
+    dependencies.failedStartClosers.add(bloc.close);
   },
-  // The look at the files goes on behind the first frame.
-  'Voices': (dependencies) async {
-    final supportDirectory = await _folder(getApplicationSupportDirectory);
-    dependencies.voiceDownloadBloc = VoiceDownloadBloc(
-      repository: VoiceDownloadRepositoryImpl(
-        downloader: BackgroundFileDownloader(
-          supportDirectory: supportDirectory,
-          partialFolder: partialVoicesFolder,
-        ),
-        preferences: dependencies.sharedPreferences,
-        supportDirectory: supportDirectory,
-        baseUrl: Config.voiceBaseUrl,
-      ),
-    )..add(const VoiceDownloadEvent.check());
-  },
+  'Voices': voicesStep(),
   // No later step can fail and leave it open. The file is opened on its own isolate, in the folder
   // only the app sees.
   'Database': databaseStep(),
@@ -126,6 +120,26 @@ final Map<String, InitializationStep> _initializationSteps = <String, Initializa
     ..bookFilePicker = BookFilePicker()
     ..bookDetailsRepository = BookDetailsRepositoryImpl(database: dependencies.database)
     ..bookDeletionRepository = BookDeletionRepositoryImpl(database: dependencies.database),
+};
+
+/// The step that opens the voices. The look at their files goes on behind the first frame.
+@visibleForTesting
+InitializationStep voicesStep({
+  Future<Directory> Function() supportDirectory = getApplicationSupportDirectory,
+}) => (dependencies) async {
+  final folder = await _folder(supportDirectory);
+  final bloc = dependencies.voiceDownloadBloc = VoiceDownloadBloc(
+    repository: VoiceDownloadRepositoryImpl(
+      downloader: BackgroundFileDownloader(
+        supportDirectory: folder,
+        partialFolder: partialVoicesFolder,
+      ),
+      preferences: dependencies.sharedPreferences,
+      supportDirectory: folder,
+      baseUrl: Config.voiceBaseUrl,
+    ),
+  )..add(const VoiceDownloadEvent.check());
+  dependencies.failedStartClosers.add(bloc.close);
 };
 
 /// The step that opens the database.

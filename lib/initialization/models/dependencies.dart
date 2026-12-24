@@ -60,6 +60,10 @@ class Dependencies {
   /// (`packages/analytics`, docs/rules/analytics.md). Controllers get it in their constructor.
   late final IAnalyticsReporter analytics;
 
+  /// What the steps have opened, for a start that fails at a later one: closed last first, so that
+  /// the next try does not open a second one beside it.
+  final List<Future<void> Function()> failedStartClosers = <Future<void> Function()>[];
+
   /// The error log, the queue and the sender of crash reports; `null` on the web and when
   /// `logs.sqlite` could not be opened (the app works on, errors go to the console).
   TelemetryRuntime? telemetryRuntime;
