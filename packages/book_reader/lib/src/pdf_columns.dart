@@ -77,12 +77,12 @@ List<(int, List<PdfLine>)> columns(List<PdfLine> lines, double width) {
 bool _areWide(List<PdfLine> lines, double pageWidth) =>
     median(<double>[for (final line in lines) line.width]) >= pageWidth * 0.15;
 
+/// Whether several lines of [left] have a line of [right] at their height, as the lines of two
+/// columns do; lines that only stand above or below one another do not.
 bool _sideBySide(List<PdfLine> left, List<PdfLine> right) {
-  double top(List<PdfLine> lines) => lines.map((line) => line.top).reduce((a, b) => a < b ? a : b);
-  double bottom(List<PdfLine> lines) =>
-      lines.map((line) => line.top + line.height).reduce((a, b) => a > b ? a : b);
-  final shared =
-      (bottom(left) < bottom(right) ? bottom(left) : bottom(right)) -
-      (top(left) > top(right) ? top(left) : top(right));
-  return shared > median(<double>[for (final line in left) line.height]) * 2;
+  var shared = 0;
+  for (final line in left) {
+    if (right.any((other) => (line.middle - other.middle).abs() < line.height / 2)) shared++;
+  }
+  return shared >= 3;
 }
