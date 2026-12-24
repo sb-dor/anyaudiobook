@@ -101,6 +101,29 @@ void main() {
     expect(errors, isEmpty);
   });
 
+  testWidgets('what comes in the very moment it ends is played, every time', (_) async {
+    // The player on macOS stood still for good after some of these. The moment is a few
+    // milliseconds wide, so each round comes closer to it: earlier when it was too late.
+    var offset = const Duration(milliseconds: 290);
+    for (var round = 0; round < 40; round++) {
+      events.clear();
+      unawaited(output.clear());
+      unawaited(output.play());
+      unawaited(output.add(0, silence(const Duration(milliseconds: 200))));
+      final next = silence(const Duration(milliseconds: 200));
+      await output.started.first;
+      await Future<void>.delayed(offset);
+      final late = events.contains('dry');
+      final over = output.ranDry.first;
+      unawaited(output.add(1, next));
+      offset += Duration(milliseconds: late ? -1 : 1);
+
+      await over.timeout(const Duration(seconds: 5), onTimeout: () => fail('Stands in $round'));
+      expect(events.where((event) => event != 'dry'), ['0', '1']);
+    }
+    expect(errors, isEmpty);
+  });
+
   testWidgets('nothing sounds while paused, nor before play', (_) async {
     unawaited(output.add(0, silence(const Duration(seconds: 1))));
     unawaited(output.add(1, silence()));

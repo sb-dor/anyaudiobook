@@ -59,5 +59,8 @@ On the Mac, 3 steps took about 0.7 of the work of 5, and 4 threads were no clear
 - Heard files must leave `just_audio`'s playlist: on macOS each one costs about 0.3 MB, and at 1000 of them
   adding one more holds up the app for 0.4 s. Take them out one at a time: with 0.10.6 on macOS the player
   loses its place when several before the current one go together.
+- On macOS `just_audio` 0.10.6 can stand still for good, and call that playing, when a file is added in the
+  last moments of the one before: 53 times in 202 tries made for it. `position` does not show it, because it
+  is only worked out from the clock. Setting the speed it already has started the player again every time.
 - On the 2 GB emulator Android closed another app to free memory while ours played. Phones with 2 to 3 GB
   are at risk of losing ours too.
