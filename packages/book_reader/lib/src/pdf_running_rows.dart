@@ -71,17 +71,18 @@ final class _EdgeRow {
 /// Removes from [rows] the headers, footers and page numbers, two rows deep at each edge of a
 /// page. [body] is the height of the text.
 ///
-/// A row runs when most pages, or a few pages in a row, have one that says the same at that edge.
+/// A row runs when half the pages or half those of one side, or a few pages in a row, have one that says the same at that edge.
 /// It is a page number when it stands as far from its page as the numbers of other pages do, so
 /// that numbers on the first pages of chapters only are found too. A row in large type, or larger
 /// or further into the page than the others that say the same, is a heading and stays.
 void dropRunningRows(List<PdfPageLines> pages, List<List<List<PdfLine>>> rows, double body) {
   final found = <_EdgeRow>[];
-  var textPages = 0;
+  // The pages with text, the left-hand and the right-hand ones.
+  final textPages = <int>[0, 0];
   for (var page = 0; page < pages.length; page++) {
     final count = rows[page].length;
     if (count == 0) continue;
-    textPages++;
+    textPages[page % 2]++;
     final height = pages[page].height;
     for (final top in const <bool>[true, false]) {
       for (var depth = 0; depth < 2 && depth < count; depth++) {
@@ -119,15 +120,18 @@ void dropRunningRows(List<PdfPageLines> pages, List<List<List<PdfLine>>> rows, d
   }
 }
 
-/// The rows of [found] that say what the rows of other pages say at the same edge.
-Iterable<_EdgeRow> _repeated(Iterable<_EdgeRow> found, int textPages, double body) sync* {
+/// The rows of [found] that say what the rows of other pages say at the same edge. [textPages]
+/// counts the pages of each side: a head may stand on one side only.
+Iterable<_EdgeRow> _repeated(Iterable<_EdgeRow> found, List<int> textPages, double body) sync* {
   final same = <(bool, String), List<_EdgeRow>>{};
   for (final row in found) {
     if (row.text.length <= _runningLength) (same[(row.top, row.text)] ??= <_EdgeRow>[]).add(row);
   }
   for (final group in same.values) {
     final pages = <int>{for (final row in group) row.page};
-    if (pages.length < 2 || (pages.length * 2 < textPages && !_inARow(pages))) continue;
+    final sides = <int>{for (final page in pages) page % 2};
+    final of = sides.length == 1 ? textPages[sides.single] : textPages[0] + textPages[1];
+    if (pages.length < 2 || (pages.length * 2 < of && !_inARow(pages))) continue;
     final middle = median(<double>[for (final row in group) row.middle]);
     final height = median(<double>[for (final row in group) row.height]);
     for (final row in group) {

@@ -31,6 +31,14 @@ void main() {
       expect(text, isNot(contains('Book')));
     });
 
+    test('drops the head of one side when chapters are short', () {
+      final text = textOfPages([
+        for (var i = 0; i < 20; i++)
+          pageOf([if (i.isEven && i % 6 != 0) head('THE LONG ROAD'), ...prose(i)]),
+      ]);
+      expect(text, isNot(contains('ROAD')));
+    });
+
     test('keeps a heading that says what the running head says', () {
       final paragraphs = paragraphsOf([
         for (var i = 0; i < 10; i++)

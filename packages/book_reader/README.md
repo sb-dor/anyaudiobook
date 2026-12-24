@@ -45,12 +45,19 @@ closed) is left out.
 - DOCX chapters start at the paragraphs of the first heading level, or of a style based on it.
 - TXT chapters start at lines like "Chapter 1" or "Глава 1". Lines are joined into paragraphs only
   when the whole file looks hard-wrapped and blank lines part it.
-- PDF lines are joined into paragraphs, broken at a gap over one and a half line pitches, at an
-  indent, and at a page or column end after a short line that ends a sentence. A hyphen at a line
-  end goes, but stays before a capital or a digit. The rows at the top and bottom of a page that
-  half the pages have, or three pages in a row, are dropped, page numbers counted as alike.
-  Columns are read left first. Chapters are the top level of the outline, as in EPUB; on one page
-  they are cut at the lines that say their titles.
+- PDF lines are joined into paragraphs. A paragraph breaks at a gap over one and a half line
+  pitches, at an indent, around larger type and rows of stars, and at a page or column end after a
+  short line that ends a sentence. An indented quotation, its lines open-ended or three and more in
+  a row none of which ends short, stays one paragraph. A drop capital is read with its word.
+- A hyphen at a line end stays before a capital or a digit, else as the book writes the word
+  elsewhere, else after the Russian particles and prefixes that take one; else it goes.
+- At the top and bottom of a PDF page, two rows deep, what half the pages (or half those of one
+  side) or three pages in a row say is dropped, and so is the number of the page, known from how
+  other pages count. A row in larger type, or further into the page, is a heading and stays.
+- Footnotes (smaller type at the bottom, after a gap) are read after the paragraph that runs over
+  their page. Columns are those with lines side by side, read left first. Chapters are the top
+  level of the outline, as in EPUB; on one page they are cut at the lines that say their titles.
+- The PDF rules are in `lib/src/pdf_*.dart`, a file for each step, `pdf_book.dart` in front.
 - A chapter's title is said once: headings under it that make it, or repeat it whole, are not
   read again.
 - A long book with text in one chapter only is cut into parts.
