@@ -82,6 +82,9 @@ final class SoundSession implements ISoundSession {
   bool get isInterrupted => _isInterrupted;
   bool _isInterrupted = false;
 
+  /// How many interruptions have begun: a request sees by it whether one came while it waited.
+  int _begun = 0;
+
   static Future<AudioSession> _instance() => AudioSession.instance;
 
   static Future<bool> _isPhoneInCall() async =>
@@ -107,6 +110,7 @@ final class SoundSession implements ISoundSession {
     // Android says so when another player has begun: it never tells that the sound is back.
     final forGood = _isAndroid && event.type == AudioInterruptionType.unknown;
     _isInterrupted = event.begin && !forGood;
+    if (_isInterrupted) _begun++;
     _interruptions.add(switch (event) {
       AudioInterruptionEvent(begin: true) when !forGood => SoundInterruption.began,
       AudioInterruptionEvent(begin: false, type: != AudioInterruptionType.unknown) =>
@@ -129,12 +133,17 @@ final class SoundSession implements ISoundSession {
       // later request, even while another app has it.
       await _giveBack(session);
     }
-    if (await _ask(session)) {
+    final begunBefore = _begun;
+    final isGranted = await _ask(session);
+    final hasBegun = _begun != begunBefore;
+    if (isGranted) {
+      // The call is newer than the yes. Its end is told after this answer, also if it is over by now.
+      if (hasBegun) return SoundGrant.later;
       _isInterrupted = false;
       return SoundGrant.granted;
     }
     // iOS tells of the end of a call also to who was refused during it; it may have done so already.
-    if (!_isAndroid && (wasInterrupted || _isInterrupted)) return SoundGrant.later;
+    if (!_isAndroid && (wasInterrupted || hasBegun)) return SoundGrant.later;
     _users.remove(user);
     if (_isAndroid) await _giveBack(session);
     // Another user may have waited for the end that nobody will tell now.
@@ -152,11 +161,12 @@ final class SoundSession implements ISoundSession {
   }
 
   Future<bool> _ask(AudioSession session) async {
+    final (wasInterrupted, begunBefore) = (_isInterrupted, _begun);
     try {
       return await session.setActive(true);
     } on Object catch (error, stackTrace) {
       // iOS fails the request of an app during a call.
-      if (!_isInterrupted) _onError(error, stackTrace);
+      if (!wasInterrupted && _begun == begunBefore) _onError(error, stackTrace);
       return false;
     }
   }
@@ -183,6 +193,8 @@ final class SoundSession implements ISoundSession {
     } on Object catch (error, stackTrace) {
       _onError(error, stackTrace);
     }
+    // Nor of one that began meanwhile.
+    if (_isAndroid) _isInterrupted = false;
   }
 
   static bool get _isAndroid => defaultTargetPlatform == TargetPlatform.android;

@@ -6,50 +6,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// The session of the package, with the events of a device.
-class _FakeAudioSession extends Fake implements AudioSession {
-  // A test may leave them open: nothing waits for them.
-  // ignore: close_sinks
-  final StreamController<AudioInterruptionEvent> interruptions =
-      StreamController<AudioInterruptionEvent>.broadcast();
-  // ignore: close_sinks
-  final StreamController<void> noisy = StreamController<void>.broadcast();
-
-  /// What was asked for, in order: `true`, `false`, or `false, others go on`.
-  final List<String> calls = <String>[];
-  AudioSessionConfiguration? setUp;
-
-  bool granted = true;
-  Exception? failure;
-
-  @override
-  Stream<AudioInterruptionEvent> get interruptionEventStream => interruptions.stream;
-
-  @override
-  Stream<void> get becomingNoisyEventStream => noisy.stream;
-
-  @override
-  Future<void> configure(AudioSessionConfiguration configuration) async => setUp = configuration;
-
-  @override
-  Future<bool> setActive(
-    bool active, {
-    AVAudioSessionSetActiveOptions? avAudioSessionSetActiveOptions,
-    AndroidAudioFocusGainType? androidAudioFocusGainType,
-    AndroidAudioAttributes? androidAudioAttributes,
-    bool? androidWillPauseWhenDucked,
-    AudioSessionConfiguration fallbackConfiguration = const AudioSessionConfiguration.music(),
-  }) async {
-    final others =
-        avAudioSessionSetActiveOptions == AVAudioSessionSetActiveOptions.notifyOthersOnDeactivation;
-    calls.add('$active${others ? ', others go on' : ''}');
-    if (failure case final Exception failure) throw failure;
-    return !active || granted;
-  }
-}
+import '../helpers/fake_audio_session.dart';
 
 void main() {
-  late _FakeAudioSession device;
+  late FakeAudioSession device;
   late SoundSession session;
   late List<Object> errors;
   late List<SoundInterruption> told;
@@ -68,7 +28,7 @@ void main() {
   }
 
   setUp(() {
-    device = _FakeAudioSession();
+    device = FakeAudioSession();
     errors = <Object>[];
     told = <SoundInterruption>[];
     inCall = false;
@@ -171,6 +131,36 @@ void main() {
     inCall = true;
     device.granted = false;
     expect(await session.take(SoundUser.book), SoundGrant.refused);
+  });
+
+  test('on Android is refused in a call that began while it was given back', () async {
+    await open(TargetPlatform.android);
+    await session.take(SoundUser.book);
+    final givingBack = device.givingBack = Completer<void>();
+    final release = session.release(SoundUser.book);
+    await interrupt(AudioInterruptionType.pause, begin: true);
+    givingBack.complete();
+    await release;
+    inCall = true;
+    device.granted = false;
+    expect(session.isInterrupted, isFalse);
+    expect(await session.take(SoundUser.book), SoundGrant.refused);
+  });
+
+  test('on Android is refused in a call while it is being given back', () async {
+    await open(TargetPlatform.android);
+    await session.take(SoundUser.sample);
+    await interrupt(AudioInterruptionType.pause, begin: true);
+    final givingBack = device.givingBack = Completer<void>();
+    final release = session.release(SoundUser.sample);
+    await pumpEventQueue();
+    inCall = true;
+    device.granted = false;
+    final grant = session.take(SoundUser.book);
+    await pumpEventQueue();
+    givingBack.complete();
+    await release;
+    expect(await grant, SoundGrant.refused);
   });
 
   test('on Android is asked for anew when another app has it, as the package would not', () async {
