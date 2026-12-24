@@ -43,6 +43,11 @@ On the Mac, 3 steps took about 0.7 of the work of 5, and 4 threads were no clear
 
 - The short beginning is needed: a whole long sentence misses 2 s even on the Mac.
 - When the engine fails, `generateWithConfig` returns empty samples and does not throw. Check for that.
+- The engine can print the sentence: to stderr, and on Android to the system log. It happens when it works
+  out one of four exact lengths (0.139, 0.348, 5.921 and 95.09 s) and its two roundings of it disagree; the
+  samples are then empty. Only 5.921 s is in reach at the normal speed, an estimated 1 sentence in 20
+  million. No check before the call can tell: the length comes from the model
+  (`offline-tts-supertonic-impl.cc:422` in 2.0.4).
 - `OfflineTts.free()` must be called: ending the isolate does not release the engine's memory.
 - Do not empty the player with `setAudioSources([])`: on macOS it kept and replayed the previous file.
 - macOS slowed the app 5 to 7 times when it worked in the background without playing. Holding
