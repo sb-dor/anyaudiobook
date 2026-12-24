@@ -145,7 +145,10 @@ class _BookAddingScreenState extends State<BookAddingScreen> {
       BookDraft(title: text.title, author: text.author, language: text.language, voice: null),
     );
     final settings = DependenciesScope.of(context).settingsBloc;
+    // Smaller gaps keep both buttons in sight where height is short.
+    final short = MediaQuery.sizeOf(context).height < 700;
     return PageFrame(
+      tight: short,
       closeLabel: localization.cancelButton,
       onClose: saving ? null : _cancel,
       actions: <Widget>[
@@ -177,7 +180,7 @@ class _BookAddingScreenState extends State<BookAddingScreen> {
           defaultVoice: settings.state.data.defaultVoice,
           enabled: !saving,
         ),
-        const SizedBox(height: 24),
+        SizedBox(height: short ? 12 : 24),
         Text(
           localization.bookCheckHint,
           style: TextStyle(fontSize: 15, height: 1.5, color: context.colors.muted),

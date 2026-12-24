@@ -14,6 +14,7 @@ class PageFrame extends StatelessWidget {
     this.closeLabel,
     this.onClose,
     this.centered = false,
+    this.tight = false,
     super.key,
   });
 
@@ -31,6 +32,9 @@ class PageFrame extends StatelessWidget {
 
   /// Whether the content stands in the middle of the height instead of at its top.
   final bool centered;
+
+  /// Whether the actions stand closer to the content and to the bottom, where height is short.
+  final bool tight;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -58,14 +62,14 @@ class PageFrame extends StatelessWidget {
                       SliverFillRemaining(
                         hasScrollBody: false,
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
+                          padding: EdgeInsets.fromLTRB(24, 8, 24, tight ? 16 : 28),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: <Widget>[
                               if (centered) const Spacer(),
                               ...children,
                               const Spacer(),
-                              const SizedBox(height: 24),
+                              SizedBox(height: tight ? 12 : 24),
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 spacing: 12,
