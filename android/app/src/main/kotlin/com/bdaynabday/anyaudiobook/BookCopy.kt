@@ -26,13 +26,9 @@ internal class BookCopy(
 ) {
     private val signal = CancellationSignal()
 
-    @Volatile var cancelled = false
-        private set
-
     @Volatile private var source: InputStream? = null
 
     fun cancel() {
-        cancelled = true
         signal.cancel()
         runCatching { source?.close() }
     }
