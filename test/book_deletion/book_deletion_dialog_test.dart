@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../helpers/fake_book_deletion.dart';
 import '../helpers/fake_library.dart';
+import '../helpers/fonts.dart';
+import '../helpers/in_view.dart';
 import '../helpers/pump_app.dart';
 import '../helpers/sizes.dart';
 
@@ -188,26 +190,41 @@ void main() {
     semantics.dispose();
   });
 
-  for (final size in const [Size(360, 640), Size(466, 678), Size(951, 669), Size(1280, 800)]) {
-    for (final locale in languages) {
-      testWidgets('fits ${size.width}x${size.height} in $locale with large text', (tester) async {
-        final russian = locale.languageCode == 'ru';
-        setLargeText(tester, size, locale);
-        repository
-          ..notes = 5
-          ..savedPlaces = 1
-          ..deleteFailure = Exception('full');
+  group('with a title of 200 characters', () {
+    final title = ('Donaudampfschifffahrtsgesellschaftskapitän and the very long way home, ' * 3)
+        .substring(0, 200);
 
-        await ask(
-          tester,
-          title:
-              'Donaudampfschifffahrtsgesellschaftskapitän and the very long way home, told in '
-              'more words than a title should ever have',
-        );
-        await tap(tester, find.text(russian ? 'Удалить' : 'Delete'));
+    setUpAll(loadAppFonts);
 
-        expect(find.byType(AlertDialog), findsOneWidget);
-      });
+    for (final size in const [Size(360, 640), Size(390, 844), Size(466, 678), Size(844, 390)]) {
+      for (final scale in const [1.0, 1.5]) {
+        for (final locale in languages) {
+          testWidgets('what goes and why it failed stay in sight at ${size.width}x${size.height}, '
+              'text $scale, $locale', (tester) async {
+            final russian = locale.languageCode == 'ru';
+            setLargeText(tester, size, locale);
+            tester.platformDispatcher.textScaleFactorTestValue = scale;
+            repository
+              ..notes = 5
+              ..savedPlaces = 1
+              ..deleteFailure = Exception('full');
+            await ask(tester, title: title);
+            final notes = find.textContaining(russian ? '5 заметок' : '5 notes');
+
+            expectInView(tester, notes);
+            // As the user has it: nothing is scrolled for them.
+            await tester.tap(find.text(russian ? 'Удалить' : 'Delete'));
+            await settle(tester);
+
+            expectInView(tester, notes);
+            expectInView(
+              tester,
+              find.textContaining(russian ? 'Книга не удалена' : 'The book was not deleted'),
+            );
+            expectInView(tester, find.text(russian ? 'Удалить' : 'Delete'));
+          });
+        }
+      }
     }
-  }
+  });
 }

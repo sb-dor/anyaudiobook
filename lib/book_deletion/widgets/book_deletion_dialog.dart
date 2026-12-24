@@ -29,20 +29,35 @@ class BookDeletionDialog extends StatelessWidget {
       return PopScope(
         canPop: !busy,
         child: AlertDialog(
-          title: Text(localization.bookDeleteQuestion(title)),
-          scrollable: true,
+          // A title may be 200 characters: what goes with the book, and why it could not be
+          // deleted, stay in sight under it.
+          title: Text(
+            localization.bookDeleteQuestion(title),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 12,
             children: <Widget>[
-              if (losses != null) ...<Widget>[
-                Text(_lossesText(context, losses)),
-                Text(
-                  localization.bookDeleteFileKept,
-                  style: TextStyle(color: context.colors.muted),
+              if (losses != null)
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 12,
+                      children: <Widget>[
+                        Text(_lossesText(context, losses)),
+                        Text(
+                          localization.bookDeleteFileKept,
+                          style: TextStyle(color: context.colors.muted),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              ],
+              // Outside what scrolls, by the buttons.
               if (data.error != null)
                 Semantics(
                   liveRegion: true,
