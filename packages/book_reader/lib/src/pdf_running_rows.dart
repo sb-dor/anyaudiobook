@@ -19,6 +19,7 @@ final RegExp _numberAlone = RegExp(
 final RegExp _numberSetOff = RegExp(r'^(\d{1,4})\s*[|·•—–/]|[|·•—–/]\s*(\d{1,4})$');
 final RegExp _numberFirst = RegExp(r'^(\d{1,4})\s+\p{L}', unicode: true);
 final RegExp _numberLast = RegExp(r'\s(\d{1,4})$');
+final RegExp _numberInside = RegExp(r'^(\D*)(\d{1,4})(\D*)$');
 
 /// "Page 3", "стр. 3", with the count of pages or without, and "3 of 240".
 final RegExp _labelled = RegExp(
@@ -29,9 +30,9 @@ final RegExp _labelled = RegExp(
 /// "The Title 3 of 240": the first number is the page's.
 final RegExp _countLast = RegExp(r'\s(\d{1,4})\s*(?:of|из)\s*\d{1,4}$');
 
-/// How a number stands in a row: where only a page number does; first, before words; or last,
-/// where it may be part of a heading ("Letter 1").
-enum _Stands { alone, first, last }
+/// How a number stands in a row: where only a page number does; first, before words; last, where
+/// it may be part of a heading ("Letter 1"); or inside, at the foot.
+enum _Stands { alone, first, last, inside }
 
 /// A page number as a row carries it: how far it is from the page it is on.
 typedef _Number = ({bool roman, int offset, _Stands stands, String rest});
@@ -41,7 +42,10 @@ final class _EdgeRow {
   _EdgeRow(this.page, this.pieces, {required this.top, required this.depth})
     : text = pieces.map((p) => p.text).join(' ').trim().replaceAll(_spaces, ' ').toLowerCase(),
       middle = pieces.first.middle,
-      height = pieces.map((p) => p.height).reduce((a, b) => a > b ? a : b);
+      size = pieces
+          .map((p) => p.size)
+          .nonNulls
+          .fold<double?>(null, (most, size) => most == null || size > most ? size : most);
 
   final int page;
   final List<PdfLine> pieces;
@@ -49,7 +53,9 @@ final class _EdgeRow {
   final int depth;
   final String text;
   final double middle;
-  final double height;
+  final double? size;
+
+  double get bottom => pieces.map((p) => p.top + p.height).reduce((a, b) => a > b ? a : b);
 
   late final _Number? number = _numberOf();
 
@@ -74,6 +80,9 @@ final class _EdgeRow {
       return of(match[1]!, _Stands.first, text.substring(match[1]!.length));
     }
     if (_numberLast.firstMatch(text) case final match?) return of(match[1]!, _Stands.last);
+    if (_numberInside.firstMatch(text) case final match? when !top) {
+      return of(match[2]!, _Stands.inside, '${match[1]}#${match[3]}');
+    }
     return null;
   }
 }
@@ -110,21 +119,38 @@ void dropRunningRows(List<PdfPageLines> pages, List<List<List<PdfLine>>> rows, d
   }
 
   // The pages that begin in the middle of a sentence: what stands at their top is no heading.
+  // A sentence goes on from a full line; a signature ends without a stop too.
+  var widest = 0.0;
+  for (final page in rows) {
+    for (final row in page) {
+      final width = row.last.right - row.first.left;
+      if (width > widest) widest = width;
+    }
+  }
   final continued = <int>{};
-  String? before;
+  var goesOn = false;
   for (var page = 0; page < pages.length; page++) {
-    if (before != null && !_sentenceEnd.hasMatch(before)) continued.add(page);
-    final text = rows[page].lastWhere(
+    if (goesOn) continued.add(page);
+    final last = rows[page].lastWhere(
       (pieces) => _EdgeRow(page, pieces, top: false, depth: 0).number == null,
       orElse: () => const <PdfLine>[],
     );
-    before = text.isEmpty ? null : text.map((piece) => piece.text.trim()).join(' ');
+    goesOn =
+        last.isNotEmpty &&
+        last.last.right - last.first.left >= widest * 0.7 &&
+        !_sentenceEnd.hasMatch(last.last.text.trim());
   }
 
-  bool isLarge(_EdgeRow row) => row.height > body * 1.3;
+  bool isLarge(_EdgeRow row) => (row.size ?? 0) > body * 1.3;
+  // The space under a row at the top.
+  double gap(_EdgeRow row) {
+    final under = rows[row.page].elementAtOrNull(row.depth + 1);
+    return under == null ? 0 : under.first.top - row.bottom;
+  }
+
   final running = <_EdgeRow>{
     ..._repeated(found.where((row) => !isLarge(row)), textPages, body),
-    ..._numbered(found.where((row) => !isLarge(row)).toList(), textPages, continued, body),
+    ..._numbered(found.where((row) => !isLarge(row)).toList(), textPages, continued, body, gap),
   };
 
   // From the edge inwards, as far as rows run.
@@ -154,10 +180,10 @@ Iterable<_EdgeRow> _repeated(Iterable<_EdgeRow> found, List<int> textPages, doub
     final pages = <int>{for (final row in group) row.page};
     if (pages.length < 2 || (!_onHalf(pages, textPages) && !_inARow(pages))) continue;
     final middle = median(<double>[for (final row in group) row.middle]);
-    final height = median(<double>[for (final row in group) row.height]);
+    final size = _middleSize(group);
     for (final row in group) {
       final inwards = row.top ? row.middle - middle : middle - row.middle;
-      if (row.height <= height * 1.2 && inwards <= body * 0.6) yield row;
+      if (!_isLarger(row.size, size) && inwards <= body * 0.6) yield row;
     }
   }
 }
@@ -175,6 +201,7 @@ Iterable<_EdgeRow> _numbered(
   List<int> textPages,
   Set<int> continued,
   double body,
+  double Function(_EdgeRow) gap,
 ) {
   // At the foot, a number before words that no other page has is that of a note.
   final feet = <String, Set<int>>{};
@@ -202,7 +229,7 @@ Iterable<_EdgeRow> _numbered(
     for (final row in found)
       if (isSure(row) && isKnown(row.number!)) row,
   ];
-  if (sure.isEmpty) return _alwaysWithWords(found, textPages, continued, body);
+  if (sure.isEmpty) return _alwaysWithWords(found, textPages, continued, body, gap);
 
   // A number after words counts only where the sure ones stand.
   final beside = <_EdgeRow>[];
@@ -210,11 +237,11 @@ Iterable<_EdgeRow> _numbered(
     final places = sure.where((row) => row.top == top).toList();
     if (places.isEmpty) continue;
     final middle = median(<double>[for (final row in places) row.middle]);
-    final height = median(<double>[for (final row in places) row.height]);
+    final size = _middleSize(places);
     for (final row in found) {
       if (row.number case final number?
           when number.stands == _Stands.last && row.top == top && isKnown(number)) {
-        if ((row.middle - middle).abs() <= body * 0.6 && row.height <= height * 1.2) {
+        if ((row.middle - middle).abs() <= body * 0.6 && !_isLarger(row.size, size)) {
           beside.add(row);
         }
       }
@@ -223,35 +250,51 @@ Iterable<_EdgeRow> _numbered(
   return <_EdgeRow>[...sure, ...beside];
 }
 
-/// The numbers of a book that has none but after words: they agree on half the pages, stand in one
-/// place at one size, and at least once between the halves of a sentence, where no heading does.
+/// The numbers of a book that has none but with words: they agree on half the pages and stand in
+/// one place at one size. A heading is kept when in doubt: a row at the top is no larger than the
+/// text, has no wider a space under it than the others, and one at least stands between the halves
+/// of a sentence, where no heading does. Inside a foot the words are the same too.
 Iterable<_EdgeRow> _alwaysWithWords(
   List<_EdgeRow> found,
   List<int> textPages,
   Set<int> continued,
   double body,
+  double Function(_EdgeRow) gap,
 ) sync* {
-  final groups = <(bool, int), List<_EdgeRow>>{};
+  final groups = <(bool, int, String), List<_EdgeRow>>{};
   for (final row in found) {
-    if (row.number case final number? when number.stands == _Stands.last) {
-      (groups[(row.top, number.offset)] ??= <_EdgeRow>[]).add(row);
+    final number = row.number;
+    if (number == null) continue;
+    if (number.stands == _Stands.last || number.stands == _Stands.inside) {
+      // After words, those may differ: the titles of the chapters.
+      final words = number.stands == _Stands.inside ? number.rest : '';
+      (groups[(row.top, number.offset, words)] ??= <_EdgeRow>[]).add(row);
     }
   }
   for (final group in groups.values) {
     final middle = median(<double>[for (final row in group) row.middle]);
-    final height = median(<double>[for (final row in group) row.height]);
+    final size = _middleSize(group);
+    final space = median(<double>[for (final row in group) gap(row)]);
     final alike = <_EdgeRow>[
       for (final row in group)
         if ((row.middle - middle).abs() <= body * 0.6 &&
-            row.height <= height * 1.2 &&
-            row.height * 1.2 >= height)
+            !_isLarger(row.size, size) &&
+            !_isLarger(size, row.size) &&
+            (!row.top || ((row.size ?? 0) <= body * 1.1 && gap(row) <= space + body)))
           row,
     ];
     final pages = <int>{for (final row in alike) row.page};
-    if (pages.length >= 2 && _onHalf(pages, textPages) && pages.any(continued.contains)) {
-      yield* alike;
-    }
+    if (pages.length < 2 || !_onHalf(pages, textPages)) continue;
+    if (!group.first.top || pages.any(continued.contains)) yield* alike;
   }
+}
+
+/// Whether type of [size] is larger than type of [than], as far as both are known.
+bool _isLarger(double? size, double? than) => size != null && than != null && size > than * 1.2;
+
+double? _middleSize(List<_EdgeRow> rows) {
+  final sizes = <double>[for (final row in rows) ?row.size];
+  return sizes.isEmpty ? null : median(sizes);
 }
 
 int _romanValue(String roman) {

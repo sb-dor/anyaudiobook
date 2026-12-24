@@ -52,7 +52,7 @@ void main() {
       final text = textOfPages([
         for (var i = 0; i < 10; i++)
           pageOf([
-            if (i == 0) line('THE SEA', 70, width: 60, height: 7) else head('THE SEA'),
+            if (i == 0) line('THE SEA', 70, width: 60, height: 7, size: 9) else head('THE SEA'),
             ...prose(i),
           ]),
       ]);
@@ -118,12 +118,75 @@ void main() {
       expect('Ferry'.allMatches(text), hasLength(6));
     });
 
+    test('drops the title of a chapter and its number, with low letters and without', () {
+      // "The Storm" is lower ink than "The Long Way Going" in the same type.
+      const titles = [('The Storm', 6.0), ('The Long Way Going', 7.8), ('Весна', 5.2)];
+      final text = textOfPages([
+        for (var i = 0; i < 12; i++)
+          pageOf([
+            if (i % 4 == 0)
+              heading(titles[i ~/ 4].$1)
+            else
+              line(
+                '${titles[i ~/ 4].$1} ${i + 1}',
+                28.9,
+                width: 90,
+                height: titles[i ~/ 4].$2,
+                size: 9,
+              ),
+            ...prose(i),
+          ]),
+      ]);
+      for (final (title, _) in titles) {
+        expect(title.allMatches(text), hasLength(1));
+      }
+    });
+
+    for (final word in ['Letter', 'Письмо']) {
+      test('keeps headings "$word 1" on pages whose letters are signed without a stop', () {
+        final text = textOfPages([
+          for (var i = 0; i < 6; i++)
+            pageOf([
+              line('$word ${i + 1}', 62, width: 50, height: 8),
+              ...prose(i, end: '.'),
+              line('Your Anna', 250, left: 260, width: 60),
+            ]),
+        ]);
+        expect(word.allMatches(text), hasLength(6));
+      });
+    }
+
+    test('keeps a heading larger than the text though the page before ends in its sentence', () {
+      final text = textOfPages([
+        for (var i = 0; i < 6; i++)
+          pageOf([line('Letter ${i + 1}', 62, width: 60, height: 9, size: 13), ...prose(i)]),
+      ]);
+      expect('Letter'.allMatches(text), hasLength(6));
+    });
+
+    test('drops a number in the middle of a foot whose rest is that of the other pages', () {
+      final text = textOfPages([
+        for (var i = 0; i < 6; i++)
+          pageOf([
+            ...prose(i),
+            line('Page ${i + 3} | The Green Door', 504, left: 100, width: 140, height: 8),
+          ]),
+      ]);
+      expect(text, isNot(contains('Green')));
+    });
+
     test('keeps a footnote whose number is that of its page', () {
       final text = textOfPages([
         for (var i = 0; i < 6; i++)
           pageOf([
             ...prose(i),
-            line('${i + 1} See what was said of this before.', 470, width: 180, height: 7.3),
+            line(
+              '${i + 1} See what was said of this before.',
+              470,
+              width: 180,
+              height: 7.3,
+              size: 8,
+            ),
             folio('${i + 1}'),
           ]),
       ]);

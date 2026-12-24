@@ -28,14 +28,14 @@ PdfPageLines pageOf(List<PdfLine> lines) => PdfPageLines(width: 360, height: 540
 
 /// A running head, in small capitals at the top of a page.
 PdfLine head(String text, {double left = margin, double width = 100}) =>
-    line(text, 28.9, left: left, width: width, height: 6.2);
+    line(text, 28.9, left: left, width: width, height: 6.2, size: 9);
 
 /// A page number at the foot of a page.
 PdfLine folio(String text) => line(text, 504, left: 178, width: 6, height: 6.1);
 
 /// A heading in large type, centred.
 PdfLine heading(String text, {double top = 80}) =>
-    line(text, top, left: 110, width: 140, height: 15);
+    line(text, top, left: 110, width: 140, height: 15, size: 20);
 
 /// A full page of its own words, none like those of another page. [end] closes its last line.
 List<PdfLine> prose(int page, {double top = 150, String end = ''}) => <PdfLine>[
