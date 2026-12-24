@@ -12,6 +12,7 @@ import 'package:collection/collection.dart';
 import 'package:crypto/crypto.dart';
 import 'package:database/database.dart';
 import 'package:drift/drift.dart';
+import 'package:meta/meta.dart';
 
 /// Turns a chosen file into a book of the library.
 abstract interface class IBookAddingRepository {
@@ -54,8 +55,16 @@ typedef BookParser = BookText Function(
   required String fileName,
 });
 
+/// Puts a PDF's pages together, as [pdfBook] does. A top-level or static function: it runs on
+/// another isolate.
+typedef PdfParser = BookText Function(
+  List<PdfPageLines> pages,
+  List<PdfOutlineEntry> outline, {
+  required String fileName,
+});
+
 /// How many sentences are handed to the database at a time.
-const int _sentenceBatch = 1000;
+const int _sentenceBatch = 250;
 
 /// [IBookAddingRepository] over the app's database. The work that takes long (hashing, telling the
 /// kind, reading the text) runs on other isolates.
@@ -64,11 +73,13 @@ final class BookAddingRepositoryImpl implements IBookAddingRepository {
     required this._database,
     required this._pdfTextSource,
     this._parse = readBook,
+    this._parsePdf = pdfBook,
   });
 
   final AppDatabase _database;
   final IPdfTextSource _pdfTextSource;
   final BookParser _parse;
+  final PdfParser _parsePdf;
 
   @override
   Stream<BookAddingProgress> prepare(String path, {required String fileName}) {
@@ -77,12 +88,8 @@ final class BookAddingRepositoryImpl implements IBookAddingRepository {
     StreamSubscription<Object?>? running;
 
     /// The one result of [job] on a new isolate. A cancelled job never completes.
-    Future<T> inIsolate<T>(Stream<T> Function() job) {
-      final result = Completer<T>();
-      running = isolateStream(job)
-          .listen(result.complete, onError: result.completeError, cancelOnError: true);
-      return result.future;
-    }
+    Future<T> inIsolate<T>(Stream<T> Function() job) =>
+        onlyResult(isolateStream(job), (subscription) => running = subscription);
 
     Future<void> read() async {
       controller.add(const BookAddingReading(done: 0, total: null));
@@ -103,8 +110,9 @@ final class BookAddingRepositoryImpl implements IBookAddingRepository {
           isCancelled: () => cancelled,
         );
         if (cancelled) return;
-        text = await Isolate.run(_pdfJob(content, fileName));
-        if (cancelled) return;
+        // The pages are read from the path again: they must be of the file that was hashed.
+        if (_stamp(path) != source.stamp) throw const BookProblemException(BookProblem.damaged);
+        text = await inIsolate(_pdfJob(_parsePdf, content, fileName));
       }
       controller.add(
         BookAddingReady(PreparedBook(text: text, sourceHash: source.hash, format: source.format)),
@@ -212,6 +220,37 @@ final class BookAddingRepositoryImpl implements IBookAddingRepository {
   }
 }
 
+/// The one value of [job], the stream of an isolate; [listening] is given the subscription, to
+/// cancel it with. Fails when the isolate ends with nothing, and never completes once cancelled.
+@visibleForTesting
+Future<T> onlyResult<T>(
+  Stream<T> job,
+  void Function(StreamSubscription<T> subscription) listening,
+) {
+  final result = Completer<T>();
+  listening(
+    job.listen(
+      (value) {
+        if (!result.isCompleted) result.complete(value);
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        if (result.isCompleted) return;
+        result.completeError(
+          // The text of a RemoteError is that of an error nothing caught: it may quote the book.
+          error is RemoteError ? const BookReadingException('RemoteError') : error,
+          stackTrace,
+        );
+      },
+      onDone: () {
+        if (result.isCompleted) return;
+        result.completeError(const BookReadingException('isolate ended'), StackTrace.current);
+      },
+      cancelOnError: true,
+    ),
+  );
+  return result.future;
+}
+
 /// The rows of the text, numbered through the whole book.
 Iterable<SentencesCompanion> _sentences(int bookId, List<ChapterText> chapters) sync* {
   var position = 0;
@@ -238,19 +277,30 @@ String _extension(String fileName) => switch (fileName.lastIndexOf('.')) {
 };
 
 /// What the first look at a file tells. The bytes of a PDF are not kept: it is read from its path.
-typedef _Source = ({String hash, BookFormat format, TransferableTypedData? bytes});
+typedef _Source = ({String hash, BookFormat format, TransferableTypedData? bytes, _Stamp stamp});
+
+/// What tells that a file has been changed; a file that is gone has a size of -1.
+typedef _Stamp = ({int size, DateTime modified});
+
+_Stamp _stamp(String path) {
+  final stat = FileStat.statSync(path);
+  return (size: stat.size, modified: stat.modified);
+}
 
 // The jobs are made by top-level functions, so that their closures capture their arguments and
 // nothing else.
 
 Stream<_Source> Function() _sourceJob(String path, String extension) => () async* {
   try {
+    // Taken before the bytes: a change from here on shows.
+    final stamp = _stamp(path);
     final bytes = await File(path).readAsBytes();
     final format = bookFormat(bytes, extension);
     yield (
       hash: sha256.convert(bytes).toString(),
       format: format,
       bytes: format == BookFormat.pdf ? null : TransferableTypedData.fromList(<Uint8List>[bytes]),
+      stamp: stamp,
     );
   } on Object catch (error, stackTrace) {
     Error.throwWithStackTrace(_withoutContent(error), stackTrace);
@@ -270,13 +320,14 @@ Stream<BookText> Function() _textJob(
   }
 };
 
-BookText Function() _pdfJob(PdfContent content, String fileName) => () {
-  try {
-    return pdfBook(content.pages, content.outline, fileName: fileName);
-  } on Object catch (error, stackTrace) {
-    Error.throwWithStackTrace(_withoutContent(error), stackTrace);
-  }
-};
+Stream<BookText> Function() _pdfJob(PdfParser parse, PdfContent content, String fileName) =>
+    () async* {
+      try {
+        yield parse(content.pages, content.outline, fileName: fileName);
+      } on Object catch (error, stackTrace) {
+        Error.throwWithStackTrace(_withoutContent(error), stackTrace);
+      }
+    };
 
 /// [error] as it may leave the reading: nothing in it from the file or about its path.
 Exception _withoutContent(Object error) => switch (error) {

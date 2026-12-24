@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:anyaudiobook/_core/isolate/isolate_stream.dart';
 import 'package:anyaudiobook/book_adding/data/book_adding_repository.dart';
 import 'package:anyaudiobook/book_adding/data/pdf_text_source.dart';
 import 'package:anyaudiobook/book_adding/models/book_adding_progress.dart';
@@ -51,6 +53,56 @@ PreparedBook prepared(BookText text, {String hash = 'hash'}) =>
 BookText spinningRead(Uint8List bytes, BookFormat format, {required String fileName}) {
   IsolateNameServer.lookupPortByName('spinning_read')!.send(Isolate.current.controlPort);
   while (true) {}
+}
+
+/// Ends its isolate with nothing said.
+BookText exitingRead(Uint8List bytes, BookFormat format, {required String fileName}) =>
+    Isolate.exit();
+
+/// A job whose isolate dies of an error nothing catches, which quotes the book.
+Stream<int> uncaughtJob() async* {
+  Timer.run(() => throw StateError('It was a quiet day.'));
+  await Completer<void>().future;
+}
+
+/// As [spinningRead], for the pages of a PDF.
+BookText spinningPdf(
+  List<PdfPageLines> pages,
+  List<PdfOutlineEntry> outline, {
+  required String fileName,
+}) {
+  IsolateNameServer.lookupPortByName('spinning_read')!.send(Isolate.current.controlPort);
+  while (true) {}
+}
+
+/// Changes the file while it is being read.
+class ChangingPdfTextSource extends FakePdfTextSource {
+  ChangingPdfTextSource(this.change);
+
+  final void Function(File file) change;
+
+  @override
+  Future<PdfContent> read(
+    String path, {
+    void Function(int page, int pages)? onPage,
+    bool Function()? isCancelled,
+  }) {
+    change(File(path));
+    return super.read(path, onPage: onPage, isCancelled: isCancelled);
+  }
+}
+
+/// The most rows of sentences handed over at once.
+class BatchSizes extends QueryInterceptor {
+  int largest = 0;
+
+  @override
+  Future<void> runBatched(QueryExecutor executor, BatchedStatements statements) {
+    if (statements.statements.any((sql) => sql.contains('"sentences"'))) {
+      largest = math.max(largest, statements.arguments.length);
+    }
+    return executor.runBatched(statements);
+  }
 }
 
 /// A reader with a fault whose message quotes the book.
@@ -123,14 +175,14 @@ void main() {
   BookAddingRepositoryImpl repositoryWith({
     IPdfTextSource? pdf,
     BookParser parse = readBook,
+    PdfParser parsePdf = pdfBook,
     AppDatabase? on,
   }) => BookAddingRepositoryImpl(
     database: on ?? database,
     pdfTextSource: pdf ?? FakePdfTextSource(),
     parse: parse,
+    parsePdf: parsePdf,
   );
-
-  setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
 
   setUp(() async {
     directory = await Directory.systemTemp.createTemp('book_adding');
@@ -142,6 +194,14 @@ void main() {
     await database.close();
     await directory.delete(recursive: true);
   });
+
+  /// Puts [next] in the place of the database in memory.
+  Future<void> open(AppDatabase Function() next) async {
+    // Closed first: drift counts the open ones.
+    await database.close();
+    database = next();
+    repository = repositoryWith();
+  }
 
   Future<String> file(String name, String content) async {
     final file = File('${directory.path}/$name');
@@ -270,15 +330,15 @@ void main() {
       );
     });
 
-    test('cancelling ends the isolate that reads the text', () async {
+    /// Cancels the reading of [name] once [reader] is at work, and waits for its isolate to end.
+    Future<void> cancelEnds(BookAddingRepositoryImpl reader, String name, String content) async {
       final told = ReceivePort();
       addTearDown(told.close);
       IsolateNameServer.registerPortWithName(told.sendPort, 'spinning_read');
       addTearDown(() => IsolateNameServer.removePortNameMapping('spinning_read'));
-      repository = repositoryWith(parse: spinningRead);
-      final path = await file('story.txt', twoChapters);
+      final path = await file(name, content);
 
-      final subscription = repository.prepare(path, fileName: 'story.txt').listen((_) {});
+      final subscription = reader.prepare(path, fileName: name).listen((_) {});
       final isolate = Isolate(await told.first as SendPort);
       final exit = ReceivePort();
       addTearDown(exit.close);
@@ -287,7 +347,60 @@ void main() {
 
       // Completes only when the isolate is gone; otherwise the test times out.
       await exit.first;
+    }
+
+    test('cancelling ends the isolate that reads the text', () async {
+      await cancelEnds(repositoryWith(parse: spinningRead), 'story.txt', twoChapters);
     });
+
+    test('cancelling ends the isolate that puts a PDF together', () async {
+      await cancelEnds(repositoryWith(parsePdf: spinningPdf), 'paper.pdf', '%PDF-1.7 not really');
+    });
+
+    test('a reading that ends with nothing is a fault, not a wait', () async {
+      repository = repositoryWith(parse: exitingRead);
+      final path = await file('story.txt', twoChapters);
+
+      await expectLater(
+        repository.prepare(path, fileName: 'story.txt'),
+        emitsInOrder(<Object>[
+          isA<BookAddingReading>(),
+          emitsError(
+            isA<BookReadingException>().having((e) => e.errorType, 'type', 'isolate ended'),
+          ),
+          emitsDone,
+        ]),
+      );
+    });
+
+    // Not through a parser: it cannot wait for the error of a later turn before it returns.
+    test('an error nothing caught in an isolate carries nothing of the book', () async {
+      await expectLater(
+        onlyResult(isolateStream(uncaughtJob), (_) {}),
+        throwsA(isA<BookReadingException>().having((e) => e.errorType, 'type', 'RemoteError')),
+      );
+    });
+
+    final changes = <String, void Function(File file)>{
+      'grew': (file) => file.writeAsStringSync(' more', mode: FileMode.append),
+      'was written again at the same size': (file) => file.setLastModifiedSync(DateTime.utc(2020)),
+      'was removed': (file) => file.deleteSync(),
+    };
+    for (final MapEntry(key: what, value: change) in changes.entries) {
+      test('a PDF that $what after it was hashed is not taken', () async {
+        repository = repositoryWith(pdf: ChangingPdfTextSource(change));
+        final path = await file('paper.pdf', '%PDF-1.7 not really');
+
+        await expectLater(
+          repository.prepare(path, fileName: 'paper.pdf'),
+          emitsThrough(
+            emitsError(
+              isA<BookProblemException>().having((e) => e.problem, 'problem', BookProblem.damaged),
+            ),
+          ),
+        );
+      });
+    }
 
     test('cancelling stops the pages of a PDF', () async {
       final hold = Completer<void>();
@@ -376,16 +489,11 @@ void main() {
     });
 
     test('a commit that fails leaves nothing of the book', () async {
-      final full = AppDatabase(NativeDatabase.memory().interceptWith(NoCommit()));
-      addTearDown(full.close);
+      await open(() => AppDatabase(NativeDatabase.memory().interceptWith(NoCommit())));
 
-      await expectLater(
-        save(prepared(longBook(10)), by: repositoryWith(on: full)),
-        throwsA(isA<DatabaseException>()),
-      );
+      await expectLater(save(prepared(longBook(10))), throwsA(isA<DatabaseException>()));
 
-      expect(await full.select(full.books).get(), isEmpty);
-      expect(await full.select(full.sentences).get(), isEmpty);
+      expect(await everything(), isEmpty);
     });
 
     test('the same book saved twice at once is one book', () async {
@@ -398,19 +506,35 @@ void main() {
       expect(await database.select(database.sentences).get(), hasLength(3000));
     });
 
-    test('a book of 20,000 sentences is saved in the background', () async {
-      final background = AppDatabase(
-        NativeDatabase.createBackgroundConnection(File('${directory.path}/books.sqlite')),
+    test('the rows of a long book are handed over a few hundred at a time', () async {
+      final sizes = BatchSizes();
+      await open(() => AppDatabase(NativeDatabase.memory().interceptWith(sizes)));
+
+      await save(prepared(longBook(1000)));
+
+      expect(sizes.largest, 250);
+    });
+
+    test('timers run while a book of 20,000 sentences is saved', () async {
+      await open(
+        () => AppDatabase(
+          NativeDatabase.createBackgroundConnection(File('${directory.path}/books.sqlite')),
+        ),
       );
-      addTearDown(background.close);
       // Opening is not part of the measure.
-      await background.select(background.books).get();
+      await database.select(database.books).get();
+      var ticks = 0;
+      final timer = Timer.periodic(const Duration(milliseconds: 1), (_) => ticks++);
+      addTearDown(timer.cancel);
       final watch = Stopwatch()..start();
 
-      await save(prepared(longBook(20000)), by: repositoryWith(on: background));
+      await save(prepared(longBook(20000)));
 
-      printOnFailure('saved in ${watch.elapsedMilliseconds} ms');
-      expect(await background.select(background.sentences).get(), hasLength(20000));
+      timer.cancel();
+      printOnFailure('saved in ${watch.elapsedMilliseconds} ms with $ticks ticks');
+      // A statement run on this isolate lets no timer in until the whole save is over.
+      expect(ticks, greaterThan(5));
+      expect(await database.select(database.sentences).get(), hasLength(20000));
     });
   });
 }
