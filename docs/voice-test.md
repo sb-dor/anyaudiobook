@@ -1,0 +1,41 @@
+# The voice test
+
+Can a phone make speech faster than it is heard? The goals are under "Proof that it works" in
+[the design](superpowers/specs/2026-12-24-audiobook-v1-design.md).
+
+**Not decided yet.** No real phone has been measured. A simulator and an emulator run on the Mac's
+processor, so they show that the parts work together, not how fast a phone is. Still open: an iPhone and
+a mid-range Android phone, 10 minutes each with the screen off, and the owner's choice of voices and names.
+
+## Results, 24 December 2026
+
+Supertonic 3 int8, sherpa_onnx 2.0.4, voice 0, 5 steps, 2 threads, English and Russian in turn. "Work" is
+seconds of work for one second of sound: the average over sentences.
+
+| | Goal, on a phone | Mac (M3 Pro) | iPhone Duo simulator, iOS 27.3 | Android 13 emulator, 4 cores, 2 GB |
+|---|---|---|---|---|
+| Build | release | release | debug | release |
+| Work, en / ru | 0.4 at most | 0.15 / 0.14 | 0.19 / 0.18 | 0.40 / 0.31 |
+| Work, slowest sentence | | 0.17 | 0.35 | 0.72 |
+| First sound, short beginning, en / ru | 2 s at most | 0.5 / 0.7 s | 0.5 / 1.0 s | 1.7 / 1.3 s |
+| First sound, whole long sentence, en / ru | | 2.1 / 2.2 s | 2.5 / 2.3 s | 6.6 / 3.8 s |
+| Ran out of sound | 0 | 0 | 0 | 0 |
+| Played | 10 min | 2 min | 3 min | 3 min |
+| Screen off | all of it | no | most of it | nearly all of it |
+| Peak memory of the app | | 509 MB | 777 MB (debug) | 405 MB |
+
+The emulator was still busy starting up during the first sentences, and drew its screen on the processor.
+Its later sentences were faster.
+
+On the Mac, 3 steps took about 0.7 of the work of 5, and 4 threads were no clear gain over 2.
+
+## What the app must respect
+
+- The short beginning is needed: a whole long sentence misses 2 s even on the Mac.
+- When the engine fails, `generateWithConfig` returns empty samples and does not throw. Check for that.
+- `OfflineTts.free()` must be called: ending the isolate does not release the engine's memory.
+- Do not empty the player with `setAudioSources([])`: on macOS it kept and replayed the previous file.
+- macOS slowed the app 5 to 7 times when it worked in the background without playing. Holding
+  `ProcessInfo.beginActivity` while sentences are made ended that.
+- On the 2 GB emulator Android closed another app to free memory while ours played. Phones with 2 to 3 GB
+  are at risk of losing ours too.
