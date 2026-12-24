@@ -16,13 +16,30 @@ const String _openersOrClosers = '“‘«‹';
 /// What may stand between a stop and the first letter of the next sentence.
 const String _beforeFirstLetter = ' —–―-"\'«»‹›„“”‚‘’([{¿¡<「『（【《〈';
 
-const String _dashes = '—–―-';
+/// The dashes that may follow a stop with no space between. A hyphen written onto a stop joins a
+/// compound: "U.S.-Soviet", "Ж.-Ж. Руссо".
+const String _dashes = '—–―';
 
 /// Abbreviations that another word always follows, so their period ends nothing. Lower case.
 const Set<String> _neverLast = <String>{
   'mr', 'mrs', 'ms', 'mx', 'dr', 'prof', 'rev', 'fr', 'st', 'mt', 'sgt', 'capt', 'lt', 'col', //
-  'gen', 'maj', 'gov', 'sen', 'hon', 'messrs', 'mme', 'mlle', 'vs', 'v', 'cf', 'viz', 'e.g', 'i.e',
-  'ул', 'св', 'им', 'проф', 'см', 'ср', 'напр', 'наб', 'пл', 'пер', 'просп', 'тов', 'акад', 'доц',
+  'gen',
+  'maj',
+  'gov',
+  'sen',
+  'hon',
+  'messrs',
+  'mme',
+  'mlle',
+  'jr',
+  'sr',
+  'vs',
+  'v',
+  'cf',
+  'viz',
+  'e.g',
+  'i.e',
+  'ул', 'св', 'проф', 'ср', 'напр', 'наб', 'пл', 'пер', 'просп', 'тов', 'акад', 'доц',
   'ген', 'кн', 'англ', 'лат', 'фр', 'т.е', 'т.к', 'т.н', 'т.о',
 };
 
@@ -35,7 +52,22 @@ const Set<String> _beforeNumbers = <String>{
 
 /// Russian words for a town or a river, which a name follows ("г. Москва") unless they close a
 /// number ("в 1887 г.", "100 р.") that no other number follows ("5 р. 50 коп.").
-const Set<String> _beforePlaceNames = <String>{'г', 'гор', 'пос', 'дер', 'р'};
+const Set<String> _beforePlaceNames = <String>{'г', 'пос', 'дер', 'р'};
+
+/// The second words of "т. е.", "т. к.", "т. н." and "т. о.".
+const Set<String> _afterT = <String>{'е', 'к', 'н', 'о'};
+
+/// "Junior" and "senior" after a surname; after a number "мл." is millilitres.
+const Set<String> _afterNames = <String>{'мл', 'ст'};
+
+/// Russian numbers written out, which make "см." centimetres and not "see".
+final RegExp _numberWord = RegExp(
+  '^(одн(а|о|ой|ого)|один|две?|двух|три|тр[её]х|четыр(е|[её]х)|пят[ьи]|шест[ьи]|семи?|восемь|'
+  'восьми|девят[ьи]|десят[ьи]|[а-яё]+(надцат[ьи]|дцат[ьи]|десят[и]?)|сорока?|девяност[оа]|ст[оа]|'
+  r'двести|триста|четыреста|[а-яё]+сот|полтор[аы]|несколько|пару)$',
+  caseSensitive: false,
+  unicode: true,
+);
 
 final RegExp _invisible = RegExp('[\u00AD\u200B\uFEFF]');
 final RegExp _spaces = RegExp('[\\s\u0085]+');
@@ -214,6 +246,9 @@ bool _isAbbreviation(String text, {required int start, required int dot}) {
   final previous = wordStart > 1 && text[wordStart - 1] == ' '
       ? text.substring(_wordStart(text, wordStart - 1), wordStart - 1)
       : '';
+  if (previous.toLowerCase() == 'т.' && _afterT.contains(lower)) return true;
+  if (_afterNames.contains(lower)) return previous.isNotEmpty && _isUpperCase(previous[0]);
+  if (lower == 'см') return !_isNumber(previous);
   if (_beforePlaceNames.contains(lower)) {
     return !(previous.isNotEmpty && _digits.hasMatch(previous[previous.length - 1])) &&
         !_romanNumber.hasMatch(previous);
@@ -232,6 +267,9 @@ bool _isAbbreviation(String text, {required int start, required int dot}) {
       _digits.hasMatch(word) &&
       (wordStart == start || (wordStart > 1 && ':;'.contains(text[wordStart - 2])));
 }
+
+bool _isNumber(String word) =>
+    word.isNotEmpty && (_digits.hasMatch(word[word.length - 1]) || _numberWord.hasMatch(word));
 
 /// The start of the word, dots inside included, that ends before [end]. No abbreviation is long, so
 /// it looks no further back than a few characters.

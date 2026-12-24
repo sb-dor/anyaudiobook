@@ -104,7 +104,45 @@ void main() {
       expectJoined(['Билет стоит 1 500 р. 50 коп. с человека.', 'Дорого.']);
       expectJoined(['Шли 1941–1945 гг.', 'Война кончилась.']);
       expectJoined(['См. стр. 5 и рис. 2, а также проф. Павлова.', 'Всё.']);
-      expectJoined(['Собор св. Петра им. Горького, т.е. Главный.', 'Да.']);
+      expectJoined(['Собор св. Петра, т.е. Главный.', 'Да.']);
+    });
+
+    test('does not stop inside a spaced "т. е.", "т. к.", "т. н." or "т. о."', () {
+      expectJoined(['Пришёл старший, т. е. Иван.', 'Все встали.']);
+      expectJoined(['Он остался, т. к. Москва горела.', 'Это т. н. Хозяин.', 'Т. о. Победа.']);
+      for (final space in ['\u00A0', '\u2009', '\u202F']) {
+        expectSentences('Старший, т.$spaceе.$spaceИван.', ['Старший, т. е. Иван.']);
+      }
+    });
+
+    test('does not stop before a hyphen written onto the stop', () {
+      expectSentences('— Да. - Нет.', ['— Да.', '- Нет.']);
+      expectSentences('The U.S.-Soviet talks failed.', ['The U.S.-Soviet talks failed.']);
+      expectSentences('The U.S.\u2011Soviet talks.', ['The U.S.\u2011Soviet talks.']);
+      expectSentences('Он читал Ж.-Ж. Руссо и J.-P. Sartre.', [
+        'Он читал Ж.-Ж. Руссо и J.-P. Sartre.',
+      ]);
+      expectSentences('Это конец.-Нет.', ['Это конец.-Нет.']);
+      for (final dash in ['—', '–', '―']) {
+        expectSentences('Нет.$dash Никогда.', ['Нет.', '$dash Никогда.']);
+      }
+    });
+
+    test('ends a sentence at an abbreviation that is also a common word', () {
+      expectJoined(['Скажи это им.', 'Они поймут.']);
+      expectJoined(['Они остановились у гор.', 'Мы пошли дальше.']);
+      expectJoined(['В нём метр восемьдесят см.', 'Он высок.']);
+      expectJoined(['Доска длиной 80 см.', 'Она тяжёлая.']);
+      expectJoined(['Не хватило двадцати пяти см.', 'Жаль.']);
+      expectJoined(['Подробнее см. Павлова, а также (см. Приложение).', 'Всё.']);
+      expectJoined(['См. Толкового словаря том второй.', 'Всё.']);
+    });
+
+    test('does not stop after "Jr.", "Sr." and, after a name, "мл." and "ст."', () {
+      expectJoined(['We met Sammy Davis Jr. Band members and John Smith Sr. Then we left.']);
+      expectJoined(['Пришли Иванов мл. Пётр и Петров ст. Павел.', 'Все сели.']);
+      expectJoined(['Налил пятьдесят мл.', 'Выпил.']);
+      expectJoined(['Налил 50 мл.', 'Выпил.']);
     });
 
     test('takes a stress mark as a part of its word', () {
