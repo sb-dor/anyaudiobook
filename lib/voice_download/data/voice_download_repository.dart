@@ -1,0 +1,350 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:isolate';
+import 'dart:math';
+
+import 'package:anyaudiobook/voice_download/data/file_downloader.dart';
+import 'package:anyaudiobook/voice_download/models/voice_download_problem.dart';
+import 'package:anyaudiobook/voice_download/models/voice_files.dart';
+import 'package:crypto/crypto.dart';
+import 'package:meta/meta.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// The files of the voices on this device.
+abstract interface class IVoiceDownloadRepository {
+  /// The folder of the voices; `null` unless every file in it is the right one.
+  Future<String?> readyDirectory();
+
+  /// The download that was under way when the app was closed; `null` when there was none.
+  Future<UnfinishedDownload?> unfinished();
+
+  /// Downloads what is missing and tells how many of the [voiceBytes] are there. Goes on where an
+  /// earlier download stopped, paused or not. Cancelling the subscription only stops the telling.
+  ///
+  /// The stream closes once every file is checked. It fails with a [VoiceDownloadException], a
+  /// [FileDownloadRefusedException] or a [VoiceStorageException].
+  Stream<int> download();
+
+  /// Holds the download until [resume] or the next [download].
+  Future<void> pause();
+
+  Future<void> resume();
+
+  /// Stops the download and deletes the voices. Whoever listens to a [download] stops that first.
+  Future<void> remove();
+}
+
+/// A download that has not ended.
+@immutable
+final class UnfinishedDownload {
+  const UnfinishedDownload({required this.done, required this.paused});
+
+  /// The bytes that had arrived, at least.
+  final int done;
+
+  /// Whether the user has paused it.
+  final bool paused;
+}
+
+/// A file of the voices could not be read or deleted. The error of the system names the folder, and
+/// so the user: only its code is kept.
+final class VoiceStorageException implements Exception {
+  const VoiceStorageException(this.osErrorCode);
+
+  final int? osErrorCode;
+
+  @override
+  String toString() => 'VoiceStorageException(OS error $osErrorCode)';
+}
+
+/// The folder of everything about the voices, below the app's support folder. Backups leave it out
+/// by this name (`android/app/src/main/res/xml/`).
+const String voicesRoot = 'voices';
+
+/// Where files stand while they arrive, on the systems that let the app choose.
+const String partialVoicesFolder = '$voicesRoot/partial';
+
+const String _folder = '$voicesRoot/supertonic-3';
+
+/// The code of a full disk, the same on every system the app runs on.
+const int _noSpaceLeft = 28;
+
+/// How far the count has to go to be stored: what the user reads is in MB.
+const int _storedStep = 1000000;
+
+const String _markKey = 'voices.download';
+const String _doneKey = 'voices.done';
+const String _checkedKey = 'voices.checked.';
+const String _running = 'running';
+const String _paused = 'paused';
+
+/// [IVoiceDownloadRepository] over a folder of the app and its preferences.
+final class VoiceDownloadRepositoryImpl implements IVoiceDownloadRepository {
+  const VoiceDownloadRepositoryImpl({
+    required this._downloader,
+    required this._preferences,
+    required this._supportDirectory,
+    required this._baseUrl,
+    this._files = voiceFiles,
+  });
+
+  final IFileDownloader _downloader;
+  final SharedPreferencesWithCache _preferences;
+  final String _supportDirectory;
+  final String _baseUrl;
+  final List<VoiceFile> _files;
+
+  @override
+  Future<String?> readyDirectory() => _hidingPaths(() async {
+    for (final file in _files) {
+      if (!await _isRight(file)) return null;
+    }
+    await _forgetDownload();
+    return '$_supportDirectory/$_folder';
+  });
+
+  @override
+  Future<UnfinishedDownload?> unfinished() async => switch (_preferences.get(_markKey)) {
+    final String mark => UnfinishedDownload(done: _storedDone, paused: mark == _paused),
+    _ => null,
+  };
+
+  int get _storedDone => switch (_preferences.get(_doneKey)) {
+    final int done => done,
+    _ => 0,
+  };
+
+  @override
+  Stream<int> download() {
+    final run = _DownloadRun(files: _files, lastDone: _storedDone);
+    run.controller
+      ..onListen = () {
+        unawaited(_run(run));
+      }
+      ..onCancel = run.stop;
+    return run.controller.stream;
+  }
+
+  Future<void> _run(_DownloadRun run) async {
+    try {
+      await _preferences.setString(_markKey, _running);
+      final missing = <VoiceFile>[];
+      for (final file in _files) {
+        if (await _isRight(file)) {
+          run.checked(file);
+        } else {
+          missing.add(file);
+        }
+      }
+      if (run.isStopped) return;
+      await _tell(run);
+      // All at once, so that the system has every file and goes on without the app.
+      await Future.any(<Future<void>>[
+        run.stopped,
+        Future.wait(<Future<void>>[
+          for (final file in missing) _fetch(file, run),
+        ], eagerError: true),
+      ]);
+      if (run.isStopped) return;
+      await _forgetDownload();
+      await _delete(Directory('$_supportDirectory/$partialVoicesFolder'));
+    } on Object catch (error, stackTrace) {
+      if (run.isStopped) return;
+      await run.stop();
+      // The next start would fetch the wrong file for nothing.
+      if (error case VoiceDownloadException(problem: VoiceDownloadProblem.damaged)) {
+        await _forgetDownload();
+      }
+      run.controller.addError(_translated(error), stackTrace);
+      try {
+        await _downloader.pause();
+      } on Object catch (error, stackTrace) {
+        run.controller.addError(error, stackTrace);
+      }
+    } finally {
+      unawaited(run.controller.close());
+    }
+  }
+
+  /// Fetches [file], a second time when the first one is wrong.
+  Future<void> _fetch(VoiceFile file, _DownloadRun run) async {
+    for (var attempt = 1; attempt <= 2; attempt++) {
+      // A wrong or a short one may stand there.
+      await _delete(_place(file));
+      final arrival = _downloader.download(
+        Uri.parse('$_baseUrl/${file.name}'),
+        to: '$_folder/${file.name}',
+      );
+      await run.follow(arrival, (progress) {
+        run.progressed(file, progress.fraction);
+        unawaited(_tell(run));
+      });
+      if (run.isStopped) return;
+      if (await _isRight(file)) {
+        run.checked(file);
+        return _tell(run);
+      }
+      run.lost(file);
+    }
+    await _delete(_place(file));
+    throw const VoiceDownloadException(VoiceDownloadProblem.damaged);
+  }
+
+  /// Tells the count and stores it now and then.
+  Future<void> _tell(_DownloadRun run) async {
+    final done = run.done;
+    if (run.isStopped) return;
+    run.controller.add(done);
+    if (done ~/ _storedStep != _storedDone ~/ _storedStep || _storedDone == 0) {
+      await _preferences.setInt(_doneKey, done);
+    }
+  }
+
+  @override
+  Future<void> pause() async {
+    await _preferences.setString(_markKey, _paused);
+    await _downloader.pause();
+  }
+
+  @override
+  Future<void> resume() async {
+    await _preferences.setString(_markKey, _running);
+    await _downloader.resume();
+  }
+
+  @override
+  Future<void> remove() => _hidingPaths(() async {
+    await _downloader.cancel();
+    await _forgetDownload();
+    for (final file in _files) {
+      await _preferences.remove('$_checkedKey${file.name}');
+    }
+    await _delete(Directory('$_supportDirectory/$voicesRoot'));
+  });
+
+  Future<void> _forgetDownload() async {
+    await _preferences.remove(_markKey);
+    await _preferences.remove(_doneKey);
+  }
+
+  File _place(VoiceFile file) => File('$_supportDirectory/$_folder/${file.name}');
+
+  /// Whether [file] stands in its place with the right content. The content is hashed once: after
+  /// that its size and the time of its last change tell.
+  Future<bool> _isRight(VoiceFile file) async {
+    final path = _place(file).path;
+    final stat = await FileStat.stat(path);
+    if (stat.type != FileSystemEntityType.file || stat.size != file.bytes) return false;
+    final key = '$_checkedKey${file.name}';
+    final check = '${file.sha256} ${stat.size} ${stat.modified.millisecondsSinceEpoch}';
+    if (_preferences.get(key) == check) return true;
+    if (await _hashOf(path) != file.sha256) return false;
+    await _preferences.setString(key, check);
+    return true;
+  }
+}
+
+/// Static, so that nothing of the repository goes to the other isolate with it.
+Future<String> _hashOf(String path) =>
+    Isolate.run(() async => '${await sha256.bind(File(path).openRead()).first}');
+
+Future<void> _delete(FileSystemEntity entity) async {
+  try {
+    await entity.delete(recursive: true);
+  } on PathNotFoundException {
+    // There was nothing to delete.
+  }
+}
+
+/// Runs [body] with its errors [_translated].
+Future<T> _hidingPaths<T>(Future<T> Function() body) async {
+  try {
+    return await body();
+  } on FileSystemException catch (error, stackTrace) {
+    Error.throwWithStackTrace(_translated(error), stackTrace);
+  }
+}
+
+/// What the app says of [error].
+Object _translated(Object error) => switch (error) {
+  FileDownloadNoSpaceException() ||
+  FileSystemException(
+    osError: OSError(errorCode: _noSpaceLeft),
+  ) => const VoiceDownloadException(VoiceDownloadProblem.noSpace),
+  FileDownloadConnectionException() => const VoiceDownloadException(
+    VoiceDownloadProblem.noConnection,
+  ),
+  FileSystemException(:final osError) => VoiceStorageException(osError?.errorCode),
+  _ => error,
+};
+
+/// One download from its start to its end: how far each file is, and what listens to them.
+final class _DownloadRun {
+  _DownloadRun({required List<VoiceFile> files, required this._lastDone})
+    : _done = <VoiceFile, int?>{for (final file in files) file: null};
+
+  // Closed by the repository when the run ends.
+  // ignore: close_sinks
+  final StreamController<int> controller = StreamController<int>();
+  final Completer<void> _stopped = Completer<void>();
+  final Set<StreamSubscription<FileProgress>> _arrivals = <StreamSubscription<FileProgress>>{};
+
+  /// The bytes there are of each file; `null` until it has told.
+  final Map<VoiceFile, int?> _done;
+
+  /// Where the count stood when an earlier download was left.
+  int _lastDone;
+
+  Future<void> get stopped => _stopped.future;
+
+  bool get isStopped => _stopped.isCompleted;
+
+  /// The bytes there are. A file on its way tells only after a while where it goes on from: until
+  /// all have, the count does not fall behind the last one.
+  int get done {
+    final sum = _done.values.fold<int>(0, (sum, done) => sum + (done ?? 0));
+    return _done.values.contains(null) ? max(sum, _lastDone) : sum;
+  }
+
+  void checked(VoiceFile file) => _done[file] = file.bytes;
+
+  void progressed(VoiceFile file, double fraction) =>
+      _done[file] = (file.bytes * fraction.clamp(0, 1)).floor();
+
+  /// [file] is wrong and starts again.
+  void lost(VoiceFile file) {
+    _done[file] = 0;
+    _lastDone = 0;
+  }
+
+  /// Waits for the end of [arrival], or of this run.
+  Future<void> follow(
+    Stream<FileProgress> arrival,
+    void Function(FileProgress progress) onProgress,
+  ) async {
+    if (isStopped) return;
+    final ended = Completer<void>();
+    // Cancelled in [stop], or over by itself.
+    // ignore: cancel_subscriptions
+    final subscription = arrival.listen(
+      onProgress,
+      onError: (Object error, StackTrace stackTrace) {
+        if (!ended.isCompleted) ended.completeError(error, stackTrace);
+      },
+      onDone: () {
+        if (!ended.isCompleted) ended.complete();
+      },
+    );
+    _arrivals.add(subscription);
+    await Future.any(<Future<void>>[ended.future, stopped]);
+    _arrivals.remove(subscription);
+  }
+
+  /// Stops listening to the files.
+  Future<void> stop() async {
+    if (!_stopped.isCompleted) _stopped.complete();
+    for (final arrival in _arrivals.toList()) {
+      await arrival.cancel();
+    }
+  }
+}

@@ -23,5 +23,8 @@ class FakePreferences implements SharedPreferencesWithCache {
   Future<void> setString(String key, String value) async => values[key] = value;
 
   @override
+  Future<void> remove(String key) async => values.remove(key);
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

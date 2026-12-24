@@ -1,0 +1,318 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:anyaudiobook/voice_download/data/file_downloader.dart';
+import 'package:anyaudiobook/voice_download/data/voice_download_repository.dart';
+import 'package:anyaudiobook/voice_download/models/voice_download_problem.dart';
+import 'package:anyaudiobook/voice_download/models/voice_files.dart';
+import 'package:crypto/crypto.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../helpers/fake_file_downloader.dart';
+import '../helpers/fake_preferences.dart';
+
+final List<int> _small = List<int>.filled(100, 1);
+final List<int> _large = List<int>.generate(900, (index) => index % 251);
+
+VoiceFile _file(String name, List<int> bytes) =>
+    VoiceFile(name: name, bytes: bytes.length, sha256: '${sha256.convert(bytes)}');
+
+/// What a download told, from its first number to its end.
+final class _Run {
+  _Run(Stream<int> stream) {
+    subscription = stream.listen(
+      done.add,
+      onError: (Object error) => this.error = error,
+      onDone: ended.complete,
+    );
+  }
+
+  // Cancelled by the tests that leave a download.
+  // ignore: cancel_subscriptions
+  late final StreamSubscription<int> subscription;
+  final List<int> done = <int>[];
+  final Completer<void> ended = Completer<void>();
+  Object? error;
+}
+
+void main() {
+  late Directory support;
+  late FakeFileDownloader downloader;
+  late FakePreferences preferences;
+
+  final files = <VoiceFile>[_file('small.bin', _small), _file('large.onnx', _large)];
+
+  VoiceDownloadRepositoryImpl repository() => VoiceDownloadRepositoryImpl(
+    downloader: downloader,
+    preferences: preferences,
+    supportDirectory: support.path,
+    baseUrl: 'https://voices.test/pinned',
+    files: files,
+  );
+
+  File stored(String name) => File('${support.path}/voices/supertonic-3/$name');
+
+  void place(String name, List<int> bytes) => stored(name)
+    ..createSync(recursive: true)
+    ..writeAsBytesSync(bytes);
+
+  /// Hashing runs on another isolate, so a test waits for what it brings about.
+  Future<void> until(bool Function() condition) async {
+    final watch = Stopwatch()..start();
+    while (!condition()) {
+      if (watch.elapsed > const Duration(seconds: 10)) fail('It never came about');
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+    }
+  }
+
+  setUp(() {
+    support = Directory.systemTemp.createTempSync('voice_download_test');
+    downloader = FakeFileDownloader(support.path);
+    preferences = FakePreferences();
+  });
+
+  tearDown(() => support.deleteSync(recursive: true));
+
+  test('the progress adds up over the files', () async {
+    final run = _Run(repository().download());
+    await until(() => downloader.arriving.length == 2);
+    expect(downloader.addresses, <Uri>[
+      Uri.parse('https://voices.test/pinned/small.bin'),
+      Uri.parse('https://voices.test/pinned/large.onnx'),
+    ]);
+
+    downloader.progress('large.onnx', .5);
+    await until(() => run.done.last == 450);
+    downloader.progress('small.bin', .5);
+    await until(() => run.done.last == 500);
+    downloader.finish('small.bin', _small);
+    await until(() => run.done.last == 550);
+    downloader.finish('large.onnx', _large);
+    await run.ended.future;
+
+    expect(run.done.last, 1000);
+    expect(run.error, isNull);
+    expect(await repository().readyDirectory(), '${support.path}/voices/supertonic-3');
+    expect(await repository().unfinished(), isNull);
+  });
+
+  test('a file already checked is not fetched again after a restart', () async {
+    final first = _Run(repository().download());
+    await until(() => downloader.arriving.length == 2);
+    downloader.finish('small.bin', _small);
+    await until(() => first.done.last == 100);
+    await first.subscription.cancel();
+
+    downloader = FakeFileDownloader(support.path);
+    final second = _Run(repository().download());
+    await until(() => downloader.arriving.isNotEmpty);
+
+    expect(downloader.requested, <String>['large.onnx']);
+    expect(second.done.first, 100);
+    downloader.finish('large.onnx', _large);
+    await second.ended.future;
+    expect(second.done.last, 1000);
+  });
+
+  test('a file that arrived while the app was closed is checked, not fetched', () async {
+    place('small.bin', _small);
+    place('large.onnx', _large);
+
+    final run = _Run(repository().download());
+    await run.ended.future;
+
+    expect(downloader.requested, isEmpty);
+    expect(run.done.last, 1000);
+  });
+
+  test('a wrong file is fetched once more', () async {
+    place('small.bin', _small);
+    final run = _Run(repository().download());
+    await until(() => downloader.arriving.isNotEmpty);
+    downloader.finish('large.onnx', List<int>.filled(_large.length, 7));
+    await until(() => downloader.requested.length == 2);
+    expect(downloader.requested, <String>['large.onnx', 'large.onnx']);
+    expect(stored('large.onnx').existsSync(), isFalse);
+
+    downloader.finish('large.onnx', _large);
+    await run.ended.future;
+    expect(run.error, isNull);
+    expect(run.done.last, 1000);
+  });
+
+  test('a file that is wrong twice is a damaged download', () async {
+    place('small.bin', _small);
+    final run = _Run(repository().download());
+    await until(() => downloader.arriving.isNotEmpty);
+    downloader.finish('large.onnx', List<int>.filled(_large.length, 7));
+    await until(() => downloader.requested.length == 2);
+    // Too short this time: the size alone tells.
+    downloader.finish('large.onnx', <int>[1, 2, 3]);
+    await run.ended.future;
+
+    expect(
+      run.error,
+      isA<VoiceDownloadException>().having(
+        (error) => error.problem,
+        'problem',
+        VoiceDownloadProblem.damaged,
+      ),
+    );
+    expect(stored('large.onnx').existsSync(), isFalse);
+    expect(await repository().readyDirectory(), isNull);
+    expect(await repository().unfinished(), isNull, reason: 'a restart would fetch it for nothing');
+  });
+
+  test('a full storage is told, and a new start skips what is there', () async {
+    final first = _Run(repository().download());
+    await until(() => downloader.arriving.length == 2);
+    downloader.finish('small.bin', _small);
+    await until(() => first.done.last == 100);
+    downloader.fail('large.onnx', const FileDownloadNoSpaceException());
+    await first.ended.future;
+
+    expect(
+      first.error,
+      isA<VoiceDownloadException>().having(
+        (error) => error.problem,
+        'problem',
+        VoiceDownloadProblem.noSpace,
+      ),
+    );
+    expect(downloader.pauses, 1, reason: 'the rest waits for the new start');
+
+    final second = _Run(repository().download());
+    await until(() => downloader.requested.length == 3);
+    expect(downloader.requested.last, 'large.onnx');
+    downloader.finish('large.onnx', _large);
+    await second.ended.future;
+    expect(second.error, isNull);
+  });
+
+  test('a lost connection is told as such, a refusal of the server as it is', () async {
+    final lost = _Run(repository().download());
+    await until(() => downloader.arriving.length == 2);
+    downloader.fail('small.bin', const FileDownloadConnectionException());
+    await lost.ended.future;
+    expect(
+      lost.error,
+      isA<VoiceDownloadException>().having(
+        (error) => error.problem,
+        'problem',
+        VoiceDownloadProblem.noConnection,
+      ),
+    );
+
+    final refused = _Run(repository().download());
+    await until(() => downloader.arriving.length == 2);
+    downloader.fail('small.bin', const FileDownloadRefusedException(500));
+    await refused.ended.future;
+    expect(refused.error, isA<FileDownloadRefusedException>());
+  });
+
+  test('a pause and a resume keep the count', () async {
+    final run = _Run(repository().download());
+    await until(() => downloader.arriving.length == 2);
+    downloader
+      ..progress('large.onnx', .5)
+      ..progress('small.bin', 0);
+    await until(() => run.done.last == 450);
+
+    await repository().pause();
+    expect(downloader.pauses, 1);
+    expect(
+      await repository().unfinished(),
+      isA<UnfinishedDownload>().having((it) => it.paused, 'paused', isTrue),
+    );
+    await repository().resume();
+    expect(downloader.resumes, 1);
+    expect(
+      await repository().unfinished(),
+      isA<UnfinishedDownload>().having((it) => it.paused, 'paused', isFalse),
+    );
+    downloader.progress('large.onnx', .6);
+    await until(() => run.done.last == 540);
+
+    expect(run.done, orderedEquals(<int>[...run.done]..sort()));
+    await run.subscription.cancel();
+  });
+
+  test('after a restart the count goes on from the last one', () async {
+    final first = _Run(repository().download());
+    await until(() => downloader.arriving.length == 2);
+    downloader.progress('large.onnx', .5);
+    await until(() => first.done.last == 450);
+    await repository().pause();
+    await first.subscription.cancel();
+
+    expect((await repository().unfinished())?.done, 450);
+    downloader = FakeFileDownloader(support.path);
+    final second = _Run(repository().download());
+    await until(() => downloader.arriving.length == 2);
+    expect(second.done, <int>[450]);
+    // One of the two has not said yet how far it is.
+    downloader.progress('small.bin', .1);
+    await Future<void>.delayed(Duration.zero);
+    expect(second.done.last, 450);
+    downloader.progress('large.onnx', .5);
+    await until(() => second.done.last == 460);
+    await second.subscription.cancel();
+  });
+
+  test('removing deletes the folder and stops the download', () async {
+    place('small.bin', _small);
+    place('large.onnx', _large);
+    File('${support.path}/voices/partial/half')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(_small);
+    expect(await repository().readyDirectory(), isNotNull);
+
+    await repository().remove();
+
+    expect(downloader.cancels, 1);
+    expect(Directory('${support.path}/voices').existsSync(), isFalse);
+    expect(await repository().readyDirectory(), isNull);
+    expect(await repository().unfinished(), isNull);
+    expect(preferences.values, isEmpty);
+    // Nothing to remove is no failure.
+    await repository().remove();
+  });
+
+  test('a partial file never counts as ready', () async {
+    place('small.bin', _small);
+    place('large.onnx', _large.sublist(0, 500));
+    expect(await repository().readyDirectory(), isNull);
+
+    final run = _Run(repository().download());
+    await until(() => downloader.arriving.isNotEmpty);
+    expect(downloader.requested, <String>['large.onnx']);
+    expect(run.done.first, 100);
+    await run.subscription.cancel();
+  });
+
+  test('the check of a file is remembered until the file changes', () async {
+    place('small.bin', _small);
+    place('large.onnx', _large);
+    expect(await repository().readyDirectory(), isNotNull);
+
+    // The same size and time with other bytes: only a hash would notice, and none is made.
+    final large = stored('large.onnx');
+    final modified = large.lastModifiedSync();
+    large
+      ..writeAsBytesSync(List<int>.filled(_large.length, 7))
+      ..setLastModifiedSync(modified);
+    expect(await repository().readyDirectory(), isNotNull);
+
+    large.setLastModifiedSync(modified.add(const Duration(seconds: 5)));
+    expect(await repository().readyDirectory(), isNull);
+  });
+
+  test('what a failure of the storage tells has no path in it', () async {
+    final run = _Run(repository().download());
+    await until(() => downloader.arriving.length == 2);
+    downloader.fail('small.bin', FileSystemException('Cannot open', support.path));
+    await run.ended.future;
+    expect(run.error, isA<VoiceStorageException>());
+    expect('${run.error}', isNot(contains(support.path)));
+  });
+}
