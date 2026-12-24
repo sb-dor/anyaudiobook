@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:book_reader/src/block_text.dart';
 import 'package:book_reader/src/book_problem.dart';
+import 'package:book_reader/src/html_page.dart';
 import 'package:book_reader/src/markup.dart';
 import 'package:book_reader/src/raw_book.dart';
 import 'package:book_reader/src/text_decoding.dart';

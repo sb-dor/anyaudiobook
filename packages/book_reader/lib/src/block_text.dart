@@ -1,7 +1,7 @@
 import 'package:book_reader/src/markup.dart';
 
 /// The elements of XHTML and FB2 whose text stands apart from what is around it.
-const Set<String> _blocks = <String>{
+const Set<String> blockNames = <String>{
   'address', 'article', 'aside', 'blockquote', 'body', 'br', 'caption', 'center', 'dd', 'div', //
   'dl', 'dt', 'figcaption', 'figure', 'footer', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hr',
   'li', 'main', 'ol', 'p', 'pre', 'section', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr',
@@ -50,7 +50,7 @@ final class BlockText {
       }
     }
     if (skip(element)) return;
-    final block = _blocks.contains(element.name);
+    final block = blockNames.contains(element.name);
     if (block) end();
     for (final child in element.children) {
       switch (child) {

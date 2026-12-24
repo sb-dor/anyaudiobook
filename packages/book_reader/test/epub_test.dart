@@ -255,37 +255,74 @@ void main() {
       }
     });
 
-    test('says damaged for endless nesting, in XML and in bad HTML', () {
-      for (final body in [
-        '${'<div>' * 100000}x${'</div>' * 100000}',
-        '${'<div></span>' * 100000}x',
-      ]) {
-        expect(
-          () => read(epub(documents: {'a.xhtml': xhtml(body)})),
-          throwsProblem(BookProblem.damaged),
-        );
-      }
-      final formatting = '<p><b><i><u><s><em>x' * 100000;
-      expect(
-        () => read(epub(documents: {'a.xhtml': '<body>$formatting'})),
-        throwsProblem(BookProblem.damaged),
-      );
-    });
-
-    test('says damaged, at once, for HTML the parser would never finish', () {
-      for (final body in [
-        '<p>1 < 2</p><${'a' * 1000000}>x',
-        '<p>1 < 2</p><p ${'a' * 1000000}="1">x',
-        '<p>1 < 2<table>${'x<i></i>' * 100000}',
-      ]) {
-        expect(() => read(epub(documents: {'a.xhtml': body})), throwsProblem(BookProblem.damaged));
+    test('keeps a page whose self-closed tags HTML would leave open', () {
+      for (final head in ['<title/>', '<script src="a.js"/>', '<style />', '<textarea/>']) {
+        final body =
+            '<!doctype html><html><head>$head</head><body><a id="x"/><p>One<br>two.</p>'
+            '<div/><p>Three.</p></body></html>';
+        final book = read(epub(documents: {'a.xhtml': body}));
+        expect(sentencesOf(book.chapters.single).join(' '), contains('Three.'), reason: head);
+        expect(sentencesOf(book.chapters.single).join(' '), startsWith('One'), reason: head);
       }
     });
 
-    test('reads bad HTML with a very long attribute value', () {
-      final body = '<p>1 < 2<img src="data:${'A' * 100000}"><p>Next';
+    test('closes each self-closed tag, so that many of them cost nothing', () {
+      final body = '<body>1 < 2${[for (var i = 0; i < 8000; i++) '<p><b id="$i"/>x'].join()}';
+      final watch = Stopwatch()..start();
       final book = read(epub(documents: {'a.xhtml': body}));
-      expect(sentencesOf(book.chapters.single), ['1 < 2', 'Next']);
+      expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+      // All of them as written: none left open and reopened, none stripped.
+      expect(book.chapters.expand(sentencesOf).skip(1), List.filled(8000, 'x'));
+    });
+
+    test('compares the names of well-formed pages in lower case', () {
+      final book = read(
+        epub(
+          documents: {
+            'a.xhtml':
+                '<HTML><HEAD><TITLE>No</TITLE><SCRIPT>no()</SCRIPT></HEAD>'
+                '<BODY><H1 ID="a">Sea</H1><P>Water.</P></BODY></HTML>',
+          },
+        ),
+      );
+      expect(titles(book), ['Sea']);
+      expect(sentencesOf(book.chapters.single), ['Sea', 'Water.']);
+    });
+
+    test('keeps a plain attribute over a prefixed one of the same name', () {
+      final book = read(
+        epub(
+          documents: {
+            'a.xhtml': xhtml(
+              '<p>Yes<a xmlns:l="u" type="noteref" l:type="simple" href="#n">[1]</a>.</p>',
+            ),
+          },
+        ),
+      );
+      expect(sentencesOf(book.chapters.single), ['Yes.']);
+    });
+
+    test('reads a page HTML would never finish with its tags stripped', () {
+      for (final (body, text) in [
+        ('<p>1 < 2</p><${'a' * 1000000}>End', ['1 < 2', 'End']),
+        ('<p>1 < 2</p><p ${'a' * 1000000}="1">End', ['1 < 2', 'End']),
+        ('<p>1 < 2<table>${'x<i></i>' * 30000}', ['1 < 2', 'x' * 30000]),
+        (
+          '<p>1 &lt; 2</p>${'<div></span>' * 100000}<!-- no --><script>no()</script>End',
+          ['1 < 2', 'End'],
+        ),
+        ('${'<div>' * 100000}x${'</div>' * 100000}', ['x']),
+      ]) {
+        final book = read(epub(documents: {'a.xhtml': body, 'b.xhtml': xhtml('<p>Next.</p>')}));
+        final all = book.chapters.expand(sentencesOf).join(' ');
+        expect(all.replaceAll(' ', ''), '${text.join()}Next.'.replaceAll(' ', ''));
+      }
+    });
+
+    test('strips the tags of formatting left open over many paragraphs', () {
+      final body = '<body>${'<p><b><i><u><s><em>x' * 100000}';
+      final book = read(epub(documents: {'a.xhtml': body}));
+      expect(book.chapters.expand(sentencesOf), List.filled(100000, 'x'));
     });
 
     test('says damaged for an entry that unpacks to too much', () {

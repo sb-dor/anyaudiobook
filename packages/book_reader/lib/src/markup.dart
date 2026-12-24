@@ -1,15 +1,12 @@
-import 'package:book_reader/src/book_problem.dart';
-import 'package:html/dom.dart' as dom;
-import 'package:html/parser.dart' as html;
 import 'package:xml/xml.dart' show XmlDefaultEntityMapping;
 import 'package:xml/xml_events.dart';
 
 /// How deep elements may nest. Books nest a few dozen deep; the limit keeps every walk of the
 /// tree, recursive ones too, from overflowing the stack.
-const int _maxDepth = 256;
+const int maxDepth = 256;
 
 /// The most elements and runs of text one file may hold: several times the longest books.
-const int _maxNodes = 3000000;
+const int maxNodes = 3000000;
 
 sealed class MarkupNode {
   const MarkupNode();
@@ -62,14 +59,38 @@ final class MarkupElement extends MarkupNode {
   }
 }
 
-String _localName(String name) => name.substring(name.indexOf(':') + 1);
+/// [name] without its prefix.
+String localName(String name, {bool lowerCase = false}) {
+  final local = name.substring(name.indexOf(':') + 1);
+  return lowerCase ? local.toLowerCase() : local;
+}
+
+/// The attributes of an element by their names without prefixes. Of two with the same name, the
+/// one without a prefix stays: `l:type` must not replace `type`.
+Map<String, String> attributesByName(
+  Iterable<(String, String)> attributes, {
+  bool lowerCase = false,
+}) {
+  final result = <String, String>{};
+  for (final (written, value) in attributes) {
+    if (written == 'xmlns' || written.startsWith('xmlns:')) continue;
+    final name = localName(written, lowerCase: lowerCase);
+    if (written.contains(':')) {
+      result.putIfAbsent(name, () => value);
+    } else {
+      result[name] = value;
+    }
+  }
+  return result;
+}
 
 /// The root element of the well-formed XML [source].
 ///
 /// Entities a file declares for itself are neither expanded nor fetched: they stay as written.
 /// Throws [FormatException] (`XmlException` is one) for anything that is not well formed, or is
-/// nested or large beyond the limits.
-MarkupElement parseXml(String source) {
+/// nested or large beyond the limits. With [lowerCase], names are given in lower case, as in the
+/// pages of books, where `<P>` is `<p>`.
+MarkupElement parseXml(String source, {bool lowerCase = false}) {
   MarkupElement? root;
   final open = <MarkupElement>[];
   var nodes = 0;
@@ -80,17 +101,19 @@ MarkupElement parseXml(String source) {
     validateNesting: true,
     validateDocument: true,
   )) {
-    if (++nodes > _maxNodes) throw const FormatException('too many nodes');
+    if (++nodes > maxNodes) throw const FormatException('too many nodes');
     switch (event) {
       case XmlStartElementEvent(:final name, :final attributes, :final isSelfClosing):
-        final element = MarkupElement(_localName(name), <String, String>{
-          for (final attribute in attributes)
-            if (!attribute.name.startsWith('xmlns')) _localName(attribute.name): attribute.value,
-        });
+        final element = MarkupElement(
+          localName(name, lowerCase: lowerCase),
+          attributesByName(<(String, String)>[
+            for (final attribute in attributes) (attribute.name, attribute.value),
+          ], lowerCase: lowerCase),
+        );
         open.lastOrNull?.children.add(element);
         root ??= element;
         if (!isSelfClosing) {
-          if (open.length >= _maxDepth) throw const FormatException('nested too deep');
+          if (open.length >= maxDepth) throw const FormatException('nested too deep');
           open.add(element);
         }
       case XmlEndElementEvent():
@@ -137,158 +160,4 @@ String _withoutDoctype(String source) {
     }
   }
   throw const FormatException('broken document type');
-}
-
-/// A page of a book: XHTML as it should be, or the tag soup it sometimes is.
-MarkupElement parsePage(String source) {
-  try {
-    return parseXml(source);
-  } on FormatException {
-    return _parseHtml(source);
-  }
-}
-
-MarkupElement _parseHtml(String source) {
-  _checkTagSoup(source);
-  final dom.Element? root;
-  try {
-    root = html.parse(source).documentElement;
-    // The parser of another package on a broken file: whatever it throws, the file is the cause.
-  } on Object {
-    throw const BookProblemException(BookProblem.damaged);
-  }
-  if (root == null) throw const BookProblemException(BookProblem.damaged);
-  return _convert(root, 0);
-}
-
-MarkupElement _convert(dom.Element source, int depth) {
-  if (depth >= _maxDepth) throw const BookProblemException(BookProblem.damaged);
-  final element = MarkupElement(_localName(source.localName ?? ''), <String, String>{
-    for (final MapEntry(:key, :value) in source.attributes.entries) _localName('$key'): value,
-  });
-  for (final node in source.nodes) {
-    if (node is dom.Element) {
-      element.children.add(_convert(node, depth + 1));
-    } else if (node is dom.Text) {
-      element.children.add(MarkupText(node.data));
-    }
-  }
-  return element;
-}
-
-/// The longest name of a tag or an attribute in a page of HTML, and the longest value written
-/// without quotes.
-const int _maxNameLength = 256;
-const int _maxBareValueLength = 4096;
-
-/// The most tags in a page of HTML that has tables: content misplaced in one costs the HTML
-/// parser quadratic time.
-const int _maxTagsWithTables = 50000;
-
-/// Elements with no content, and those the HTML parser closes by itself: neither adds depth.
-const Set<String> _flatTags = <String>{
-  'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', //
-  'track', 'wbr', 'p', 'li', 'dt', 'dd', 'tr', 'td', 'th', 'option', 'tbody', 'thead', 'tfoot',
-};
-
-/// Elements the HTML parser reopens inside every following block when they were left open.
-const Set<String> _formattingTags = <String>{
-  'a',
-  'b',
-  'big',
-  'code',
-  'em',
-  'font',
-  'i',
-  'nobr',
-  's',
-  'small',
-  'strike',
-  'strong',
-  'tt',
-  'u', //
-};
-
-final RegExp _tagStart = RegExp('<(/?)(?=[A-Za-z])');
-
-/// The HTML parser takes quadratic time or memory for some kinds of broken pages: endless
-/// nesting, formatting left open over many blocks, endless names and misplaced content in tables.
-/// All are bounded here, in one pass, before it runs.
-void _checkTagSoup(String source) {
-  final open = <String, int>{};
-  var depth = 0;
-  var formatting = 0;
-  var reopened = 0;
-  var tags = 0;
-  var tables = false;
-  for (final (:name, :closing, :empty) in _tags(source)) {
-    tags++;
-    tables = tables || name == 'table';
-    if (_flatTags.contains(name)) {
-      reopened += formatting;
-    } else if (closing) {
-      final count = open[name] ?? 0;
-      if (count == 0) continue;
-      open[name] = count - 1;
-      depth--;
-      if (_formattingTags.contains(name)) formatting--;
-    } else if (!empty) {
-      open[name] = (open[name] ?? 0) + 1;
-      depth++;
-      if (_formattingTags.contains(name)) {
-        formatting++;
-      } else {
-        reopened += formatting;
-      }
-    }
-    if (depth > _maxDepth || reopened > _maxNodes ~/ 3 || (tables && tags > _maxTagsWithTables)) {
-      throw const BookProblemException(BookProblem.damaged);
-    }
-  }
-}
-
-/// The tags of [source]: the name of each in lower case, whether it closes, and whether it is
-/// written empty (`<a/>`). Throws for a name longer than [_maxNameLength].
-Iterable<({String name, bool closing, bool empty})> _tags(String source) sync* {
-  // A quote with no second one stays ordinary, and is not looked for again.
-  final unpaired = <String>{};
-  var next = 0;
-  for (final start in _tagStart.allMatches(source)) {
-    if (start.start < next) continue;
-    String? name;
-    // Where the name or value being read starts, and which of the two it is.
-    var word = start.end;
-    var isValue = false;
-    var i = start.end;
-    for (; i < source.length; i++) {
-      final char = source[i];
-      if (char == '<' || char == '>') break;
-      if (char == ' ' ||
-          char == '\n' ||
-          char == '\t' ||
-          char == '\r' ||
-          (char == '/' && !isValue)) {
-        name ??= source.substring(start.end, i).toLowerCase();
-        if (i > word) isValue = false;
-        word = i + 1;
-      } else if (char == '=' && !isValue) {
-        isValue = true;
-        word = i + 1;
-      } else if (isValue && i == word && (char == '"' || char == "'") && !unpaired.contains(char)) {
-        final end = source.indexOf(char, i + 1);
-        if (end < 0) {
-          unpaired.add(char);
-        } else {
-          i = end;
-          word = end + 1;
-          isValue = false;
-        }
-      } else if (i - word >= (isValue ? _maxBareValueLength : _maxNameLength)) {
-        throw const BookProblemException(BookProblem.damaged);
-      }
-    }
-    name ??= source.substring(start.end, i).toLowerCase();
-    next = i;
-    yield (name: name, closing: start[1] == '/', empty: source[i - 1] == '/');
-  }
 }
