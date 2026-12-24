@@ -443,12 +443,6 @@ abstract class GeneratedLocalization {
   /// **'Upload'**
   String get uploadButton;
 
-  /// No description provided for @downloadButton.
-  ///
-  /// In en, this message translates to:
-  /// **'Download'**
-  String get downloadButton;
-
   /// No description provided for @shareButton.
   ///
   /// In en, this message translates to:
@@ -1192,6 +1186,198 @@ abstract class GeneratedLocalization {
   /// In en, this message translates to:
   /// **'Something went wrong. Try again. What has already arrived is kept.'**
   String get voicesFailedText;
+
+  /// No description provided for @voiceNora.
+  ///
+  /// In en, this message translates to:
+  /// **'Nora'**
+  String get voiceNora;
+
+  /// No description provided for @voiceAlice.
+  ///
+  /// In en, this message translates to:
+  /// **'Alice'**
+  String get voiceAlice;
+
+  /// No description provided for @voiceVera.
+  ///
+  /// In en, this message translates to:
+  /// **'Vera'**
+  String get voiceVera;
+
+  /// No description provided for @voiceJune.
+  ///
+  /// In en, this message translates to:
+  /// **'June'**
+  String get voiceJune;
+
+  /// No description provided for @voiceMila.
+  ///
+  /// In en, this message translates to:
+  /// **'Mila'**
+  String get voiceMila;
+
+  /// No description provided for @voiceOscar.
+  ///
+  /// In en, this message translates to:
+  /// **'Oscar'**
+  String get voiceOscar;
+
+  /// No description provided for @voiceTheo.
+  ///
+  /// In en, this message translates to:
+  /// **'Theo'**
+  String get voiceTheo;
+
+  /// No description provided for @voiceDaniel.
+  ///
+  /// In en, this message translates to:
+  /// **'Daniel'**
+  String get voiceDaniel;
+
+  /// No description provided for @voiceMax.
+  ///
+  /// In en, this message translates to:
+  /// **'Max'**
+  String get voiceMax;
+
+  /// No description provided for @voiceLeo.
+  ///
+  /// In en, this message translates to:
+  /// **'Leo'**
+  String get voiceLeo;
+
+  /// No description provided for @voiceFemale.
+  ///
+  /// In en, this message translates to:
+  /// **'Female'**
+  String get voiceFemale;
+
+  /// No description provided for @voiceMale.
+  ///
+  /// In en, this message translates to:
+  /// **'Male'**
+  String get voiceMale;
+
+  /// No description provided for @voiceHear.
+  ///
+  /// In en, this message translates to:
+  /// **'Hear {voice}'**
+  String voiceHear(String voice);
+
+  /// No description provided for @voiceStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop {voice}'**
+  String voiceStop(String voice);
+
+  /// No description provided for @voiceSampleText.
+  ///
+  /// In en, this message translates to:
+  /// **'Hello, I’m {voice}. Shall we open a book?'**
+  String voiceSampleText(String voice);
+
+  /// No description provided for @voiceSampleLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Language of the samples'**
+  String get voiceSampleLanguage;
+
+  /// No description provided for @voiceSampleFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'This sample could not be played.'**
+  String get voiceSampleFailed;
+
+  /// No description provided for @voiceChoiceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Who should read to you?'**
+  String get voiceChoiceTitle;
+
+  /// No description provided for @voicesDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download voices, {size} MB'**
+  String voicesDownload(int size);
+
+  /// No description provided for @voicesFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Free. All ten come together, so you can switch later.'**
+  String get voicesFree;
+
+  /// No description provided for @voicesTerms.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer-made voices. By downloading you accept <link>their terms of use</link>'**
+  String get voicesTerms;
+
+  /// No description provided for @voicesTermsAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer-made voices. <link>Their terms of use</link>'**
+  String get voicesTermsAgain;
+
+  /// No description provided for @voicesTermsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Terms of use'**
+  String get voicesTermsTitle;
+
+  /// No description provided for @allLicences.
+  ///
+  /// In en, this message translates to:
+  /// **'<link>All licences in this app</link>'**
+  String get allLicences;
+
+  /// No description provided for @voicesUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Voices use {size} MB'**
+  String voicesUse(int size);
+
+  /// No description provided for @voicesDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading: {done} of {total} MB'**
+  String voicesDownloading(int done, int total);
+
+  /// No description provided for @voicesPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused: {done} of {total} MB'**
+  String voicesPaused(int done, int total);
+
+  /// No description provided for @voicesShowDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Show download'**
+  String get voicesShowDownload;
+
+  /// No description provided for @voicesRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get voicesRemove;
+
+  /// No description provided for @voicesRemoveQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the voices?'**
+  String get voicesRemoveQuestion;
+
+  /// No description provided for @voicesRemoveText.
+  ///
+  /// In en, this message translates to:
+  /// **'Your books and notes stay. To listen again, you will need to download the voices again, {size} MB.'**
+  String voicesRemoveText(int size);
+
+  /// No description provided for @voicesNotRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'The voices were not removed: something went wrong. Try again.'**
+  String get voicesNotRemoved;
 }
 
 class _GeneratedLocalizationDelegate extends LocalizationsDelegate<GeneratedLocalization> {

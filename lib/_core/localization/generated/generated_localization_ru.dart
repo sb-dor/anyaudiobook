@@ -187,9 +187,6 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
   String get uploadButton => 'Загрузить';
 
   @override
-  String get downloadButton => 'Скачать';
-
-  @override
   String get shareButton => 'Поделиться';
 
   @override
@@ -620,4 +617,118 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
   @override
   String get voicesFailedText =>
       'Что-то пошло не так. Попробуйте ещё раз. Всё, что уже загружено, сохранится.';
+
+  @override
+  String get voiceNora => 'Нора';
+
+  @override
+  String get voiceAlice => 'Алиса';
+
+  @override
+  String get voiceVera => 'Вера';
+
+  @override
+  String get voiceJune => 'Джун';
+
+  @override
+  String get voiceMila => 'Мила';
+
+  @override
+  String get voiceOscar => 'Оскар';
+
+  @override
+  String get voiceTheo => 'Тео';
+
+  @override
+  String get voiceDaniel => 'Даниэль';
+
+  @override
+  String get voiceMax => 'Макс';
+
+  @override
+  String get voiceLeo => 'Лео';
+
+  @override
+  String get voiceFemale => 'Женский';
+
+  @override
+  String get voiceMale => 'Мужской';
+
+  @override
+  String voiceHear(String voice) {
+    return 'Послушать голос: $voice';
+  }
+
+  @override
+  String voiceStop(String voice) {
+    return 'Остановить голос: $voice';
+  }
+
+  @override
+  String voiceSampleText(String voice) {
+    return 'Привет, я $voice. Откроем книгу?';
+  }
+
+  @override
+  String get voiceSampleLanguage => 'Язык примеров';
+
+  @override
+  String get voiceSampleFailed => 'Не удалось воспроизвести этот пример.';
+
+  @override
+  String get voiceChoiceTitle => 'Кто будет вам читать?';
+
+  @override
+  String voicesDownload(int size) {
+    return 'Скачать голоса, $size МБ';
+  }
+
+  @override
+  String get voicesFree =>
+      'Бесплатно. Загружаются сразу все десять, поэтому голос можно сменить и потом.';
+
+  @override
+  String get voicesTerms =>
+      'Голоса созданы компьютером. Скачивая их, вы принимаете <link>условия использования</link>';
+
+  @override
+  String get voicesTermsAgain => 'Голоса созданы компьютером. <link>Условия использования</link>';
+
+  @override
+  String get voicesTermsTitle => 'Условия использования';
+
+  @override
+  String get allLicences => '<link>Все лицензии приложения</link>';
+
+  @override
+  String voicesUse(int size) {
+    return 'Голоса занимают $size МБ';
+  }
+
+  @override
+  String voicesDownloading(int done, int total) {
+    return 'Загружается: $done из $total МБ';
+  }
+
+  @override
+  String voicesPaused(int done, int total) {
+    return 'Пауза: $done из $total МБ';
+  }
+
+  @override
+  String get voicesShowDownload => 'Показать загрузку';
+
+  @override
+  String get voicesRemove => 'Удалить';
+
+  @override
+  String get voicesRemoveQuestion => 'Удалить голоса?';
+
+  @override
+  String voicesRemoveText(int size) {
+    return 'Книги и заметки останутся. Чтобы снова слушать, голоса нужно будет скачать ещё раз, $size МБ.';
+  }
+
+  @override
+  String get voicesNotRemoved => 'Голоса не удалены: что-то пошло не так. Попробуйте ещё раз.';
 }

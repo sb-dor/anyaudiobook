@@ -188,9 +188,6 @@ class GeneratedLocalizationEn extends GeneratedLocalization {
   String get uploadButton => 'Upload';
 
   @override
-  String get downloadButton => 'Download';
-
-  @override
   String get shareButton => 'Share';
 
   @override
@@ -618,4 +615,117 @@ class GeneratedLocalizationEn extends GeneratedLocalization {
   @override
   String get voicesFailedText =>
       'Something went wrong. Try again. What has already arrived is kept.';
+
+  @override
+  String get voiceNora => 'Nora';
+
+  @override
+  String get voiceAlice => 'Alice';
+
+  @override
+  String get voiceVera => 'Vera';
+
+  @override
+  String get voiceJune => 'June';
+
+  @override
+  String get voiceMila => 'Mila';
+
+  @override
+  String get voiceOscar => 'Oscar';
+
+  @override
+  String get voiceTheo => 'Theo';
+
+  @override
+  String get voiceDaniel => 'Daniel';
+
+  @override
+  String get voiceMax => 'Max';
+
+  @override
+  String get voiceLeo => 'Leo';
+
+  @override
+  String get voiceFemale => 'Female';
+
+  @override
+  String get voiceMale => 'Male';
+
+  @override
+  String voiceHear(String voice) {
+    return 'Hear $voice';
+  }
+
+  @override
+  String voiceStop(String voice) {
+    return 'Stop $voice';
+  }
+
+  @override
+  String voiceSampleText(String voice) {
+    return 'Hello, I’m $voice. Shall we open a book?';
+  }
+
+  @override
+  String get voiceSampleLanguage => 'Language of the samples';
+
+  @override
+  String get voiceSampleFailed => 'This sample could not be played.';
+
+  @override
+  String get voiceChoiceTitle => 'Who should read to you?';
+
+  @override
+  String voicesDownload(int size) {
+    return 'Download voices, $size MB';
+  }
+
+  @override
+  String get voicesFree => 'Free. All ten come together, so you can switch later.';
+
+  @override
+  String get voicesTerms =>
+      'Computer-made voices. By downloading you accept <link>their terms of use</link>';
+
+  @override
+  String get voicesTermsAgain => 'Computer-made voices. <link>Their terms of use</link>';
+
+  @override
+  String get voicesTermsTitle => 'Terms of use';
+
+  @override
+  String get allLicences => '<link>All licences in this app</link>';
+
+  @override
+  String voicesUse(int size) {
+    return 'Voices use $size MB';
+  }
+
+  @override
+  String voicesDownloading(int done, int total) {
+    return 'Downloading: $done of $total MB';
+  }
+
+  @override
+  String voicesPaused(int done, int total) {
+    return 'Paused: $done of $total MB';
+  }
+
+  @override
+  String get voicesShowDownload => 'Show download';
+
+  @override
+  String get voicesRemove => 'Remove';
+
+  @override
+  String get voicesRemoveQuestion => 'Remove the voices?';
+
+  @override
+  String voicesRemoveText(int size) {
+    return 'Your books and notes stay. To listen again, you will need to download the voices again, $size MB.';
+  }
+
+  @override
+  String get voicesNotRemoved => 'The voices were not removed: something went wrong. Try again.';
 }

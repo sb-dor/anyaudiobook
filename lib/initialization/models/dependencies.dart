@@ -8,6 +8,7 @@ import 'package:anyaudiobook/initialization/widget/dependencies_scope.dart';
 import 'package:anyaudiobook/library/data/library_repository.dart';
 import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
 import 'package:anyaudiobook/voice_download/bloc/voice_download_bloc.dart';
+import 'package:anyaudiobook/voices/data/sample_player.dart';
 import 'package:database/database.dart';
 import 'package:flutter/widgets.dart';
 import 'package:l/l.dart';
@@ -37,6 +38,9 @@ class Dependencies {
 
   /// The voices on this device and their download.
   late final VoiceDownloadBloc voiceDownloadBloc;
+
+  /// Plays the samples of the voices.
+  late final ISamplePlayer samplePlayer;
 
   /// The books, their text, notes and saved places.
   late final AppDatabase database;

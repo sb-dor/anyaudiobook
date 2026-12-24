@@ -21,7 +21,7 @@ class PageFrame extends StatelessWidget {
   /// The content, from the top down.
   final List<Widget> children;
 
-  /// The buttons at the bottom.
+  /// The buttons at the bottom, if there are any.
   final List<Widget> actions;
 
   /// What a screen reader says of the close button; no button without it.
@@ -69,12 +69,14 @@ class PageFrame extends StatelessWidget {
                               if (centered) const Spacer(),
                               ...children,
                               const Spacer(),
-                              SizedBox(height: tight ? 12 : 24),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                spacing: 12,
-                                children: actions,
-                              ),
+                              if (actions.isNotEmpty) ...<Widget>[
+                                SizedBox(height: tight ? 12 : 24),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  spacing: 12,
+                                  children: actions,
+                                ),
+                              ],
                             ],
                           ),
                         ),

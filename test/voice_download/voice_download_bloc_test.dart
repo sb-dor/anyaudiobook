@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:anyaudiobook/voice_download/bloc/voice_download_bloc.dart';
 import 'package:anyaudiobook/voice_download/data/file_downloader.dart';
 import 'package:anyaudiobook/voice_download/data/voice_download_repository.dart';
@@ -214,6 +216,29 @@ void main() {
       expect(repository.calls, <String>['download']);
     });
   });
+
+  for (final (what, queued) in <(String, VoiceDownloadEvent?)>[
+    ('the check at the start', null),
+    ('the check, with a tap behind it', const VoiceDownloadEvent.start()),
+  ]) {
+    test('closing the bloc ends $what', () async {
+      repository
+        ..left = queued == null ? const UnfinishedDownload(done: 5, paused: false) : null
+        ..checkGate = Completer<void>();
+      bloc.add(const VoiceDownloadEvent.check());
+      if (queued != null) bloc.add(queued);
+      await pumpEventQueue();
+
+      final closed = bloc.close();
+      repository.checkGate!.complete();
+      await closed;
+      await pumpEventQueue();
+
+      // Nobody would hear it, and what it tells would be an error.
+      expect(repository.downloads, 0);
+      expect(observer.errors, isEmpty);
+    });
+  }
 
   test('closing the bloc leaves the download to the system', () async {
     await add(const VoiceDownloadEvent.start());

@@ -82,10 +82,14 @@ void main() {
   test('the progress adds up over the files', () async {
     final run = _Run(repository().download());
     await downloader.asked(2);
-    expect(downloader.addresses, <Uri>[
-      Uri.parse('https://voices.test/pinned/small.bin'),
-      Uri.parse('https://voices.test/pinned/large.onnx'),
-    ]);
+    // Both are fetched at once: either may be asked for first.
+    expect(
+      downloader.addresses,
+      unorderedEquals(<Uri>[
+        Uri.parse('https://voices.test/pinned/small.bin'),
+        Uri.parse('https://voices.test/pinned/large.onnx'),
+      ]),
+    );
 
     downloader.progress('large.onnx', .5);
     await run.at(450);

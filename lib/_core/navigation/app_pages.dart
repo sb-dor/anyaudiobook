@@ -1,3 +1,4 @@
+import 'package:anyaudiobook/_core/widget/licences_screen.dart';
 import 'package:anyaudiobook/book_adding/bloc/book_adding_bloc.dart';
 import 'package:anyaudiobook/book_adding/widgets/book_adding_config_widget.dart';
 import 'package:anyaudiobook/book_adding/widgets/book_problem_screen.dart';
@@ -7,6 +8,8 @@ import 'package:anyaudiobook/library/widgets/library_config_widget.dart';
 import 'package:anyaudiobook/listening/widgets/listening_screen.dart';
 import 'package:anyaudiobook/notes/widgets/notes_screen.dart';
 import 'package:anyaudiobook/voice_download/widgets/voice_download_config_widget.dart';
+import 'package:anyaudiobook/voices/widgets/voice_choice_screen.dart';
+import 'package:anyaudiobook/voices/widgets/voice_terms_screen.dart';
 import 'package:anyaudiobook/voices/widgets/voices_screen.dart';
 import 'package:book_reader/book_reader.dart';
 import 'package:material_ui/material_ui.dart';
@@ -36,7 +39,40 @@ sealed class AppPage extends MaterialPage<void> {
   int get hashCode => key.hashCode;
 }
 
-/// The tabs: the first page of the app.
+/// The choice of a voice: the first page of the app until it is made.
+final class VoiceChoicePage extends AppPage {
+  const VoiceChoicePage()
+    : super(
+        name: 'voiceChoice',
+        arguments: null,
+        child: const VoiceChoiceScreen(),
+        key: const ValueKey<String>('voiceChoice'),
+      );
+}
+
+/// The licence of the voices.
+final class VoiceTermsPage extends AppPage {
+  const VoiceTermsPage()
+    : super(
+        name: 'voiceTerms',
+        arguments: null,
+        child: const VoiceTermsScreen(),
+        key: const ValueKey<String>('voiceTerms'),
+      );
+}
+
+/// Flutter's list of the licences of all the app uses.
+final class LicencesPage extends AppPage {
+  const LicencesPage()
+    : super(
+        name: 'licences',
+        arguments: null,
+        child: const LicencesScreen(),
+        key: const ValueKey<String>('licences'),
+      );
+}
+
+/// The tabs: the first page of the app once a voice is chosen.
 final class HomePage extends AppPage {
   const HomePage()
     : super(

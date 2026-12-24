@@ -16,6 +16,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../helpers/fake_book_adding.dart';
 import '../helpers/fake_library.dart';
+import '../helpers/fake_sample_player.dart';
 import '../helpers/pump_app.dart';
 import '../helpers/sizes.dart';
 
@@ -30,8 +31,11 @@ void main() {
     picker = FakeBookFilePicker();
   });
 
-  Future<void> open(WidgetTester tester, {AppSettings settings = const AppSettings.defaults()}) =>
-      pumpApp(tester, adding: repository, picker: picker, settings: settings);
+  Future<void> open(
+    WidgetTester tester, {
+    AppSettings settings = const AppSettings.defaults(),
+    FakeSamplePlayer? samples,
+  }) => pumpApp(tester, adding: repository, picker: picker, settings: settings, samples: samples);
 
   /// Chooses a file from the empty library.
   Future<void> choose(WidgetTester tester, {String label = 'Choose a file'}) async {
@@ -324,6 +328,27 @@ void main() {
     await tap(tester, find.text('Add to library'));
 
     expect(repository.saved.single.voice, isNull);
+  });
+
+  testWidgets('a sample that fails says so in the sheet of the voices', (tester) async {
+    setWindow(tester, _phone);
+    final samples = FakeSamplePlayer()..failure = Exception('broken');
+    await open(tester, samples: samples);
+    await choose(tester);
+    await tell(tester, BookAddingReady(preparedBook()));
+    await tap(tester, find.text('Voice'));
+    final message = find.text('This sample could not be played.');
+    expect(message, findsNothing);
+
+    // The last of the list: the message is in sight wherever the list has been scrolled to.
+    await tap(tester, find.byTooltip('Hear Leo'));
+    expect(message.hitTestable(), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+
+    samples.failure = null;
+    await tap(tester, find.byTooltip('Hear Max'));
+    expect(message, findsNothing);
+    expect(find.byTooltip('Stop Max'), findsOneWidget);
   });
 
   testWidgets('Start listening saves and opens the book to be played', (tester) async {
