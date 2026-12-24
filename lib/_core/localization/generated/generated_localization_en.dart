@@ -13,7 +13,13 @@ class GeneratedLocalizationEn extends GeneratedLocalization {
   String get appTitle => 'anyaudiobook';
 
   @override
-  String get homeMessage => 'Your app starts here';
+  String get libraryTitle => 'Library';
+
+  @override
+  String get notesTitle => 'Notes';
+
+  @override
+  String get voicesTitle => 'Voices';
 
   @override
   String get localeCode => 'en_US';

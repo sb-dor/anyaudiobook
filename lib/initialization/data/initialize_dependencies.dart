@@ -6,6 +6,8 @@ import 'package:anyaudiobook/_core/telemetry/error_util.dart';
 import 'package:anyaudiobook/_core/telemetry/expected_failure.dart';
 import 'package:anyaudiobook/_core/telemetry/telemetry_setup.dart';
 import 'package:anyaudiobook/initialization/models/dependencies.dart';
+import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
+import 'package:anyaudiobook/settings/data/settings_repository.dart';
 import 'package:l/l.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -72,4 +74,12 @@ final Map<String, _InitializationStep> _initializationSteps = <String, _Initiali
       dependencies.sharedPreferences = await SharedPreferencesWithCache.create(
         cacheOptions: const SharedPreferencesWithCacheOptions(),
       ),
+  // Before the first frame: the theme is drawn from the stored choice at once.
+  'Load settings': (dependencies) async {
+    final repository = SettingsRepositoryImpl(preferences: dependencies.sharedPreferences);
+    dependencies.settingsBloc = SettingsBloc(
+      repository: repository,
+      initialState: SettingsState.idle(data: await repository.load()),
+    );
+  },
 };

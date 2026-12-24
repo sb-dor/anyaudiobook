@@ -1,7 +1,9 @@
 {
   "@@locale": "en",
   "appTitle": "anyaudiobook",
-  "homeMessage": "Your app starts here",
+  "libraryTitle": "Library",
+  "notesTitle": "Notes",
+  "voicesTitle": "Voices",
   "localeCode": "en_US",
   "languageCode": "en",
   "language": "English",

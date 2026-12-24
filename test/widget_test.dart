@@ -1,33 +1,27 @@
 import 'dart:convert';
 
 import 'package:anyaudiobook/_core/localization/localization.dart';
+import 'package:anyaudiobook/_core/widget/titled_screen.dart';
 import 'package:anyaudiobook/home/widgets/home_screen.dart';
-import 'package:anyaudiobook/initialization/models/dependencies.dart';
-import 'package:anyaudiobook/initialization/widget/app.dart';
+import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
+import 'package:anyaudiobook/settings/models/app_settings.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui/ui.dart';
 
-/// The app does not read the preferences yet, so the test needs no platform storage.
-class _FakePreferences implements SharedPreferencesWithCache {
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
+import 'helpers/pump_app.dart';
 
-Future<BuildContext> _pumpApp(WidgetTester tester) async {
-  final dependencies = Dependencies()..sharedPreferences = _FakePreferences();
-  await tester.pumpWidget(dependencies.inject(child: const App()));
-  await tester.pumpAndSettle();
+Future<BuildContext> _pumpApp(WidgetTester tester, {AppSettings? settings}) async {
+  await pumpApp(tester, settings: settings ?? const AppSettings.defaults());
   return tester.element(find.byType(HomeScreen));
 }
 
 void main() {
-  testWidgets('the app shows its title', (tester) async {
-    final title = Localization.of(await _pumpApp(tester)).appTitle;
+  testWidgets('the app starts in the Library', (tester) async {
+    final title = Localization.of(await _pumpApp(tester)).libraryTitle;
 
-    expect(find.text(title), findsOneWidget);
+    expect(find.widgetWithText(TitledScreen, title), findsOneWidget);
   });
 
   testWidgets('the theme follows the system', (tester) async {
@@ -36,6 +30,30 @@ void main() {
 
     final context = await _pumpApp(tester);
 
+    expect(context.colors.background, AppColors.dark.background);
+  });
+
+  testWidgets('a stored theme wins over the system', (tester) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+
+    final context = await _pumpApp(
+      tester,
+      settings: const AppSettings.defaults().copyWith(theme: ThemeMode.light),
+    );
+
+    expect(context.colors.background, AppColors.light.background);
+  });
+
+  testWidgets('saving another theme repaints the app', (tester) async {
+    final dependencies = await pumpApp(tester);
+
+    dependencies.settingsBloc.add(
+      SettingsEvent.save(const AppSettings.defaults().copyWith(theme: ThemeMode.dark)),
+    );
+    await tester.pumpAndSettle();
+
+    final context = tester.element(find.byType(HomeScreen));
     expect(context.colors.background, AppColors.dark.background);
   });
 

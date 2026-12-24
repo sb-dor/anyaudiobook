@@ -1,7 +1,9 @@
 {
   "@@locale": "ru",
   "appTitle": "anyaudiobook",
-  "homeMessage": "Ваше приложение начинается здесь",
+  "libraryTitle": "Библиотека",
+  "notesTitle": "Заметки",
+  "voicesTitle": "Голоса",
   "localeCode": "ru_RU",
   "languageCode": "ru",
   "language": "Русский",

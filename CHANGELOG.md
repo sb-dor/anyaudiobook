@@ -11,6 +11,8 @@ changed for them, not which files changed. See `docs/rules/configuration.md`, "C
 
 - The app's own day and night colours, which follow the system, and the fonts Onest and Literata.
 - Large system text enlarges the app's text up to one and a half times.
+- Three tabs, Library, Notes and Voices, which stand at the bottom or at a side edge as the
+  window allows.
 
 ## [1.0.0] - 2026-12-24
 

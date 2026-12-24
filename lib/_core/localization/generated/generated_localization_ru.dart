@@ -13,7 +13,13 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
   String get appTitle => 'anyaudiobook';
 
   @override
-  String get homeMessage => 'Ваше приложение начинается здесь';
+  String get libraryTitle => 'Библиотека';
+
+  @override
+  String get notesTitle => 'Заметки';
+
+  @override
+  String get voicesTitle => 'Голоса';
 
   @override
   String get localeCode => 'ru_RU';

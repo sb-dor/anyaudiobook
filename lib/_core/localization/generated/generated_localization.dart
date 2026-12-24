@@ -95,11 +95,23 @@ abstract class GeneratedLocalization {
   /// **'anyaudiobook'**
   String get appTitle;
 
-  /// No description provided for @homeMessage.
+  /// No description provided for @libraryTitle.
   ///
   /// In en, this message translates to:
-  /// **'Your app starts here'**
-  String get homeMessage;
+  /// **'Library'**
+  String get libraryTitle;
+
+  /// No description provided for @notesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get notesTitle;
+
+  /// No description provided for @voicesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Voices'**
+  String get voicesTitle;
 
   /// No description provided for @localeCode.
   ///
