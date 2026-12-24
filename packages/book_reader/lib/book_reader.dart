@@ -3,3 +3,4 @@ library;
 
 export 'src/book_text.dart';
 export 'src/language.dart';
+export 'src/sentences.dart';
