@@ -11,7 +11,11 @@ resolution: workspace
 
 # Pure Dart: the module imports no package:flutter. Its tests run with `flutter test`.
 dependencies:
+  archive: ^4.8.0
   characters: ^1.4.1
+  enough_convert: ^1.7.1
+  html: ^0.15.8
+  xml: ^7.2.0
 
 dev_dependencies:
   flutter_test:
