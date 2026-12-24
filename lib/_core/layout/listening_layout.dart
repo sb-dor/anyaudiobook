@@ -109,6 +109,18 @@ final class ListeningLayout {
   }
 }
 
+/// The width of the left of two halves that meet at the fold, or in the middle of the window, for a
+/// screen of the tabs.
+double leftHalfWidthOf(BuildContext context) {
+  // What stands left of the content, a rail or the screen's inset, is taken from the left half, so
+  // that the halves meet in the middle. The view is asked: MediaQuery here has had both taken off.
+  final view = View.of(context);
+  final inset = view.padding.left / view.devicePixelRatio;
+  final layout = context.listeningLayout;
+  final start = layout.tabs == TabsPlace.leftRail ? sideStripWidth(inset) : inset;
+  return (layout.fold?.left ?? MediaQuery.sizeOf(context).width / 2) - start;
+}
+
 /// `context.listeningLayout`: the layout of the window this context is in. Rebuilds on every change
 /// of the window's size or folds, so read it in a screen's root, not in small widgets.
 extension ListeningLayoutContext on BuildContext {

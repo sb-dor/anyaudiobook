@@ -307,20 +307,11 @@ class _Halves extends StatelessWidget {
     final localization = Localization.of(context);
     final current = this.current;
     final others = current == null ? books : books.sublist(1);
-    final window = MediaQuery.sizeOf(context).width;
-    // What stands left of the content, a rail or the screen's inset, is taken from the left half,
-    // so that the halves meet in the middle. The view is asked: MediaQuery here has had both
-    // taken off.
-    final view = View.of(context);
-    final inset = view.padding.left / view.devicePixelRatio;
-    final start = context.listeningLayout.tabs == TabsPlace.leftRail
-        ? sideStripWidth(inset)
-        : inset;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         SizedBox(
-          width: (fold?.left ?? window / 2) - start,
+          width: leftHalfWidthOf(context),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
