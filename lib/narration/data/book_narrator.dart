@@ -67,7 +67,7 @@ enum NarrationStatus {
   /// The last sentence is over.
   finished,
 
-  /// Three sentences in a row could not be spoken. Playing tries them again.
+  /// Three sentences in a row could not be made or played. Playing tries them again.
   failed,
 }
 
@@ -98,7 +98,7 @@ const Duration _timeAhead = Duration(seconds: 30);
 const int _keptBehind = 5;
 const int _keptAhead = 20;
 
-/// So many sentences in a row that cannot be spoken end the playing.
+/// So many sentences in a row that cannot be made or played end the playing.
 const int _failuresToStop = 3;
 
 /// So long after the last jump nothing sounds: of quick taps on "next" only the last is heard.
@@ -173,10 +173,15 @@ final class BookNarrator implements IBookNarrator {
   /// The sentence that sounds, or did until the output ran dry in the middle of it.
   int? _sounding;
   bool _heardAny = false;
+
+  /// The sentences that could not be made, or not be played.
   final Set<int> _skipped = <int>{};
 
-  /// The sentences that failed since the last one that did not.
-  final List<int> _failedInARow = <int>[];
+  /// What the output has been given since it last had nothing.
+  final Set<SpokenAudio> _given = Set<SpokenAudio>.identity();
+
+  /// The sentences of it that have not started yet.
+  final Set<int> _unheard = <int>{};
 
   @override
   NarrationState get state => _state;
@@ -318,6 +323,7 @@ final class BookNarrator implements IBookNarrator {
     if (_sounding != sentence) return pause();
     _pausesAfterSentence = true;
     _look(_output.dropAfterCurrent());
+    _unheard.clear();
     if (_nextSentence > sentence) {
       _nextSentence = sentence + 1;
       _nextPiece = 0;
@@ -368,7 +374,8 @@ final class BookNarrator implements IBookNarrator {
     _heardAny = false;
     _pausesAfterSentence = false;
     _skipped.clear();
-    _failedInARow.clear();
+    _given.clear();
+    _unheard.clear();
     _look(_output.clear());
   }
 
@@ -385,14 +392,17 @@ final class BookNarrator implements IBookNarrator {
     _look(atWork ? _activity.begin() : _activity.end());
   }
 
-  /// Gives the output every ready piece in order, up to the first that is missing.
+  /// Gives the output every ready piece in order, up to the first that is missing, or to so many
+  /// skipped ones that the playing ends there.
   void _give() {
     if (_quiet != null) return;
     while (_nextSentence < _sentences.length) {
       if (_pausesAfterSentence && _nextSentence > _state.sentence) return;
+      if (_skippedBefore(_nextSentence) >= _failuresToStop) return;
       if (!_skipped.contains(_nextSentence)) {
         final speech = _speeches[_nextSentence];
         if (speech == null) return;
+        if (_nextPiece == 0) _unheard.add(_nextSentence);
         for (; _nextPiece < speech.pieces.length; _nextPiece++) {
           unawaited(_add(_nextSentence, speech.pieces[_nextPiece]));
           _dry = false;
@@ -407,8 +417,14 @@ final class BookNarrator implements IBookNarrator {
 
   Future<void> _add(int sentence, SpokenAudio audio) async {
     final run = _run;
+    _given.add(audio);
     try {
       await _output.add(sentence, audio);
+    } on SpeechException catch (error, stackTrace) {
+      // The player refused this file and takes others.
+      if (run != _run) return;
+      _onError(error, stackTrace);
+      if (_given.remove(audio) && _given.isEmpty) _onRanDry();
     } on Object catch (error, stackTrace) {
       if (run != _run) return;
       _onError(error, stackTrace);
@@ -424,10 +440,11 @@ final class BookNarrator implements IBookNarrator {
   _Piece? _nextToMake() {
     var sentence = _nextSentence;
     // After a jump the output has not been given yet what is ready.
-    while (_skipped.contains(sentence) || (_speeches[sentence]?.isWhole ?? false)) {
+    while (_skippedBefore(sentence) < _failuresToStop &&
+        (_skipped.contains(sentence) || (_speeches[sentence]?.isWhole ?? false))) {
       sentence++;
     }
-    if (sentence >= _sentences.length || _failedInARow.length >= _failuresToStop) return null;
+    if (sentence >= _sentences.length || _skippedBefore(sentence) >= _failuresToStop) return null;
     if (sentence != _state.sentence &&
         (!_wanted || _pausesAfterSentence || _isEnoughAhead(sentence))) {
       return null;
@@ -455,6 +472,7 @@ final class BookNarrator implements IBookNarrator {
 
   Future<void> _make(ISpeechMaker maker, _Piece piece) async {
     final run = _run;
+    final speech = _speeches[piece.sentence];
     _making = true;
     SpokenAudio? audio;
     try {
@@ -464,7 +482,8 @@ final class BookNarrator implements IBookNarrator {
       if (run == _run) _onError(error, stackTrace);
     }
     _making = false;
-    if (run != _run) {
+    // The beginning may have been refused meanwhile: then its rest is of no use either.
+    if (run != _run || !identical(speech, _speeches[piece.sentence])) {
       if (audio != null) _delete(audio);
     } else if (audio != null) {
       _keep(piece, audio);
@@ -481,17 +500,33 @@ final class BookNarrator implements IBookNarrator {
     speech.pieces.add(audio);
     speech.rest = piece.rest;
     if (piece.rest != null) return;
-    _failedInARow.clear();
     _lengths.add((piece.sentence, speech.length));
   }
 
   void _skip(int sentence) {
     _skipped.add(sentence);
-    _failedInARow.add(sentence);
     if (_dry) _moveOn(_state.sentence);
   }
 
+  /// How many sentences in a row are skipped right before [sentence].
+  int _skippedBefore(int sentence) {
+    var first = sentence;
+    while (_skipped.contains(first - 1)) {
+      first--;
+    }
+    return sentence - first;
+  }
+
   void _onStarted(int sentence) {
+    _unheard.where((unheard) => unheard < sentence).toList().forEach(_refuse);
+    _unheard.remove(sentence);
+    final skipped = _skippedBefore(sentence);
+    if (skipped >= _failuresToStop) {
+      // Too many were refused at once to stop before this one.
+      _newRun(sentence - skipped);
+      _stop(sentence - skipped, NarrationStatus.failed);
+      return _goOn();
+    }
     _sounding = sentence;
     _heardAny = true;
     if (sentence > _nextSentence || (sentence == _nextSentence && _nextPiece == 0)) {
@@ -506,10 +541,34 @@ final class BookNarrator implements IBookNarrator {
 
   void _onRanDry() {
     _dry = true;
-    // Everything given is over, even what never started: the player may have refused the file.
+    _given.clear();
+    // Everything given is over, even what never started: the player refused it.
+    if (_wanted) {
+      _unheard.toList().forEach(_refuse);
+    } else if (_unheard.firstOrNull case final first?) {
+      // Nobody waits for it: playing tries it again.
+      _unheard
+        ..forEach(_dropSpeech)
+        ..clear();
+      _nextSentence = first;
+      _nextPiece = 0;
+      _prepares = false;
+    }
     _moveOn(_nextSentence);
     _goOn();
   }
+
+  /// The player did not take the sound of [sentence]: it counts as one that could not be made.
+  void _refuse(int sentence) {
+    _unheard.remove(sentence);
+    _skipped.add(sentence);
+    _dropSpeech(sentence);
+    if (_nextSentence > sentence) return;
+    _nextSentence = sentence + 1; // its rest was still to come
+    _nextPiece = 0;
+  }
+
+  void _dropSpeech(int sentence) => _speeches.remove(sentence)?.pieces.forEach(_delete);
 
   /// Nothing sounds any more: stands at [sentence], or at the first after it that is not skipped,
   /// or ends.
@@ -518,10 +577,11 @@ final class BookNarrator implements IBookNarrator {
     while (_skipped.contains(next)) {
       next++;
     }
+    final skipped = _skippedBefore(next);
     final atEnd = next >= _sentences.length;
-    final heardNothing = atEnd && !_heardAny && _failedInARow.isNotEmpty;
-    if (heardNothing || _failedInARow.length >= _failuresToStop) {
-      _stop(_failedInARow.first, NarrationStatus.failed);
+    final heardNothing = atEnd && !_heardAny && skipped > 0;
+    if (heardNothing || skipped >= _failuresToStop) {
+      _stop(next - skipped, NarrationStatus.failed);
     } else if (atEnd) {
       _stop(_sentences.length - 1, NarrationStatus.finished);
     } else if (_pausesAfterSentence && next != _state.sentence) {

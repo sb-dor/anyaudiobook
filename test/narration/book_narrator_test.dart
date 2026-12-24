@@ -465,6 +465,31 @@ void main() {
       expect(rig.output.queue, [2, 2]);
     });
 
+    narration('three after it fail meanwhile: the ready target is heard first', (rig) {
+      rig
+        ..open(_short(20), at: 4)
+        ..play()
+        ..finish()
+        ..finish()
+        ..finish() // 5 and 6 are ready, 7 is being made
+        ..jumpTo(5)
+        ..fail()
+        ..fail()
+        ..fail()
+        ..fail()
+        ..expectState(5, NarrationStatus.preparing);
+      expect(rig.maker.busy, 0);
+
+      rig
+        ..settle()
+        ..expectState(5, NarrationStatus.playing)
+        ..end()
+        ..expectState(6, NarrationStatus.playing)
+        ..end()
+        ..expectState(7, NarrationStatus.failed);
+      expect(rig.output.heard, [4, 5, 6]);
+    });
+
     narration('a pause meanwhile stays silent; play then does not wait', (rig) {
       rig
         ..open(_short(20))
@@ -886,17 +911,150 @@ void main() {
         ..expectState(0, NarrationStatus.playing);
     });
 
-    narration('the player refuses everything that is ready: the next sentence is made', (rig) {
+    narration('the player refuses every file: failed where the row began, and play tries again', (
+      rig,
+    ) {
+      rig.output.refused.addAll([for (var i = 0; i < 20; i++) i]);
+      rig
+        ..open(_short(20), at: 4)
+        ..play()
+        ..finishAll()
+        ..expectState(4, NarrationStatus.failed);
+      expect(rig.output.heard, isEmpty);
+      expect(rig.output.isPlaying, isFalse);
+      expect(rig.states.map((state) => state.sentence), everyElement(lessThanOrEqualTo(6)));
+      expect(rig.maker.texts.toSet(), hasLength(lessThanOrEqualTo(4)));
+
+      rig.output.refused.clear();
+      final asked = rig.maker.asked.length;
+      rig
+        ..play()
+        ..finishAll()
+        ..expectState(4, NarrationStatus.playing);
+      // A file that was refused is made again.
+      expect(rig.maker.texts.skip(asked).take(3), ['Sentence 4.', 'Sentence 5.', 'Sentence 6.']);
+      expect(rig.output.heard, [4]);
+    });
+
+    narration('the player refuses everything that was ready: failed at the first of it', (rig) {
       rig.output.refused.addAll([1, 2, 3]);
       rig
         ..open(_short(20))
         ..play()
         ..finishAll()
         ..end()
-        ..expectState(4, NarrationStatus.preparing)
+        ..expectState(1, NarrationStatus.failed);
+      expect(rig.output.heard, [0]);
+    });
+
+    narration('three refused before one that is ready: failed too, and silent', (rig) {
+      rig.output.refused.addAll([1, 2, 3]);
+      rig
+        ..open(_short(20))
+        ..play()
+        ..finishAll(const Duration(seconds: 4))
+        ..end()
+        ..expectState(1, NarrationStatus.failed);
+      expect(rig.output.isPlaying, isFalse);
+      expect(rig.output.queue, isEmpty);
+    });
+
+    narration('two refused, then one that sounds: it goes on, and the count starts again', (rig) {
+      rig.output.refused.addAll([1, 2, 4, 5]);
+      rig
+        ..open(_short(20))
+        ..play()
+        ..finishAll()
+        ..end()
+        ..expectState(3, NarrationStatus.playing)
+        ..finishAll()
+        ..end()
+        ..expectState(6, NarrationStatus.playing);
+      expect(rig.output.heard, [0, 3, 6]);
+    });
+
+    narration('a refused file between two that could not be made: three in a row', (rig) {
+      rig.output.refused.add(2);
+      rig
+        ..open(_short(20))
+        ..play()
         ..finish()
-        ..expectState(4, NarrationStatus.playing);
-      expect(rig.output.heard, [0, 4]);
+        ..fail()
+        ..finish()
+        ..fail()
+        ..finishAll()
+        ..end()
+        ..expectState(1, NarrationStatus.failed);
+      expect(rig.output.isPlaying, isFalse);
+    });
+
+    narration('refused as soon as it is given: skipped, and three in a row are failed', (rig) {
+      rig
+        ..open(_short(20))
+        ..play();
+      rig.output.addError = const SpeechException(SpeechProblem.playback);
+      rig
+        ..finish()
+        ..expectState(1, NarrationStatus.preparing)
+        ..finish()
+        ..expectState(2, NarrationStatus.preparing)
+        ..finish()
+        ..expectState(0, NarrationStatus.failed);
+      expect(rig.errors, hasLength(3));
+
+      rig.output.addError = null;
+      rig
+        ..play()
+        ..finishAll()
+        ..expectState(0, NarrationStatus.playing);
+    });
+
+    narration('one refused as soon as it is given: the next one is heard', (rig) {
+      rig
+        ..open(_short(20))
+        ..play();
+      rig.output.addError = const SpeechException(SpeechProblem.playback);
+      rig.finish();
+      rig.output.addError = null;
+      rig
+        ..finishAll()
+        ..expectState(1, NarrationStatus.playing);
+      expect(rig.output.heard, [1]);
+    });
+
+    narration('refused while paused: stays there, and play makes it again', (rig) {
+      rig.output.addError = const SpeechException(SpeechProblem.playback);
+      rig
+        ..open(_short(20))
+        ..jumpTo(3)
+        ..finish()
+        ..settle()
+        ..expectState(3, NarrationStatus.paused);
+      expect(rig.maker.busy, 0);
+
+      rig.output.addError = null;
+      rig
+        ..play()
+        ..finish()
+        ..expectState(3, NarrationStatus.playing);
+      expect(rig.maker.texts.take(2), ['Sentence 3.', 'Sentence 3.']);
+      expect(rig.output.heard, [3]);
+    });
+
+    narration('the beginning of a sentence refused: its rest is thrown away', (rig) {
+      rig.output.refused.add(0);
+      rig
+        ..open([_long, 'Next.'])
+        ..play()
+        ..finish()
+        ..expectState(1, NarrationStatus.preparing);
+      expect(rig.maker.texts, [_beginning, _rest]);
+      rig.finish();
+      expect(rig.files, isEmpty);
+      rig
+        ..finish()
+        ..expectState(1, NarrationStatus.playing);
+      expect(rig.output.heard, [1]);
     });
 
     narration('the player refuses one in the middle: the one after it follows', (rig) {
