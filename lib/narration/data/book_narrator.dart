@@ -122,6 +122,7 @@ final class BookNarrator implements IBookNarrator {
       _output.started.listen(_onStarted),
       _output.ranDry.listen((_) => _onRanDry()),
       _output.playing.listen(_onPlaying),
+      _output.stuckAt.listen(_onStuck),
     ];
   }
 
@@ -555,6 +556,14 @@ final class BookNarrator implements IBookNarrator {
       _prepares = false;
     }
     _moveOn(_nextSentence);
+    _goOn();
+  }
+
+  /// The player stood still from [sentence] on, though it was told as started: nothing of it was
+  /// heard. What was made is kept, for playing tries it again.
+  void _onStuck(int sentence) {
+    _newRun(sentence);
+    _stop(sentence, NarrationStatus.failed);
     _goOn();
   }
 

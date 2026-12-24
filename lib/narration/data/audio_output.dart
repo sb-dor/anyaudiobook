@@ -20,6 +20,10 @@ abstract interface class IAudioOutput {
   /// for a call or unplugged headphones, `true` when the call is over.
   Stream<bool> get playing;
 
+  /// The player would not move at several files in a row, though they were told as [started]: the
+  /// sentence of the first. Everything given is dropped, and it is paused.
+  Stream<int> get stuckAt;
+
   /// Puts [audio] after everything given before; sentences come in the order of the book. May come
   /// twice for one [sentence]: its beginning, then the rest.
   Future<void> add(int sentence, SpokenAudio audio);
@@ -42,15 +46,15 @@ abstract interface class IAudioOutput {
 /// So many heard files stay in the player.
 const int _heardToKeep = 2;
 
-/// A player that has not moved so long after a file began, or should have ended, is started again.
-/// A healthy one on a Mac has moved after about 50 ms.
+/// So long after a file began, or should have ended, the player is asked whether it moves. A healthy
+/// one on a Mac has moved after about 50 ms.
 const Duration _timeToMove = Duration(milliseconds: 500);
 
 /// So often it is started at one file before that file counts as refused.
 const int _triesToMove = 5;
 
 /// So many files in a row at which it stands end the playing: then it is not the files.
-const int _standingFilesToHold = 3;
+const int _standingFilesToStop = 3;
 
 /// Plays the sentences as one playlist of `just_audio`.
 ///
@@ -76,6 +80,7 @@ final class AudioOutput implements IAudioOutput {
   final StreamController<int> _started = StreamController<int>.broadcast(sync: true);
   final StreamController<void> _ranDry = StreamController<void>.broadcast(sync: true);
   final StreamController<bool> _playing = StreamController<bool>.broadcast(sync: true);
+  final StreamController<int> _stuckAt = StreamController<int>.broadcast(sync: true);
 
   /// What was given since the last [clear].
   _Queue _queue = _Queue();
@@ -99,7 +104,7 @@ final class AudioOutput implements IAudioOutput {
   PlayerException? _failedMeanwhile;
 
   /// The file that was last looked at for movement, how often the player was asked about it, and
-  /// whether it was seen to move.
+  /// whether it answered that it moves.
   _Piece? _watched;
   int _timesAsked = 0;
   bool _hasMoved = false;
@@ -110,9 +115,6 @@ final class AudioOutput implements IAudioOutput {
   /// Whether it is being asked: its events tell a position made up by `just_audio` meanwhile.
   bool _asking = false;
 
-  /// At how many files it stood since one moved.
-  int _standingFiles = 0;
-
   @override
   Stream<int> get started => _started.stream;
 
@@ -121,6 +123,9 @@ final class AudioOutput implements IAudioOutput {
 
   @override
   Stream<bool> get playing => _playing.stream;
+
+  @override
+  Stream<int> get stuckAt => _stuckAt.stream;
 
   @override
   Future<void> add(int sentence, SpokenAudio audio) {
@@ -190,7 +195,6 @@ final class AudioOutput implements IAudioOutput {
   Future<void> play() {
     _wanted = true;
     _interrupted = false;
-    _standingFiles = 0;
     return _enqueue(() async => _playPlayer());
   }
 
@@ -213,7 +217,7 @@ final class AudioOutput implements IAudioOutput {
       unawaited(subscription.cancel());
     }
     await _enqueue(_player.dispose);
-    await (_started.close(), _ranDry.close(), _playing.close()).wait;
+    await (_started.close(), _ranDry.close(), _playing.close(), _stuckAt.close()).wait;
   }
 
   Future<void> _enqueue(Future<void> Function() command) {
@@ -294,6 +298,7 @@ final class AudioOutput implements IAudioOutput {
         queue.told = sentence;
         _started.add(sentence);
       case ProcessingState.completed:
+        queue.standing.clear();
         _goOnAfter(queue, index);
       case ProcessingState.idle || ProcessingState.loading || ProcessingState.buffering:
     }
@@ -312,8 +317,9 @@ final class AudioOutput implements IAudioOutput {
   /// Sees to it that a new file is really heard.
   ///
   /// On macOS and iOS the player can stand still for good, and call that playing, when a file is
-  /// added in the moment the last one ends (`just_audio` 0.10.6). A file that moves mostly tells so at
-  /// once; if not, the player is asked, once a file.
+  /// added in the moment the last one ends (`just_audio` 0.10.6). So it is asked once about every
+  /// file. The positions in its events prove nothing: that of the file before comes with the next
+  /// one, and `just_audio` makes up others from the clock.
   void _watch() {
     if (_changing || _asking) return;
     if (defaultTargetPlatform != TargetPlatform.macOS &&
@@ -321,31 +327,23 @@ final class AudioOutput implements IAudioOutput {
       return;
     }
     final piece = _current;
-    if (piece == null) {
+    if (piece == null || !identical(piece, _watched)) {
       _untilAsked?.cancel();
       _untilAsked = null;
-      return;
     }
+    if (piece == null) return;
     if (!identical(piece, _watched)) {
-      _untilAsked?.cancel();
-      _untilAsked = null;
+      // It came here by itself, so it moved.
+      if (_watched != null) _queue.standing.clear();
       _watched = piece;
       _timesAsked = 0;
       _hasMoved = false;
     }
-    if (_player.playbackEvent.updatePosition > Duration.zero) _onMoved();
     if (_hasMoved || _untilAsked != null) return;
     _untilAsked = Timer(_timeUntilAsked, () {
       _untilAsked = null;
       unawaited(_enqueue(() => _ask(piece)).onError<Object>(_onError));
     });
-  }
-
-  void _onMoved() {
-    _hasMoved = true;
-    _standingFiles = 0;
-    _untilAsked?.cancel();
-    _untilAsked = null;
   }
 
   /// A short file is asked for only when it should be over: it may end in the middle of the asking.
@@ -359,33 +357,42 @@ final class AudioOutput implements IAudioOutput {
   Future<void> _ask(_Piece piece) async {
     if (!identical(piece, _current)) return;
     // Starting it can make it load for a moment, and then there is no answer: that counts too.
-    if (++_timesAsked > _triesToMove) return _onStanding();
+    if (++_timesAsked > _triesToMove) return _onStanding(piece);
     _asking = true;
     try {
       // Sets the rate of the native player, the very thing that is 0 when it stands, and has it take
       // down its position. Only a change of the playlist makes it tell that one.
       await _player.setSpeed(_player.speed);
       final end = _queue.pieces.length;
-      if (!identical(piece, _current)) return;
-      await _change(() => _player.removeAudioSourceRange(end, end));
+      if (identical(piece, _current)) {
+        await _change(() => _player.removeAudioSourceRange(end, end));
+      }
     } finally {
       _asking = false;
+      // The next file came meanwhile, and was not looked at.
+      if (!identical(piece, _current)) _watch();
     }
-    if (!identical(piece, _current)) return _watch();
-    if (_player.playbackEvent.updatePosition > Duration.zero) return _onMoved();
-    return _timesAsked < _triesToMove ? _watch() : _onStanding();
+    if (!identical(piece, _current)) return;
+    if (_player.playbackEvent.updatePosition > Duration.zero) {
+      _hasMoved = true;
+      _queue.standing.clear();
+    } else if (_timesAsked < _triesToMove) {
+      _watch();
+    } else {
+      _onStanding(piece);
+    }
   }
 
-  /// Starting the player again did not help.
-  void _onStanding() {
-    _standingFiles++;
-    if (_standingFiles < _standingFilesToHold) {
+  /// Starting the player again did not help at [piece].
+  void _onStanding(_Piece piece) {
+    final standing = _queue.standing..add(piece.sentence);
+    if (standing.length < _standingFilesToStop) {
       return _onRefused(_player.playbackEvent.currentIndex);
     }
     _onError(const SpeechException(SpeechProblem.playback), StackTrace.current);
-    _watched = null; // playing tries it again
-    unawaited(_pausePlayer().onError<Object>(_onError));
-    _onPlayerDecided(playing: false);
+    _wanted = false;
+    unawaited(clear().onError<Object>(_onError));
+    _stuckAt.add(standing.first);
   }
 
   /// The player stopped at [index]: goes on with what it was given too late to notice, or tells that
@@ -460,6 +467,9 @@ final class _Queue {
 
   /// The last sentence that was told to have started.
   int told = -1;
+
+  /// The sentences of the files at which the player stood, since one moved.
+  final List<int> standing = <int>[];
 }
 
 final class _Piece {

@@ -23,6 +23,7 @@ void main() {
     output.started.listen((sentence) => events.add('$sentence'));
     output.ranDry.listen((_) => events.add('dry'));
     output.playing.listen((playing) => events.add(playing ? 'goes on' : 'held'));
+    output.stuckAt.listen((sentence) => events.add('stuck at $sentence'));
   }
 
   setUp(create);
@@ -230,7 +231,10 @@ void main() {
     }) {
       test(description, () {
         debugDefaultTargetPlatformOverride = platform;
-        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        addTearDown(() {
+          debugDefaultTargetPlatformOverride = null;
+          create(); // what was made on the fake time cannot be closed on the real one
+        });
         fakeAsync((async) {
           create(); // what is made outside does not run on this time
           try {
@@ -245,7 +249,6 @@ void main() {
           }
           expect(async.pendingTimers, isEmpty);
         });
-        create();
       });
     }
 
@@ -259,7 +262,7 @@ void main() {
       async.elapse(moment);
       expect(player.starts, 1);
 
-      player.position = const Duration(milliseconds: 480);
+      player.reached = const Duration(milliseconds: 480);
       async.elapse(long);
       expect(player.starts, 2); // the second time it was seen to move
       expect(async.pendingTimers, isEmpty);
@@ -288,25 +291,66 @@ void main() {
       expect(events, ['0', '1']);
     });
 
-    standing('over three files in a row: held, instead of running through the book', (async) {
+    standing('over three files in a row: given up, and told where that began', (async) {
       async.elapse(long);
 
-      expect(events, ['0', '1', '2', 'held']);
+      expect(events, ['0', '1', '2', 'stuck at 0']);
+      expect(errors, hasLength(3));
       expect(player.playing, isFalse);
       expect(async.pendingTimers, isEmpty);
 
+      // Nothing of it is left; the same again is really tried again.
+      events.clear();
+      player.starts = 0;
       unawaited(output.play());
-      async.elapse(const Duration(seconds: 1));
+      [0, 1, 2].forEach(add);
+      async.elapse(almost + moment);
+      expect(events, ['0']);
       expect(player.playing, isTrue);
-      expect(events, ['0', '1', '2', 'held']);
+      expect(player.starts, 1);
+      async.elapse(long);
+      expect(events, ['0', '1', '2', 'stuck at 0']);
+    });
+
+    standing('over two files, and then a jump: the count starts again', (async) {
+      async.elapse(const Duration(seconds: 5));
+      expect(events, ['0', '1', '2']);
+      unawaited(output.clear());
+      unawaited(output.play());
+      [7, 8, 9].forEach(add);
+      async.elapse(long);
+
+      expect(events, ['0', '1', '2', '7', '8', '9', 'stuck at 7']);
+    });
+
+    standing('a short file heard in between, never asked about, starts the count again', (async) {
+      async.elapse(const Duration(seconds: 5));
+      expect(events, ['0', '1', '2']);
+      player.become(ProcessingState.ready, 0, duration: const Duration(milliseconds: 200));
+      add(3);
+      async.elapse(const Duration(milliseconds: 200));
+      player.become(ProcessingState.ready, 1);
+      async.elapse(const Duration(seconds: 3));
+
+      expect(events, ['0', '1', '2', '3', 'dry']);
+    });
+
+    standing('and so does one that ends before the next is there', (async) {
+      async.elapse(const Duration(seconds: 5));
+      player.complete();
+      async.flushMicrotasks();
+      add(3);
+      async.elapse(const Duration(seconds: 3));
+
+      expect(events, ['0', '1', '2', 'dry', '3', 'dry']);
     });
 
     standing('a file that moves in between starts the count of files again', (async) {
       async.elapse(const Duration(seconds: 5));
       expect(events, ['0', '1', '2']);
-      player.position = const Duration(milliseconds: 100);
+      player.reached = const Duration(milliseconds: 100);
       async.elapse(const Duration(seconds: 1));
-      player.position = Duration.zero;
+      player.reached = Duration.zero;
       add(3);
       async.flushMicrotasks();
       player.become(ProcessingState.ready, 1);
@@ -316,18 +360,59 @@ void main() {
       expect(player.playing, isTrue);
     });
 
-    standing('one that is seen to move is not asked', (async) {
-      player.become(ProcessingState.ready, 0, position: const Duration(milliseconds: 3));
-      async.flushMicrotasks();
-      expect(async.pendingTimers, isEmpty);
+    standing('a healthy file is asked once, and so is the next one', (async) {
+      player.reached = const Duration(milliseconds: 480);
       async.elapse(long);
-      expect(player.starts, 0);
+      expect(player.starts, 1);
+      expect(player.changes, 1);
 
       player.become(ProcessingState.ready, 1);
+      async.elapse(long);
+      expect(player.starts, 2);
+      expect(player.changes, 2);
+      expect(events, ['0', '1']);
+      expect(errors, isEmpty);
+    });
+
+    standing('the next file, told with the position of the one before: is started again', (async) {
+      player.reached = const Duration(milliseconds: 438);
+      async.elapse(const Duration(seconds: 1));
+      expect(player.starts, 1);
+
+      // Its length is known before its position, and then nothing more comes.
+      player
+        ..reached = Duration.zero
+        ..become(ProcessingState.ready, 1, position: const Duration(milliseconds: 438));
+      async.flushMicrotasks();
+      player.become(ProcessingState.ready, 1);
+      async.elapse(almost);
+      expect(player.starts, 1);
+      async.elapse(moment);
+      expect(player.starts, 2);
       async.elapse(almost + moment);
-      expect(player.starts, 1); // but the next file is looked at again
-      player.position = const Duration(milliseconds: 3);
+      expect(player.starts, 3);
+    });
+
+    standing('the next file, come to while the last one is asked: is started again', (async) {
+      player.hold = Completer<void>();
       async.elapse(almost + moment);
+      expect(player.starts, 1);
+      player.become(ProcessingState.ready, 1);
+      async.flushMicrotasks();
+      player.hold.complete();
+      async.elapse(almost + moment);
+
+      expect(player.starts, 2);
+    });
+
+    standing('after a pause, whose events tell a position made up: is started again', (async) {
+      unawaited(output.pause());
+      async.flushMicrotasks();
+      unawaited(output.play());
+      async.elapse(almost);
+      expect(player.starts, 0);
+      async.elapse(moment);
+      expect(player.starts, 1);
     });
 
     standing('a file that is still loading is waited for', (async) {
@@ -414,15 +499,24 @@ class _FakePlayer extends Fake implements AudioPlayer {
   /// What a new playlist fails with.
   Error? broken;
 
-  /// Where the player really is. It tells that only with a change of the playlist.
+  /// Where the player really is. It tells that when it pauses or the playlist is changed.
+  Duration reached = Duration.zero;
+
+  /// Where `just_audio` takes it to be: it adds the time since the last event to what that told. It
+  /// tells this one with every command of its own.
   @override
-  Duration position = Duration.zero;
+  Duration get position => playing && playbackEvent.processingState == ProcessingState.ready
+      ? playbackEvent.updatePosition + const Duration(milliseconds: 500)
+      : playbackEvent.updatePosition;
 
   @override
   double speed = 1;
 
   /// How often it was told to start by setting its speed.
   int starts = 0;
+
+  /// How often files were taken out of the end of the playlist, or none.
+  int changes = 0;
 
   /// Whether it then loads for a moment.
   bool buffersWhenStarted = false;
@@ -520,47 +614,35 @@ class _FakePlayer extends Fake implements AudioPlayer {
   @override
   Future<void> removeAudioSourceRange(int start, int end) async {
     await hold.future;
+    changes++;
     _sources.removeRange(start, end);
-    if (playbackEvent.currentIndex case final index?) {
-      become(
-        playbackEvent.processingState,
-        index,
-        duration: playbackEvent.duration,
-        position: position,
-      );
-    }
+    _tell(reached);
   }
 
-  @override
-  Future<void> play() async {
-    playing = true;
+  /// Tells what it told last, with another [position].
+  void _tell(Duration position) {
+    playbackEvent = playbackEvent.copyWith(updatePosition: position);
     _events.add(PlayerEvent(playbackEvent: playbackEvent, playing: playing));
   }
 
   @override
-  Future<void> pause() async {
-    playing = false;
-    _events.add(PlayerEvent(playbackEvent: playbackEvent, playing: playing));
-  }
+  Future<void> play() async => interrupt(playing: true);
 
-  /// A call comes, or is over.
+  @override
+  Future<void> pause() async => interrupt(playing: false);
+
+  /// A call comes, or is over. `just_audio` pauses and plays by the same means.
   void interrupt({required bool playing}) {
+    if (playing == this.playing) return;
+    final madeUp = position;
     this.playing = playing;
-    _events.add(PlayerEvent(playbackEvent: playbackEvent, playing: playing));
+    _tell(madeUp);
   }
 
   @override
   Future<void> setSpeed(double speed) async {
     starts++;
-    // As just_audio does: it tells where it would be by now, not where it is.
-    if (playbackEvent case PlaybackEvent(:final processingState, :final currentIndex?)) {
-      become(
-        processingState,
-        currentIndex,
-        duration: playbackEvent.duration,
-        position: position + const Duration(milliseconds: 500),
-      );
-    }
+    _tell(position);
     await hold.future;
     if (!buffersWhenStarted) return;
     scheduleMicrotask(() {

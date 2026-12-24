@@ -959,6 +959,31 @@ void main() {
       expect(rig.output.queue, isEmpty);
     });
 
+    narration('the player moves at none of three: failed at the first, and play tries that again', (
+      rig,
+    ) {
+      rig
+        ..open(_short(20))
+        ..play()
+        ..finishAll()
+        ..end()
+        ..end()
+        ..end()
+        ..expectState(3, NarrationStatus.playing);
+      rig.output.getStuck(1);
+      rig.async.flushMicrotasks();
+      rig.expectState(1, NarrationStatus.failed);
+      expect(rig.activity.held, isFalse);
+
+      rig.output.heard.clear();
+      rig
+        ..play()
+        ..finishAll()
+        ..expectState(1, NarrationStatus.playing)
+        ..end();
+      expect(rig.output.heard, [1, 2]);
+    });
+
     narration('two refused, then one that sounds: it goes on, and the count starts again', (rig) {
       rig.output.refused.addAll([1, 2, 4, 5]);
       rig

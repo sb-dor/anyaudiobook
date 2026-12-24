@@ -54,6 +54,7 @@ class FakeAudioOutput implements IAudioOutput {
   final StreamController<int> _started = StreamController<int>.broadcast(sync: true);
   final StreamController<void> _ranDry = StreamController<void>.broadcast(sync: true);
   final StreamController<bool> _playing = StreamController<bool>.broadcast(sync: true);
+  final StreamController<int> _stuckAt = StreamController<int>.broadcast(sync: true);
 
   /// The sentences given and not yet ended, the sounding one first.
   final List<int> queue = <int>[];
@@ -82,7 +83,11 @@ class FakeAudioOutput implements IAudioOutput {
   @override
   Stream<bool> get playing => _playing.stream;
 
-  bool get isListenedTo => _started.hasListener || _ranDry.hasListener || _playing.hasListener;
+  @override
+  Stream<int> get stuckAt => _stuckAt.stream;
+
+  bool get isListenedTo =>
+      _started.hasListener || _ranDry.hasListener || _playing.hasListener || _stuckAt.hasListener;
 
   @override
   Future<void> add(int sentence, SpokenAudio audio) async {
@@ -138,6 +143,14 @@ class FakeAudioOutput implements IAudioOutput {
     } else {
       _sound();
     }
+  }
+
+  /// The player did not move at the last files, from [sentence] on.
+  void getStuck(int sentence) {
+    isPlaying = false;
+    queue.clear();
+    _last = null;
+    _stuckAt.add(sentence);
   }
 
   /// [sentence] had begun by the time the rest of the queue was dropped.
