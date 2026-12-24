@@ -47,5 +47,12 @@ On the Mac, 3 steps took about 0.7 of the work of 5, and 4 threads were no clear
 - Do not empty the player with `setAudioSources([])`: on macOS it kept and replayed the previous file.
 - macOS slowed the app 5 to 7 times when it worked in the background without playing. Holding
   `ProcessInfo.beginActivity` while sentences are made ended that.
+- A voice file that is cut short makes the engine end the whole app, not throw. Check the sizes before
+  loading.
+- For `ko` and `ja` the engine cuts a text above 120 characters itself (300 in the other languages) and
+  joins the pieces with 0.3 s of silence. A language it does not know gives empty samples.
+- Heard files must leave `just_audio`'s playlist: on macOS each one costs about 0.3 MB, and at 1000 of them
+  adding one more holds up the app for 0.4 s. Take them out one at a time: with 0.10.6 on macOS the player
+  loses its place when several before the current one go together.
 - On the 2 GB emulator Android closed another app to free memory while ours played. Phones with 2 to 3 GB
   are at risk of losing ours too.
