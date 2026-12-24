@@ -59,6 +59,10 @@ void main() {
       });
     }
 
+    test('a whole speed stored as an int is kept', () async {
+      expect((await _load(const {'settings.speed': 2})).speed, 2.0);
+    });
+
     for (final (key, value) in <(String, Object)>[
       ('theme', 'sepia'),
       ('theme', 2),
