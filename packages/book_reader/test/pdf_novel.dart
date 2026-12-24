@@ -11,7 +11,15 @@ import 'pdf_pages.dart';
 
 const double _charWidth = 5.3;
 const double _bottom = 430;
-const int _indent = 14;
+
+/// The titles of the chapters, as the running heads of a manuscript give them, and how high the
+/// ink of each is: lower where no letter hangs below the line.
+const List<(String, double)> _titles = <(String, double)>[
+  ('The Storm', 6),
+  ('A Long Way Going', 7.8),
+  ('Home', 6),
+  ('Morning Light', 7.8),
+];
 
 const List<String> _words = <String>[
   'the', 'river', 'was', 'a', 'morning', 'and', 'nobody', 'knew', 'what', 'happened', 'there', //
@@ -27,8 +35,12 @@ typedef Novel = ({List<PdfPageLines> pages, List<String> paragraphs});
 /// A [rich] novel also has "Page N of M" on every page, a letter in small type that starts low and
 /// runs over in every chapter, quotations inset on both sides, with first-line indents and without,
 /// and notes in type only a little smaller than the text: 9 points in 10.5.
-Novel typesetNovel({int chapters = 8, int seed = 1, bool rich = false}) =>
-    _Typesetter(Random(seed), rich: rich).set(chapters);
+///
+/// A [manuscript] is typeset as a word processor does: first lines indented 36 points, running
+/// heads of the chapter's title and the page number as one piece, no numbers elsewhere, raised
+/// note marks that make a note's line as high as the text's, and signatures at the right margin.
+Novel typesetNovel({int chapters = 8, int seed = 1, bool rich = false, bool manuscript = false}) =>
+    _Typesetter(Random(seed), rich: rich || manuscript, manuscript: manuscript).set(chapters);
 
 /// How high the box of [text] is, and how far below the top of the capitals it starts.
 (double, double) _box(String text) {
@@ -39,10 +51,14 @@ Novel typesetNovel({int chapters = 8, int seed = 1, bool rich = false}) =>
 }
 
 final class _Typesetter {
-  _Typesetter(this._random, {required this.rich});
+  _Typesetter(this._random, {required this.rich, required this.manuscript});
 
   final Random _random;
   final bool rich;
+  final bool manuscript;
+  int _chapter = 1;
+
+  double get _indent => manuscript ? 36 : 14;
 
   /// The pages that a letter in small type runs over onto.
   final List<int> _letters = <int>[];
@@ -58,6 +74,7 @@ final class _Typesetter {
 
   Novel set(int chapters) {
     for (var chapter = 1; chapter <= chapters; chapter++) {
+      _chapter = chapter;
       _open(chapter);
       var hasLetter = !rich;
       for (var index = 0; index < 34; index++) {
@@ -78,7 +95,7 @@ final class _Typesetter {
       _endPage();
       _flushNotes();
     }
-    if (rich) {
+    if (rich && !manuscript) {
       for (final (index, page) in _pages.indexed) {
         page.lines.add(
           line(
@@ -150,7 +167,18 @@ final class _Typesetter {
     for (var i = 0; i < (indented ? 2 : 1); i++) {
       _paragraph(_long(), indent: indented, inset: 25);
     }
+    if (manuscript) _signature();
     _y += 8;
+  }
+
+  void _signature() {
+    if (_y > _bottom) {
+      _endPage();
+      _flushNotes();
+    }
+    _add('Your Anna', margin + fullWidth - 48, 48);
+    _paragraphs.add('Your Anna');
+    _y += pitch;
   }
 
   void _stars() {
@@ -233,8 +261,11 @@ final class _Typesetter {
   void _endPage() {
     final page = _pages.length;
     if (_lines.first.height == 15) {
-      // A rich novel counts every page at the end.
+      // A rich novel counts every page at the end; a manuscript counts no opening page.
       if (!rich) _lines.add(folio('${page + 1}'));
+    } else if (manuscript) {
+      final (title, height) = _titles[(_chapter - 1) % _titles.length];
+      _lines.add(line('$title ${page + 1}', 28.9, width: 120, height: height, size: 9));
     } else if (page.isEven) {
       _lines.add(head('THE LONG ROAD'));
     } else {
@@ -250,7 +281,7 @@ final class _Typesetter {
             note.substring(0, at),
             468.4,
             width: 230,
-            height: rich ? 8.6 : 7.3,
+            height: manuscript ? 10 : (rich ? 8.6 : 7.3),
             size: rich ? 9.4 : 8,
           ),
         )

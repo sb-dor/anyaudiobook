@@ -33,6 +33,17 @@ void main() {
     });
   }
 
+  for (final seed in [1, 2, 3, 4, 5]) {
+    test('so is every word of a manuscript ($seed)', () {
+      final (:pages, :paragraphs) = typesetNovel(seed: seed, manuscript: true);
+      final set = <PdfLine>[for (final page in pages) ...page.lines];
+      expect(set.where((line) => line.left == margin + 36), isNotEmpty);
+      expect(set.where((line) => line.text == 'Your Anna'), isNotEmpty);
+      expect(set.where((line) => line.text.startsWith('The Storm ')), isNotEmpty);
+      expect(paragraphsOf(pages), paragraphs);
+    });
+  }
+
   test('a page of a Russian novel', () {
     PdfLine at(String text, int row, {bool indented = false, double? width, double height = 10}) =>
         line(
