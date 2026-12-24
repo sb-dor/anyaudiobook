@@ -86,9 +86,8 @@ RawChapter _chapter(MarkupElement section, List<String> opening) {
     if (title.isNotEmpty) title.write(_endsWithMark.hasMatch('$title') ? ' ' : '. ');
     title.write(line.trim());
   }
-  final paragraphs = paragraphsOf(section, skip: _skip);
-  // After the title, so that the title is still found at the start and not repeated.
-  paragraphs.insertAll(heading.length, opening);
+  // The opening goes after the title, so that the title is still found at the start.
+  final paragraphs = paragraphsOf(section, skip: _skip)..insertAll(heading.length, opening);
   return RawChapter(title: title.isEmpty ? null : '$title', paragraphs: paragraphs);
 }
 
