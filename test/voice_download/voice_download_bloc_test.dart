@@ -134,7 +134,10 @@ void main() {
       const VoiceDownloadException(VoiceDownloadProblem.noConnection),
       VoiceDownloadProblem.noConnection,
     ),
-    (const FileDownloadRefusedException(500), VoiceDownloadProblem.noConnection),
+    // Nothing the user's connection could be blamed for.
+    (const FileDownloadRefusedException(500), VoiceDownloadProblem.other),
+    (const VoiceStorageException(13), VoiceDownloadProblem.other),
+    (StateError('files missing'), VoiceDownloadProblem.other),
   ]) {
     test('$error is shown as $problem and can be tried again', () async {
       await add(const VoiceDownloadEvent.start());

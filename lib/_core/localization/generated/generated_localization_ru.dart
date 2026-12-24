@@ -616,4 +616,8 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
   @override
   String get voicesDamagedText =>
       'Одна из частей дважды пришла повреждённой. Попробуйте ещё раз: заново загрузится только она.';
+
+  @override
+  String get voicesFailedText =>
+      'Что-то пошло не так. Попробуйте ещё раз. Всё, что уже загружено, сохранится.';
 }
