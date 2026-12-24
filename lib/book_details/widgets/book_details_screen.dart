@@ -1,9 +1,9 @@
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/_core/navigation/app_navigator.dart';
 import 'package:anyaudiobook/_core/navigation/app_pages.dart';
+import 'package:anyaudiobook/_core/widget/book_fields.dart';
+import 'package:anyaudiobook/_core/widget/page_frame.dart';
 import 'package:anyaudiobook/book_adding/models/book_draft.dart';
-import 'package:anyaudiobook/book_adding/widgets/book_fields.dart';
-import 'package:anyaudiobook/book_adding/widgets/page_frame.dart';
 import 'package:anyaudiobook/book_details/bloc/book_details_bloc.dart';
 import 'package:anyaudiobook/book_details/models/book_details.dart';
 import 'package:anyaudiobook/initialization/widget/dependencies_scope.dart';

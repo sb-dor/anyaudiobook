@@ -1,6 +1,6 @@
 import 'package:anyaudiobook/_core/localization/localization.dart';
+import 'package:anyaudiobook/_core/widget/language_names.dart';
 import 'package:anyaudiobook/book_adding/models/book_draft.dart';
-import 'package:anyaudiobook/book_adding/widgets/language_names.dart';
 import 'package:anyaudiobook/voices/models/voice_names.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/ui.dart' show AppColorsContext, BookCover;
