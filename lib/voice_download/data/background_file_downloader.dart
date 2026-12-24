@@ -135,7 +135,7 @@ final class BackgroundFileDownloader implements IFileDownloader {
       await _ready;
       if (!_isWanted(arrival)) return;
       if (_held) {
-        await _downloads.pause(arrival.task);
+        if (await _downloads.pause(arrival.task)) arrival.pauseAsked = true;
       } else {
         await _goOn(arrival);
       }
@@ -172,8 +172,15 @@ final class BackgroundFileDownloader implements IFileDownloader {
         _end(arrival);
       case bd.TaskStatus.enqueued || bd.TaskStatus.running || bd.TaskStatus.waitingToRetry:
         if (_held) unawaited(_settle(arrival));
+      case bd.TaskStatus.paused:
+        // Asked for from here, and no longer wanted. Any other pause is the package's own, when
+        // Android's time for work in the background is up: it goes on by itself a second later, and
+        // a resume in between would start the file from the beginning.
+        final asked = arrival.pauseAsked;
+        arrival.pauseAsked = false;
+        if (asked && !_held) unawaited(_settle(arrival));
       // The word of a cancel may come after the next start.
-      case bd.TaskStatus.paused || bd.TaskStatus.canceled:
+      case bd.TaskStatus.canceled:
         if (!_held) unawaited(_settle(arrival));
       case bd.TaskStatus.failed || bd.TaskStatus.notFound:
         _onFailure(arrival, update);
@@ -181,6 +188,7 @@ final class BackgroundFileDownloader implements IFileDownloader {
   }
 
   void _onFailure(_Arrival arrival, bd.TaskStatusUpdate update) {
+    arrival.pauseAsked = false;
     // The resume starts it again; one that cannot be paused fails instead.
     if (_held) return;
     final refusal = switch (update) {
@@ -248,6 +256,9 @@ final class _Arrival {
 
   /// What was asked of the package for this file, one after the other.
   Future<void> turn = Future<void>.value();
+
+  /// Whether the package has agreed to a pause it has not told of yet.
+  bool pauseAsked = false;
 
   /// Whether the part that was here has been given up once.
   bool startedOver = false;

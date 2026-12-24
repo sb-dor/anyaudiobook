@@ -174,7 +174,8 @@ class _TextButton extends StatelessWidget {
         foregroundColor: context.colors.ink,
         minimumSize: const Size(0, kMinInteractiveDimension),
         padding: const EdgeInsets.symmetric(horizontal: 12),
-        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        textStyle: Theme.of(context).textTheme.labelLarge
+            ?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
       ),
       child: Text(label),
     ),

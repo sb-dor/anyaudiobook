@@ -215,6 +215,31 @@ void main() {
     expect(package.calls, <String>['enqueue', 'pause', 'resume']);
   });
 
+  test("a pause of the package's own is left to it, also after one of the user", () async {
+    // Android ends work in the background after nine minutes; the package goes on by itself a second
+    // later. A resume from here would start the file from what an older pause had left.
+    Future<void> timeIsUp() async {
+      package
+        ..active.clear()
+        ..resumable.add('voices/one.bin')
+        ..tell(bd.TaskStatus.paused);
+      await pumpEventQueue();
+    }
+
+    await start();
+    await timeIsUp();
+    expect(package.calls, <String>['enqueue']);
+
+    package
+      ..resumable.clear()
+      ..active.add('voices/one.bin');
+    await downloader.pause();
+    package.tell(bd.TaskStatus.paused);
+    await downloader.resume();
+    await timeIsUp();
+    expect(package.calls, <String>['enqueue', 'pause', 'resume']);
+  });
+
   test('a file that cannot be paused starts again with the resume', () async {
     final told = await start();
     await downloader.pause();
