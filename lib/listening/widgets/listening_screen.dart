@@ -150,63 +150,75 @@ class _Reading extends StatelessWidget {
   final VoidCallback onTryAgain;
 
   @override
-  Widget build(BuildContext context) =>
-      BlocSelector<ListeningBloc, ListeningState, (ListeningBook?, int)>(
-        bloc: bloc,
-        selector: (state) => (state.data.book, state.data.sentence),
-        builder: (context, now) {
-          // The book before may still be open for a moment.
-          final book = now.$1?.id == bookId ? now.$1 : null;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Padding(
-                padding: look.header,
-                child: _Header(book: book, sentence: now.$2),
-              ),
-              Expanded(
-                child: switch (book) {
-                  null when failed => _NotOpened(onTryAgain: onTryAgain),
-                  null => const SizedBox.shrink(),
-                  _ when book.sentences.isEmpty => const SizedBox.shrink(),
-                  _ => BlocSelector<SettingsBloc, SettingsState, int>(
-                    bloc: DependenciesScope.of(context).settingsBloc,
-                    selector: (state) => state.data.readingSize,
-                    builder: (context, size) => BookTextView(
-                      book: book,
-                      sentence: now.$2,
-                      noted: const <int>{},
-                      textSize: AppSettings.readingSizes[size],
-                      padding: look.text,
-                      onSentenceTap: (sentence) => bloc.add(ListeningEvent.jumpTo(sentence)),
-                    ),
-                  ),
-                },
-              ),
-              _VoiceFailure(bloc: bloc),
-              if (look.strip == _Strip.tall)
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 6, 16, 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 4,
-                    children: <Widget>[
-                      ChapterTimeBar(),
-                      ListeningTools(direction: Axis.horizontal),
-                    ],
-                  ),
-                ),
-            ],
-          );
-        },
-      );
+  Widget build(BuildContext context) => BlocSelector<ListeningBloc, ListeningState, ListeningBook?>(
+    bloc: bloc,
+    // The book before may still be open for a moment.
+    selector: (state) => state.data.book?.id == bookId ? state.data.book : null,
+    builder: (context, book) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Padding(
+          padding: look.header,
+          child: _Header(bloc: bloc, book: book),
+        ),
+        Expanded(
+          child: switch (book) {
+            null when failed => _NotOpened(onTryAgain: onTryAgain),
+            null => const SizedBox.shrink(),
+            _ when book.sentences.isEmpty => const SizedBox.shrink(),
+            _ => _Text(bloc: bloc, book: book, padding: look.text),
+          },
+        ),
+        _VoiceFailure(bloc: bloc),
+        if (look.strip == _Strip.tall)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 6, 16, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 4,
+              children: <Widget>[
+                ChapterTimeBar(),
+                ListeningTools(direction: Axis.horizontal),
+              ],
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// The text of [book], in the size of the settings.
+class _Text extends StatelessWidget {
+  const _Text({required this.bloc, required this.book, required this.padding});
+
+  final ListeningBloc bloc;
+  final ListeningBook book;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) => BlocSelector<SettingsBloc, SettingsState, int>(
+    bloc: DependenciesScope.of(context).settingsBloc,
+    selector: (state) => state.data.readingSize,
+    builder: (context, size) => BlocSelector<ListeningBloc, ListeningState, int>(
+      bloc: bloc,
+      selector: (state) => state.data.sentence,
+      builder: (context, sentence) => BookTextView(
+        book: book,
+        sentence: sentence,
+        noted: const <int>{},
+        textSize: AppSettings.readingSizes[size],
+        padding: padding,
+        onSentenceTap: (sentence) => bloc.add(ListeningEvent.jumpTo(sentence)),
+      ),
+    ),
+  );
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.book, required this.sentence});
+  const _Header({required this.bloc, required this.book});
 
+  final ListeningBloc bloc;
   final ListeningBook? book;
-  final int sentence;
 
   @override
   Widget build(BuildContext context) {
@@ -237,12 +249,14 @@ class _Header extends StatelessWidget {
                       style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                     ),
                   ),
-                  Text(
-                    localization.libraryChapterOf(
-                      book.chapterOf(sentence) + 1,
-                      book.chapters.length,
+                  // The only thing here that changes as the voice goes on.
+                  BlocSelector<ListeningBloc, ListeningState, int>(
+                    bloc: bloc,
+                    selector: (state) => book.chapterOf(state.data.sentence),
+                    builder: (context, chapter) => Text(
+                      localization.libraryChapterOf(chapter + 1, book.chapters.length),
+                      style: TextStyle(fontSize: 13, color: colors.muted),
                     ),
-                    style: TextStyle(fontSize: 13, color: colors.muted),
                   ),
                 ],
               ),

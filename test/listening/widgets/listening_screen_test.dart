@@ -128,6 +128,33 @@ void main() {
     });
   });
 
+  testWidgets('a new sentence does not build the header again, only the chapter in it', (
+    tester,
+  ) async {
+    await open(tester);
+    await read(tester, 4);
+    var built = 0;
+    final header = find
+        .ancestor(of: find.text('Emma'), matching: find.byType(Row))
+        .evaluate()
+        .first;
+    debugOnRebuildDirtyWidget = (element, _) {
+      var isAbove = element == header;
+      header.visitAncestorElements((above) {
+        isAbove = isAbove || above == element;
+        return !isAbove;
+      });
+      if (isAbove) built++;
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+    await read(tester, 5);
+    await read(tester, 6);
+    await read(tester, 8);
+    debugOnRebuildDirtyWidget = null;
+    expect(built, 0);
+    expect(find.text('Chapter 3 of 12'), findsOneWidget);
+  });
+
   group('the buttons', () {
     for (final (what, window) in const [
       ('at the bottom', _phone),
