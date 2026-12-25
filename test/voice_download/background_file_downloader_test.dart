@@ -13,8 +13,8 @@ void main() {
   late FakeBackgroundPackage package;
   late BackgroundFileDownloader downloader;
 
-  /// Whether the device has room.
-  late bool room;
+  /// What is free on the disk, in MB.
+  late int free;
 
   final content = List<int>.generate(25, (index) => index);
   final from = Uri.parse('https://voices.test/one.bin');
@@ -25,13 +25,13 @@ void main() {
     folder: 'voices',
     pieceBytes: 10,
     package: package,
-    hasRoom: () async => room,
+    freeSpace: (_) => free * 1024 * 1024,
   );
 
   setUp(() {
     support = Directory.systemTemp.createTempSync('file_downloader_test');
     package = FakeBackgroundPackage(support.path);
-    room = true;
+    free = 1000;
     downloader = open();
   });
 
@@ -214,7 +214,8 @@ void main() {
     await settle();
     expect(told, <Object>[0], reason: 'there is room: the package tries again');
 
-    room = false;
+    // Enough for the piece, but not with what has to stay free.
+    free = 25;
     package.tell(package.task('one.bin.1'), bd.TaskStatus.waitingToRetry);
     await settle();
     expect(told, <Object>[0, isA<FileDownloadNoSpaceException>(), 'done']);
@@ -254,14 +255,14 @@ void main() {
     });
   }
 
-  test('the look for room finds it on this disk and leaves nothing there', () async {
+  test('without an answer of the system there is room', () {
     downloader = BackgroundFileDownloader(
       supportDirectory: support.path,
       folder: 'voices',
       package: package,
+      freeSpace: (_) => null,
     );
-    expect(await downloader.hasRoom(), isTrue);
-    expect(Directory('${support.path}/voices').listSync(), isEmpty);
+    expect(downloader.hasRoom, isTrue);
   });
 
   test('to stop listening leaves the file on its way', () async {

@@ -15,7 +15,7 @@ abstract interface class IFileDownloader {
 
   /// Whether the device has room for more. The systems do not always say that a full storage was
   /// what stopped a file.
-  Future<bool> hasRoom();
+  bool get hasRoom;
 }
 
 /// A file did not arrive. Names neither the file nor its address.

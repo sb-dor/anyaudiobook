@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:anyaudiobook/voice_download/data/file_downloader.dart';
+import 'package:anyaudiobook/voice_download/data/free_space.dart';
 import 'package:anyaudiobook/voice_download/data/pieced_file.dart';
 import 'package:background_downloader/background_downloader.dart' as bd;
 import 'package:meta/meta.dart';
@@ -25,9 +25,6 @@ const int _spareSpace = 20;
 /// connection by themselves first, so there the row runs only while there is one.
 const int _retries = 5;
 
-/// The code of a full disk, the same on every system the app runs on.
-const int _noSpaceLeft = 28;
-
 /// [IFileDownloader] over `background_downloader`: Android's WorkManager, a background session on
 /// iOS, isolates of the app on the desktop.
 ///
@@ -44,14 +41,14 @@ final class BackgroundFileDownloader implements IFileDownloader {
     required this._folder,
     this._pieceBytes = _sizeOfPiece,
     this._package,
-    this._hasRoom,
+    this._freeSpace = freeSpaceOf,
   });
 
   final String _supportDirectory;
   final String _folder;
   final int _pieceBytes;
   final bd.FileDownloader? _package;
-  final Future<bool> Function()? _hasRoom;
+  final int? Function(String folder) _freeSpace;
 
   /// Opened with the first download: most starts of the app need none.
   late final bd.FileDownloader _downloads = _package ?? bd.FileDownloader();
@@ -67,8 +64,6 @@ final class BackgroundFileDownloader implements IFileDownloader {
 
   /// What is done with the files and the package, one after the other.
   Future<void> _turn = Future<void>.value();
-
-  Future<bool>? _roomCheck;
 
   /// Completes once everything asked for so far is done.
   @visibleForTesting
@@ -209,7 +204,7 @@ final class BackgroundFileDownloader implements IFileDownloader {
         // A full storage is tried again like everything else, and may keep the package from ever
         // doing so.
         case bd.TaskStatus.waitingToRetry:
-          unawaited(_checkRoom());
+          _checkRoom();
         // By the system: nothing here asks for it and still listens.
         case bd.TaskStatus.canceled || bd.TaskStatus.paused:
           _pieces.remove(id);
@@ -253,44 +248,17 @@ final class BackgroundFileDownloader implements IFileDownloader {
     _ => const FileDownloadConnectionException(),
   };
 
-  Future<void> _checkRoom() async {
-    if (await hasRoom()) return;
+  void _checkRoom() {
+    if (hasRoom) return;
     for (final arrival in _arrivals.toList()) {
       _end(arrival, const FileDownloadNoSpaceException());
     }
   }
 
   @override
-  Future<bool> hasRoom() =>
-      _roomCheck ??= (_hasRoom ?? _writes)().whenComplete(() => _roomCheck = null);
-
-  /// Whether as much can be written as has to be free for the next piece: there is no other way to
-  /// ask that is the same on every system.
-  Future<bool> _writes() async {
-    final test = File('$_supportDirectory/$_folder/room');
-    try {
-      await test.parent.create(recursive: true);
-      final file = await test.open(mode: FileMode.write);
-      try {
-        final megabyte = Uint8List(1024 * 1024);
-        final needed = _spareSpace * megabyte.length + _atOnce * _sizeOfPiece;
-        for (var written = 0; written < needed; written += megabyte.length) {
-          await file.writeFrom(megabyte);
-        }
-        await file.flush();
-      } finally {
-        await file.close();
-      }
-      return true;
-    } on FileSystemException catch (error) {
-      return error.osError?.errorCode != _noSpaceLeft;
-    } finally {
-      try {
-        await test.delete();
-      } on FileSystemException {
-        // It was never made.
-      }
-    }
+  bool get hasRoom {
+    final free = _freeSpace(_supportDirectory);
+    return free == null || free >= _spareSpace * 1024 * 1024 + _atOnce * _sizeOfPiece;
   }
 
   void _tell(_Arrival arrival) {

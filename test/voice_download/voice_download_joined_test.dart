@@ -46,7 +46,7 @@ void main() {
         folder: voicesRoot,
         pieceBytes: 200,
         package: package,
-        hasRoom: () async => room,
+        freeSpace: (_) => room ? 1000000000 : 0,
       ),
       preferences: preferences,
       supportDirectory: support.path,

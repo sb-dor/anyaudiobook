@@ -69,5 +69,5 @@ class FakeFileDownloader implements IFileDownloader {
   Future<void> stop() async => stops++;
 
   @override
-  Future<bool> hasRoom() async => room;
+  bool get hasRoom => room;
 }

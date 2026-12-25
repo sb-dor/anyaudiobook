@@ -150,8 +150,7 @@ final class VoiceDownloadRepositoryImpl implements IVoiceDownloadRepository {
       await _forgetDownload();
     } on Object catch (error, stackTrace) {
       if (run.isStopped) return;
-      final reason = await _reasonOf(error);
-      if (run.isStopped) return;
+      final reason = _reasonOf(error);
       // The others wait for the next start. Before the failure is told: a new start that comes after
       // it must win. That one tries again what fails here.
       _downloader.stop().ignore();
@@ -168,14 +167,14 @@ final class VoiceDownloadRepositoryImpl implements IVoiceDownloadRepository {
 
   /// What to say of [error]. A full storage has many faces: a connection that broke, a database
   /// that cannot be written, a sentence in the language of the device.
-  Future<Object> _reasonOf(Object error) async {
+  Object _reasonOf(Object error) {
     final reason = _translated(error);
     if (reason case VoiceDownloadException(
       problem: VoiceDownloadProblem.damaged || VoiceDownloadProblem.noSpace,
     )) {
       return reason;
     }
-    return await _downloader.hasRoom()
+    return _downloader.hasRoom
         ? reason
         : const VoiceDownloadException(VoiceDownloadProblem.noSpace);
   }
