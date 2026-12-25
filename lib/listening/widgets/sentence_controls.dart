@@ -7,30 +7,35 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/ui.dart' show AppColorsContext;
 
+/// How large the buttons are, by the room there is.
+enum ControlsSize {
+  /// For windows with little room.
+  compact,
+  usual,
+
+  /// For tablets, and for the lower half of a folded phone.
+  large,
+
+  /// For the lower half of a folded tablet.
+  huge,
+}
+
 typedef _Sizes = ({double height, double icon, double play});
 
 /// Play and Pause between the buttons that move by sentence and by paragraph: a row over the width
 /// it gets, or a column.
 class SentenceControls extends StatelessWidget {
-  const SentenceControls({
-    required this.direction,
-    this.large = false,
-    this.compact = false,
-    super.key,
-  }) : assert(!large || !compact, 'Either large or compact');
+  const SentenceControls({required this.direction, this.size = ControlsSize.usual, super.key});
 
   final Axis direction;
 
-  /// For the lower half of a folded phone, and for tablets.
-  final bool large;
+  final ControlsSize size;
 
-  /// For windows with little room.
-  final bool compact;
-
-  _Sizes get _sizes => switch (direction) {
-    _ when large => (height: 69, icon: 31, play: 85),
-    Axis.horizontal when !compact => (height: 62, icon: 28, play: 76),
-    Axis.vertical when compact => (height: 54, icon: 24, play: 65),
+  _Sizes get _sizes => switch ((size, direction)) {
+    (ControlsSize.huge, _) => (height: 87, icon: 41, play: 110),
+    (ControlsSize.large, _) => (height: 69, icon: 31, play: 85),
+    (ControlsSize.usual, Axis.horizontal) => (height: 62, icon: 28, play: 76),
+    (ControlsSize.compact, Axis.vertical) => (height: 54, icon: 24, play: 65),
     _ => (height: 58, icon: 26, play: 70),
   };
 

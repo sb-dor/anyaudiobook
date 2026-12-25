@@ -9,10 +9,13 @@ import 'package:ui/ui.dart' show AppColorsContext;
 
 /// The buttons one above another at the right edge, with the tools beside them in a low window.
 class ListeningRightStrip extends StatelessWidget {
-  const ListeningRightStrip({required this.low, super.key});
+  const ListeningRightStrip({required this.low, this.hasTools = true, super.key});
 
-  /// Whether the window is too low for the tools to stand elsewhere: they are beside the buttons.
+  /// Whether the window is too low for the usual buttons.
   final bool low;
+
+  /// Whether the tools stand beside the buttons of a [low] strip, and not elsewhere.
+  final bool hasTools;
 
   @override
   Widget build(BuildContext context) {
@@ -41,12 +44,15 @@ class ListeningRightStrip extends StatelessWidget {
                 minHeight: math.max(0, constraints.maxHeight - padding.vertical),
               ),
               child: low
-                  ? const Row(
+                  ? Row(
                       mainAxisSize: MainAxisSize.min,
                       spacing: 12,
                       children: <Widget>[
-                        ListeningTools(direction: Axis.vertical),
-                        SentenceControls(direction: Axis.vertical, compact: true),
+                        if (hasTools) const ListeningTools(direction: Axis.vertical),
+                        const SentenceControls(
+                          direction: Axis.vertical,
+                          size: ControlsSize.compact,
+                        ),
                       ],
                     )
                   : const Align(

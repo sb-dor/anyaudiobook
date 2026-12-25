@@ -42,6 +42,9 @@ changed for them, not which files changed. See `docs/rules/configuration.md`, "C
 - The player: the text follows the voice, sentence by sentence, and a tap on a sentence reads from
   there. Move by sentence or paragraph, see the time left in the chapter, change the speed and the
   voice, set a sleep timer, and choose the size of the text and the day or night theme under "Aa".
+- On an unfolded phone, a tablet and a computer the player shows the chapters beside the text, and
+  a tap opens one. A phone folded halfway has the text on its upper half and large buttons on the
+  lower one, and nothing stands on the fold.
 - On Notes and Voices a small bar shows the book being read, and pauses it.
 
 ## [1.0.0] - 2026-12-24

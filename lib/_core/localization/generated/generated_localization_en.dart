@@ -547,6 +547,12 @@ class GeneratedLocalizationEn extends GeneratedLocalization {
   }
 
   @override
+  String get listeningChapterNotes => 'Notes in this chapter';
+
+  @override
+  String get listeningNoNotes => 'No notes in this chapter yet';
+
+  @override
   String get listeningBackToVoice => 'Back to the voice';
 
   @override

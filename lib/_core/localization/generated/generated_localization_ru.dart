@@ -542,6 +542,12 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
   }
 
   @override
+  String get listeningChapterNotes => 'Заметки в этой главе';
+
+  @override
+  String get listeningNoNotes => 'В этой главе пока нет заметок';
+
+  @override
   String get listeningBackToVoice => 'Вернуться к голосу';
 
   @override

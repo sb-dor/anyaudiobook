@@ -7,47 +7,79 @@ import 'package:anyaudiobook/listening/widgets/sentence_controls.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/ui.dart' show AppColorsContext;
 
-/// The time, the buttons and the tools along the bottom.
+/// What stands on the panel gets no wider, unless the panel is a column between others.
+const double listeningPanelWidth = 600;
+
+/// The space around the buttons at the bottom, by where the panel stands.
+enum BottomPanelLook {
+  /// In a low window.
+  low(sides: 12, top: 10, bottom: 12, gap: 6, controls: ControlsSize.compact),
+
+  /// Under the text of a phone.
+  phone(sides: 16, top: 14, bottom: 24, gap: 12),
+
+  /// Under the text of a tablet.
+  tablet(sides: 40, top: 20, bottom: 36, gap: 16, controls: ControlsSize.large),
+
+  /// Under the pane beside the text.
+  pane(sides: 24, top: 16, bottom: 24, gap: 12),
+
+  /// Under the text between two panes.
+  column(sides: 32, top: 16, bottom: 24, gap: 12, maxWidth: 500),
+
+  /// The same in a wider window.
+  wideColumn(sides: 40, top: 18, bottom: 24, gap: 12, maxWidth: 560);
+
+  const BottomPanelLook({
+    required this.sides,
+    required this.top,
+    required this.bottom,
+    required this.gap,
+    this.controls = ControlsSize.usual,
+    this.maxWidth = listeningPanelWidth,
+  });
+
+  final double sides;
+  final double top;
+  final double bottom;
+
+  /// Between the time, the buttons and the tools.
+  final double gap;
+
+  final ControlsSize controls;
+
+  /// Of the time, the buttons and the tools.
+  final double maxWidth;
+}
+
+/// The time, the buttons and the tools along the bottom. Scrolls when it gets too little height.
 class ListeningBottomPanel extends StatelessWidget {
-  const ListeningBottomPanel({required this.roomy, required this.wide, super.key});
+  const ListeningBottomPanel({required this.look, super.key});
 
-  /// Whether the window is high enough for the full space around things.
-  final bool roomy;
-
-  /// Whether it is wide as well, and the buttons are large.
-  final bool wide;
+  final BottomPanelLook look;
 
   @override
   Widget build(BuildContext context) {
     final inset = MediaQuery.paddingOf(context);
-    final (sides, top, bottom) = switch ((wide, roomy)) {
-      (true, _) => (40.0, 20.0, 36.0),
-      (_, true) => (16.0, 14.0, 24.0),
-      _ => (12.0, 10.0, 12.0),
-    };
     return ListeningSurface(
       border: Border(top: BorderSide(color: context.colors.line)),
-      child: Padding(
+      child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
-          sides + inset.left,
-          top,
-          sides + inset.right,
-          math.max(bottom, inset.bottom),
+          look.sides + inset.left,
+          look.top,
+          look.sides + inset.right,
+          math.max(look.bottom, inset.bottom),
         ),
         child: Center(
           heightFactor: 1,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: listeningPanelWidth),
+            constraints: BoxConstraints(maxWidth: look.maxWidth),
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              spacing: switch ((wide, roomy)) {
-                (true, _) => 16,
-                (_, true) => 12,
-                _ => 6,
-              },
+              spacing: look.gap,
               children: <Widget>[
                 const ChapterTimeBar(),
-                SentenceControls(direction: Axis.horizontal, large: wide, compact: !roomy),
+                SentenceControls(direction: Axis.horizontal, size: look.controls),
                 const ListeningTools(direction: Axis.horizontal),
               ],
             ),

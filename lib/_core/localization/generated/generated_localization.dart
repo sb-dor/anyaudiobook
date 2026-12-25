@@ -1109,6 +1109,18 @@ abstract class GeneratedLocalization {
   /// **'{minutes} min left'**
   String listeningMinutesLeft(int minutes);
 
+  /// No description provided for @listeningChapterNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes in this chapter'**
+  String get listeningChapterNotes;
+
+  /// No description provided for @listeningNoNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'No notes in this chapter yet'**
+  String get listeningNoNotes;
+
   /// No description provided for @listeningBackToVoice.
   ///
   /// In en, this message translates to:

@@ -170,6 +170,8 @@
   "listeningLook": "Размер текста и тема",
   "listeningMinutes": "{minutes} мин",
   "listeningMinutesLeft": "ещё {minutes} мин",
+  "listeningChapterNotes": "Заметки в этой главе",
+  "listeningNoNotes": "В этой главе пока нет заметок",
   "listeningBackToVoice": "Вернуться к голосу",
   "listeningCurrentSentence": "{sentence} (текущее предложение)",
   "listeningFailed": "Несколько предложений подряд не удалось прочитать, поэтому голос остановился. Нажмите «Слушать», чтобы попробовать ещё раз.",

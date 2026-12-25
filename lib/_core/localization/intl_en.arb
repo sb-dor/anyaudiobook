@@ -176,6 +176,8 @@
   "@listeningMinutes": {"placeholders": {"minutes": {"type": "int"}}},
   "listeningMinutesLeft": "{minutes} min left",
   "@listeningMinutesLeft": {"placeholders": {"minutes": {"type": "int"}}},
+  "listeningChapterNotes": "Notes in this chapter",
+  "listeningNoNotes": "No notes in this chapter yet",
   "listeningBackToVoice": "Back to the voice",
   "listeningCurrentSentence": "{sentence} (current sentence)",
   "@listeningCurrentSentence": {"description": "What a screen reader says for the sentence the voice is at.", "placeholders": {"sentence": {"type": "String"}}},

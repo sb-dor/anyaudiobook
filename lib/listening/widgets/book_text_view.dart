@@ -19,6 +19,15 @@ const double _bottomFade = 26;
 
 const Duration _followTime = Duration(milliseconds: 300);
 
+/// Starts the voice somewhere else in the text from outside of it, as a tap on a sentence does.
+class BookTextController {
+  _BookTextViewState? _view;
+
+  /// Lets the voice begin at [sentence], and the text go there also when the listener has scrolled
+  /// away. Does nothing while no text is on show.
+  void goTo(int sentence) => _view?._onTap(sentence);
+}
+
 /// The text of [book] with the sentence of the voice marked and kept in the upper third, until the
 /// listener scrolls away; a button then leads back to the voice.
 ///
@@ -31,10 +40,12 @@ class BookTextView extends StatefulWidget {
     required this.noted,
     required this.onSentenceTap,
     required this.textSize,
+    this.controller,
     this.padding = const EdgeInsets.fromLTRB(24, 20, 24, 40),
     super.key,
   });
 
+  final BookTextController? controller;
   final ListeningBook book;
 
   /// The sentence the voice is at.
@@ -96,6 +107,7 @@ class _BookTextViewState extends State<BookTextView> {
   @override
   void initState() {
     super.initState();
+    widget.controller?._view = this;
     _readBook();
     _anchor = _rowOf(widget.sentence);
     _arrange();
@@ -104,6 +116,10 @@ class _BookTextViewState extends State<BookTextView> {
   @override
   void didUpdateWidget(BookTextView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.controller != oldWidget.controller) {
+      oldWidget.controller?._view = null;
+      widget.controller?._view = this;
+    }
     if (!identical(widget.book.sentences, oldWidget.book.sentences)) {
       _readBook();
       _follows.value = true;
@@ -129,6 +145,8 @@ class _BookTextViewState extends State<BookTextView> {
 
   @override
   void dispose() {
+    // Another text may have taken its place already.
+    if (widget.controller?._view == this) widget.controller?._view = null;
     _scroll.dispose();
     _marked.dispose();
     _follows.dispose();
