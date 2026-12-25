@@ -522,6 +522,107 @@ void main() {
       });
     }
 
+    // It was dead, not lost: the package had its record.
+    test('a piece that was replaced as dead and then lost once is asked for again', () async {
+      await startIn(open(onIos: true));
+      package
+        ..records.addAll(package.running)
+        ..running.clear();
+      final told = await startAgain();
+      await pass(const Duration(seconds: 30));
+      final trial = package.asked.single;
+      package.lose(trial);
+      await pass(const Duration(seconds: 30));
+
+      expect(told, <Object>[0]);
+      expect(package.asked.map((task) => task.filename), <String>[trial.filename, trial.filename]);
+
+      // A disk with no byte left still ends it.
+      package.lose(package.task(trial.filename));
+      await pass(const Duration(seconds: 30));
+      expect(told, <Object>[0, isA<FileDownloadNoSpaceException>(), 'done']);
+    });
+
+    // The app comes back to the front, and looks before that word is here.
+    test('a piece whose failure is told late, twice in a row: that is not a full disk', () async {
+      final told = await startIn(open(onIos: true));
+      for (var i = 0; i < 2; i++) {
+        final task = package.task('one.bin.1');
+        package.lose(task);
+        await tell(downloader.lookAgain);
+        await tell(
+          () => package.tell(
+            task,
+            bd.TaskStatus.failed,
+            exception: bd.TaskConnectionException('gone'),
+          ),
+        );
+      }
+      expect(told, <Object>[0]);
+      expect(package.names, <String>{'one.bin.0', 'one.bin.1', 'one.bin.2'});
+
+      // The next one is heard in time.
+      await tell(
+        () => package.tell(
+          package.task('one.bin.1'),
+          bd.TaskStatus.failed,
+          exception: bd.TaskConnectionException('gone'),
+        ),
+      );
+      expect(told, <Object>[0, isA<FileDownloadConnectionException>(), 'done']);
+    });
+
+    // The package says "enqueued" also of a piece it could write no record of.
+    test('that a lost piece was enqueued, told late, does not hide a full disk', () async {
+      final told = await startIn(open(onIos: true));
+      final task = package.task('one.bin.1');
+      package.lose(task);
+      await tell(downloader.lookAgain);
+      await tell(() => package.tell(task, bd.TaskStatus.enqueued));
+      package.lose(package.task('one.bin.1'));
+      await tell(downloader.lookAgain);
+      expect(told, <Object>[0, isA<FileDownloadNoSpaceException>(), 'done']);
+    });
+
+    test('the replaced one comes with the whole file: the rest is replaced all the same', () async {
+      /// Both files, in a new run of the app.
+      Future<void> startBoth() async {
+        await startIn(open(onIos: true));
+        time.run(
+          (_) => downloader
+              .download(
+                Uri.parse('https://voices.test/two.bin'),
+                to: 'voices/there/two.bin',
+                bytes: 10,
+              )
+              .listen((_) {}),
+        );
+        await pass(Duration.zero);
+      }
+
+      await startBoth();
+      package
+        ..records.addAll(package.running)
+        ..running.clear()
+        ..asked.clear();
+      time = FakeAsync();
+      await startBoth();
+      await pass(const Duration(seconds: 30));
+      expect(package.asked.single.filename, 'one.bin.0');
+
+      // This one was alive.
+      final other = package.records.firstWhere((task) => task.filename == 'one.bin.1');
+      package
+        ..records.remove(other)
+        ..running.add(other);
+      await tell(() => package.arrive(other, content, sendsParts: false));
+      expect(place().existsSync(), isTrue);
+      expect(package.records.map((task) => task.filename), <String>['two.bin.0']);
+      await pass(const Duration(seconds: 30));
+      expect(package.records, isEmpty, reason: 'the whole file proved that there is a network');
+      expect(package.names, <String>{'two.bin.0'});
+    });
+
     // The package has put the piece in its place but could not write that down.
     test('of a task of an earlier run whose piece is here, it is given up', () async {
       await startIn(open(onIos: true));

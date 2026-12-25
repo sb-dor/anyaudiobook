@@ -271,7 +271,7 @@ final class BackgroundFileDownloader implements IFileDownloader {
     return bd.DownloadTask(
       url: '${arrival.from}',
       headers: <String, String>{'Range': 'bytes=$first-$last'},
-      filename: arrival.file.pieceAt(piece).uri.pathSegments.last,
+      filename: _nameOf(arrival, piece),
       directory: _piecesFolder,
       // Never the full path: iOS moves the folder of the app with an update.
       baseDirectory: bd.BaseDirectory.applicationSupport,
@@ -280,6 +280,8 @@ final class BackgroundFileDownloader implements IFileDownloader {
       retries: _retries,
     );
   }
+
+  String _nameOf(_Arrival arrival, int piece) => arrival.file.pieceAt(piece).uri.pathSegments.last;
 
   /// Waits for the next word of the package.
   void _awaitWord() {
@@ -306,7 +308,7 @@ final class BackgroundFileDownloader implements IFileDownloader {
       if (dead.isNotEmpty) await _downloads.cancelTasksWithIds(dead);
       final has = <String>{for (final task in tasks) task.taskId}..removeAll(dead);
       for (final arrival in _arrivals.toList()) {
-        await _runFor(arrival, () => _recover(arrival, has));
+        await _runFor(arrival, () => _recover(arrival, has, dead));
       }
     } on Object {
       // It cannot say now. The next time then.
@@ -315,9 +317,10 @@ final class BackgroundFileDownloader implements IFileDownloader {
 
   /// Takes the pieces of [arrival] that are in their place, though nobody said so, and asks anew for
   /// those that are neither here nor among the tasks the package [has]. One that was lost before and
-  /// has brought nothing since ends [arrival]: the package cannot keep its records.
-  Future<void> _recover(_Arrival arrival, Set<String> has) async {
-    final gone = <int>[];
+  /// has brought nothing since ends [arrival]: the package cannot keep its records. Of a [dead] task
+  /// it had the record, so that one was not lost.
+  Future<void> _recover(_Arrival arrival, Set<String> has, List<String> dead) async {
+    final gone = <int, String>{};
     for (final MapEntry(key: id, value: piece) in _onTheWayOf(arrival).entries) {
       final isHere = await arrival.file.isHere(piece);
       // A word of the package may have come meanwhile.
@@ -326,15 +329,17 @@ final class BackgroundFileDownloader implements IFileDownloader {
         await _downloads.cancelTasksWithIds(<String>[id]);
         await _take(arrival, piece, null);
       } else {
-        gone.add(piece);
+        gone[piece] = id;
       }
     }
-    if (!gone.every(arrival.lost.add)) {
+    final lost = <int, String>{...gone}..removeWhere((_, id) => dead.contains(id));
+    if (lost.keys.any(arrival.lost.containsKey)) {
       // iOS does not say how full its storage is, and nothing else is likely.
       if (_isIos) throw const FileDownloadNoSpaceException();
       throw StateError('The package keeps no record of a piece');
     }
-    await _ask(arrival, gone);
+    arrival.lost.addAll(lost);
+    await _ask(arrival, gone.keys);
   }
 
   /// The numbers of the pieces of [arrival] that are on their way, by the ids of their tasks.
@@ -392,6 +397,10 @@ final class BackgroundFileDownloader implements IFileDownloader {
       }
     } else if (status.isFinalState || status == bd.TaskStatus.paused) {
       _earlier.ended(id);
+      // The word was on its way when the package was asked: it had not lost the piece.
+      for (final arrival in _arrivals) {
+        arrival.lost.removeWhere((_, lost) => lost == id);
+      }
     }
   }
 
@@ -401,14 +410,17 @@ final class BackgroundFileDownloader implements IFileDownloader {
       case PieceArrival.right:
         arrival.missing.remove(piece);
       case PieceArrival.whole:
-        arrival.missing.clear();
+        // All have arrived with this one.
+        arrival.missing
+          ..forEach((other) => _earlier.arrived(_nameOf(arrival, other)))
+          ..clear();
         // Each of the others would bring the whole file again.
         final others = _forgetPieces(arrival);
         if (others.isNotEmpty) await _downloads.cancelTasksWithIds(others);
       case PieceArrival.wrong:
         throw FileDownloadRefusedException(statusCode ?? HttpStatus.ok);
     }
-    _earlier.arrived(arrival.file.pieceAt(piece).uri.pathSegments.last);
+    _earlier.arrived(_nameOf(arrival, piece));
     arrival.onTheWay.remove(piece);
     _tell(arrival);
     await _finish(arrival);
@@ -477,8 +489,9 @@ final class _Arrival {
   /// The numbers of the pieces that are not here.
   final Set<int> missing = <int>{};
 
-  /// Those of the [missing] that the package has lost once and that have brought nothing since.
-  final Set<int> lost = <int>{};
+  /// Those of the [missing] that the package has lost once and that have brought nothing since, with
+  /// the ids of the tasks it lost.
+  final Map<int, String> lost = <int, String>{};
 
   /// The bytes that are here of some of the [missing].
   final Map<int, int> onTheWay = <int, int>{};
