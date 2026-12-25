@@ -26,10 +26,10 @@ large: call it in `Isolate.run`. Zips are read in memory and nothing is written 
 entry and one book may unpack to is limited (`lib/src/zip_book.dart`), and so are the depth and
 size of XML (`lib/src/markup.dart`).
 
-A page that is not well-formed XML is read as HTML, within limits of its own
-(`lib/src/html_page.dart`); past them only its text is taken, without structure. FB2 is read the
-same way, and keeps its sections, titles and data when only the text can be taken. A tag or a
-comment that would hide the rest of a page (`<script>`, `<title>`, `<!--` and the like, never
+A page that is not well-formed XML, or is past those limits, is read as HTML, within limits
+of its own (`lib/src/html_page.dart`); past them only its text is taken, without structure. FB2 is
+read the same way, and keeps its sections, titles and data when only the text can be taken. A tag or
+a comment that would hide the rest of a page (`<script>`, `<title>`, `<!--` and the like, never
 closed) is left out.
 
 ## Choices the formats leave open
@@ -46,8 +46,8 @@ repository.
   title that only says the book's name and author is not read; another one opens the first chapter
   that has text.
 - DOCX chapters start at the paragraphs of the first heading level, known by the name of the style in
-  several languages, by a style based on it, or by the outline level of the paragraph. Text deleted or
-  moved away with changes tracked is not read.
+  several languages, by a style based on it, or by the outline level of the style or the paragraph.
+  Text deleted or moved away with changes tracked is not read.
 - TXT chapters start at lines like "Chapter 1" or "Глава 1". Lines are joined into paragraphs only
   when the whole file looks hard-wrapped (most of them 50 to 90 characters long) and blank lines part
   it. A heading with no text under it, as in a list of contents, is left out.
@@ -72,8 +72,9 @@ repository.
 - Footnotes (smaller type at the bottom, after a gap) are read after the paragraph that runs over
   their page. The lines under a gap are judged together, by their middle size. Small type without
   a note mark that goes on overleaf is text, not a footnote.
-- Columns are those with lines side by side, read left first. Chapters are the top level of the
-  outline, as in EPUB; on one page they are cut at the lines that say their titles.
+- Columns are those with lines side by side, read left first; no more than two are told apart.
+  Chapters are the top level of the outline, as in EPUB; on one page they are cut at the lines that
+  say their titles.
 - Not told apart in PDF: chapter numerals at the size of the text on chapters of one page,
   paragraphs parted only by a small gap, and a title as the running head of very short chapters.
   Inset verse whose lines go on in small letters is one paragraph, a quotation of two inset lines

@@ -70,7 +70,8 @@ systems each change of the playlist while a file waits stops the voice in the mi
 A sentence that cannot be made or played is skipped, and the error is reported without its text. One that
 fails while the book is paused is not skipped: Play tries it again. The voice stops with the status `failed`:
 
-- after three such sentences in a row, or at the end of the book when nothing was heard since the last jump;
+- after three such sentences in a row, or at the end of the book when nothing was heard since the last
+  jump, the last change of voice or language, or the opening of the book;
 - at once when the player fails with more than a refused file;
 - when the player stands still at three files in a row, though it calls that playing.
 

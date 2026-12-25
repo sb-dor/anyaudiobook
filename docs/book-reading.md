@@ -47,8 +47,8 @@ What a listener may notice:
 
 - The cells of a table are read one after another in EPUB, FB2 and DOCX. In PDF tables are not known, and
   their words may come in a wrong order.
-- Footnotes are read in PDF, after the paragraph they belong to. In the other formats they are left out; only
-  an EPUB that does not mark them as footnotes has them read as text.
+- Footnotes are read in PDF, after the paragraph they belong to. EPUB, FB2 and DOCX leave out the footnotes
+  the file marks as such. Notes that are not marked, and all of a TXT, are read as text.
 - A TXT with "Chapter One" in words has no chapters.
 
 ## From text to sentences
@@ -87,8 +87,8 @@ A book may be broken or made to do harm. What it may unpack to is limited:
 A zip over its limits counts as damaged. Pictures in an EPUB or a DOCX do not count, for they are never
 unpacked. Those in a zipped FB2 do: they are part of its one file.
 
-An EPUB page or an FB2 past the last two limits is still read, but less exactly: see "Untrusted files" in the
-package's README. A DOCX past them counts as damaged.
+An EPUB page or an FB2 past the last two limits is still read, but less exactly, as one that is not
+well-formed: see "Untrusted files" in the package's README. A DOCX past them counts as damaged.
 
 The size of the file itself has no limit, nor has that of an FB2 that is not zipped. The whole file is in
 memory while its SHA-256 checksum is worked out. What a very large file does on a phone with little memory
