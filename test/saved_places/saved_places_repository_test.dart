@@ -109,5 +109,21 @@ void main() {
   test('neither a place nor a failure says the words of the book', () async {
     await repository.toggle(emma, 2);
     expect('${await repository.watch(emma).first}', isNot(contains('Three')));
+
+    await database.customStatement('''
+      CREATE TRIGGER refuse BEFORE INSERT ON saved_places
+      BEGIN SELECT RAISE(ABORT, 'refused'); END
+    ''');
+    await expectLater(
+      repository.toggle(emma, 3),
+      throwsA(
+        isA<DatabaseException>().having(
+          (error) => '$error',
+          'text',
+          allOf(contains('refused'), isNot(contains('Four'))),
+        ),
+      ),
+    );
+    expect(await saved(emma), <int>[2]);
   });
 }
