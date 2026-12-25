@@ -2,7 +2,9 @@ import 'package:anyaudiobook/voices/widgets/voice_list.dart';
 import 'package:flutter/foundation.dart' show LicenseRegistry;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:ui/ui.dart' show AppColorsContext;
 
+import '../helpers/fake_voice_download.dart';
 import '../helpers/folds.dart';
 import '../helpers/fonts.dart';
 import '../helpers/pages.dart';
@@ -56,6 +58,38 @@ void main() {
           }
         });
       }
+    });
+  }
+
+  for (final (side, insets) in const [
+    ('left', FakeViewPadding(left: 48, top: 24, bottom: 24)),
+    ('right', FakeViewPadding(right: 48, top: 24, bottom: 24)),
+  ]) {
+    testWidgets('the footer of the first launch reaches the edge beside a camera at the $side', (
+      tester,
+    ) async {
+      setLargeText(tester, const Size(640, 360), const Locale('en'));
+      tester.view
+        ..padding = insets
+        ..viewPadding = insets;
+      await PageRun(
+        tester,
+        const Locale('en'),
+      ).start(firstLaunch: true, voices: FakeVoiceDownloadRepository());
+
+      final colors = tester.element(find.byType(VoiceList)).colors;
+      final footer = tester.getRect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is DecoratedBox &&
+              widget.decoration ==
+                  BoxDecoration(
+                    color: colors.surface,
+                    border: Border(top: BorderSide(color: colors.line)),
+                  ),
+        ),
+      );
+      expect((footer.left, footer.right, footer.bottom), (0, 640, 360));
     });
   }
 

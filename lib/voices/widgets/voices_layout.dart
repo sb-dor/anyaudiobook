@@ -91,7 +91,12 @@ class VoicesLayout extends StatelessWidget {
           ),
         ),
       ),
-      _ => SafeArea(bottom: false, child: LayoutBuilder(builder: _build)),
+      _ => SafeArea(
+        bottom: false,
+        child: LayoutBuilder(
+          builder: (_, constraints) => _build(context, constraints, MediaQuery.paddingOf(context)),
+        ),
+      ),
     },
   );
 
@@ -102,7 +107,8 @@ class VoicesLayout extends StatelessWidget {
     return constraints.maxHeight < _lowHeight && half >= needed ? (left: half, gap: 0) : null;
   }
 
-  Widget _build(BuildContext context, BoxConstraints constraints) {
+  /// The [insets] are those the page keeps clear of.
+  Widget _build(BuildContext context, BoxConstraints constraints, EdgeInsets insets) {
     final height = constraints.maxHeight;
     if (halves case (:final left, :final gap) when fold != null) {
       final textScaler = MediaQuery.textScalerOf(context);
@@ -114,7 +120,13 @@ class VoicesLayout extends StatelessWidget {
           alignment: first ? Alignment.centerLeft : Alignment.centerRight,
           child: SizedBox(
             width: first ? left : right,
-            child: LayoutBuilder(builder: _buildOneColumn),
+            child: LayoutBuilder(
+              builder: (context, constraints) => _buildOneColumn(
+                context,
+                constraints,
+                first ? EdgeInsets.only(left: insets.left) : EdgeInsets.only(right: insets.right),
+              ),
+            ),
           ),
         );
       }
@@ -148,16 +160,17 @@ class VoicesLayout extends StatelessWidget {
         ],
       );
     }
-    return _buildOneColumn(context, constraints);
+    return _buildOneColumn(context, constraints, insets);
   }
 
-  Widget _buildOneColumn(BuildContext context, BoxConstraints constraints) {
+  Widget _buildOneColumn(BuildContext context, BoxConstraints constraints, EdgeInsets insets) {
     final needed =
         _shortMinHeight + _shortMinTextHeight * MediaQuery.textScalerOf(context).scale(1);
     return _buildColumn(
       context,
       constraints,
       footer: constraints.maxHeight < needed ? _Footer.short : _Footer.whole,
+      insets: insets,
     );
   }
 
@@ -170,8 +183,14 @@ class VoicesLayout extends StatelessWidget {
     ],
   );
 
-  /// All of it one under another, with the [footer] at the bottom.
-  Widget _buildColumn(BuildContext context, BoxConstraints constraints, {required _Footer footer}) {
+  /// All of it one under another, with the [footer] at the bottom. Its ground reaches over the
+  /// [insets] at the sides to the edges of the window.
+  Widget _buildColumn(
+    BuildContext context,
+    BoxConstraints constraints, {
+    required _Footer footer,
+    EdgeInsets insets = EdgeInsets.zero,
+  }) {
     final height = constraints.maxHeight;
     final textScale = MediaQuery.textScalerOf(context).scale(1);
     final short = height < _shortMinHeight + _shortMinTextHeight * textScale;
@@ -220,21 +239,32 @@ class VoicesLayout extends StatelessWidget {
           // Large text in a small window: the footer leaves half to the voices, and scrolls.
           ConstrainedBox(
             constraints: BoxConstraints(maxHeight: height / 2),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: context.colors.surface,
-                border: Border(top: BorderSide(color: context.colors.line)),
-              ),
-              child: SingleChildScrollView(
-                child: SafeArea(
-                  top: false,
-                  minimum: const EdgeInsets.only(bottom: 14),
-                  child: _Centered(
-                    padding: const EdgeInsets.fromLTRB(24, 14, 24, 0),
-                    child: footerBuilder(context, footer == _Footer.whole),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: <Widget>[
+                Positioned(
+                  left: -insets.left,
+                  top: 0,
+                  right: -insets.right,
+                  bottom: 0,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: context.colors.surface,
+                      border: Border(top: BorderSide(color: context.colors.line)),
+                    ),
                   ),
                 ),
-              ),
+                SingleChildScrollView(
+                  child: SafeArea(
+                    top: false,
+                    minimum: const EdgeInsets.only(bottom: 14),
+                    child: _Centered(
+                      padding: const EdgeInsets.fromLTRB(24, 14, 24, 0),
+                      child: footerBuilder(context, footer == _Footer.whole),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
       ],
