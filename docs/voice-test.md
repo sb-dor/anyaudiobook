@@ -62,14 +62,24 @@ On the Mac, 3 steps took about 0.7 of the work of 5, and 4 threads were no clear
 - On macOS `just_audio` 0.10.6 can stand still for good, and call that playing, when a file is added in the
   last moments of the one before: 53 times in 202 tries made for it. `position` does not show it, because it
   is only worked out from the clock, nor do the player's events: the new file comes with the last position
-  of the one before. Setting the speed it already has started the player again every time.
+  of the one before. Setting the speed it already has started the player again every time. The output asks
+  that way 0.2 s after a file began: in 260 such tries the silence before the second file was 0.42 s at most.
 - On macOS every change of the playlist while a file waits behind the current one, even an empty one, stops
   the one that sounds for 80 to 130 ms, in the middle of a word (0.10.6): the waiting file is taken out of
-  the native queue and put back. Several changes in one file each cost that again. iOS runs the same code;
-  it was not measured there. With nothing waiting a change costs nothing, nor does setting the speed the
-  file already has. A new speed stops it once for about 110 ms, pause and play for about 80 ms more than
-  the pause. So the player gets only the next file, and only when nothing else waits in it.
+  the native queue and put back. Several changes in one file each cost that again. iOS runs the same code
+  and did the same, measured on the iPhone 17 simulator (iOS 27.3), not on a phone: 10 stops of 84 to 130 ms
+  in 6 files, and none since the output gives the player one file at a time. With nothing waiting a change
+  costs nothing, nor does setting the speed the file already has. A new speed stops it once for about 110
+  ms, pause and play for about 80 ms more than the pause. So the player gets only the next file, and only
+  when nothing else waits in it.
 - It announces the next file 1 to 2 ms before it comes to it. A file added in between makes the pause before
   the announced one about 120 ms longer, so the output waits 100 ms after the announcement.
+- At any speed other than 1 the Apple player pauses about 0.1 s between two files by itself (107 to 131 ms
+  at 0.8 and 1.5 on macOS), also between two pieces of one sentence.
+- On Android `just_audio` 0.10.6 announces the next file with the state of the one before. A file that is
+  missing or broken is therefore `ready` for a moment, only without a length, and fails up to 2 s later. A
+  healthy one that was added in the last 10 ms of the one before looks the same until its length comes, 1 to
+  15 ms later. A few of those (6 in 240) are passed over: `completed` without a length, and not heard. So
+  `ready` without a length is not the start of a sentence, and a file passed over is loaded once more.
 - On the 2 GB emulator Android closed another app to free memory while ours played. Phones with 2 to 3 GB
   are at risk of losing ours too.

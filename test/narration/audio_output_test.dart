@@ -7,16 +7,18 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
 
+import '../helpers/fake_audio_player.dart';
+
 /// What the real player does only now and then: `integration_test/audio_output_test.dart` has the
 /// rest.
 void main() {
-  late _FakePlayer player;
+  late FakeAudioPlayer player;
   late AudioOutput output;
   late List<String> events;
   late List<Object> errors;
 
   void create() {
-    player = _FakePlayer();
+    player = FakeAudioPlayer();
     errors = <Object>[];
     events = <String>[];
     output = AudioOutput(player: player, onError: (error, _) => errors.add(error));
@@ -361,6 +363,109 @@ void main() {
     expect(events, ['0', 'dry']);
   });
 
+  group('on Android, where a file is announced before its length is known,', () {
+    /// The player comes to a file it cannot play, or has not looked into yet. It still has the state
+    /// of the one before.
+    void announceWithoutLength(
+      FakeAsync async, [
+      ProcessingState then = ProcessingState.buffering,
+    ]) {
+      player.become(ProcessingState.ready, 1, duration: null);
+      async.flushMicrotasks(); // each event is a message of its own
+      player.become(then, 1, duration: null);
+      async.flushMicrotasks();
+    }
+
+    timed('one that cannot be played has not started', (async) {
+      playThree(async);
+      announceWithoutLength(async);
+      async.elapse(const Duration(seconds: 2)); // it tries again for so long
+      expect(events, ['0']);
+      player.refuse(1);
+      async.flushMicrotasks();
+
+      expect(events, ['0', '2']);
+      expect(errors, hasLength(1));
+    });
+
+    timed('nor one that is refused at once', (async) {
+      playThree(async);
+      player.become(ProcessingState.ready, 1, duration: null);
+      async.flushMicrotasks();
+      player.refuse(1);
+      async.flushMicrotasks();
+
+      expect(events, ['0', '2']);
+      expect(errors, hasLength(1));
+    });
+
+    timed('a healthy one starts when the length is there', (async) {
+      playThree(async);
+      announceWithoutLength(async);
+      async.elapse(const Duration(milliseconds: 12));
+      expect(events, ['0']);
+      player.become(ProcessingState.ready, 1);
+      async.elapse(const Duration(milliseconds: 100));
+
+      expect(events, ['0', '1']);
+      expect(player.files, ['/0.wav', '/1.wav', '/2.wav']);
+      expect(errors, isEmpty);
+    });
+
+    timed('a healthy one whose length is never told is not lost', (async) {
+      playThree(async);
+      player.become(ProcessingState.ready, 1, duration: null);
+      async.elapse(const Duration(milliseconds: 99));
+      expect(events, ['0']);
+      async.elapse(const Duration(milliseconds: 1));
+
+      expect(events, ['0', '1']);
+      expect(player.files, ['/0.wav', '/1.wav', '/2.wav']);
+      expect(errors, isEmpty);
+    });
+
+    timed('nor the last one, after which nothing is given to the player', (async) {
+      playThree(async);
+      arrive(async, 1);
+      player.become(ProcessingState.ready, 2, duration: null);
+      async.elapse(const Duration(milliseconds: 99));
+      expect(events, ['0', '1']);
+      async.elapse(const Duration(milliseconds: 1));
+
+      expect(events, ['0', '1', '2']);
+      expect(errors, isEmpty);
+    });
+
+    // Seen when a file was added within the last 10 milliseconds of the one before.
+    timed('one that is passed over is loaded again and heard', (async) {
+      playThree(async);
+      announceWithoutLength(async, ProcessingState.completed);
+
+      expect(events, ['0', '1']);
+      expect(player.files, ['/1.wav', '/2.wav']);
+      expect(errors, isEmpty);
+    });
+
+    timed('but not again and again', (async) {
+      playThree(async);
+      player.loadsAsCompleted = true;
+      announceWithoutLength(async, ProcessingState.completed);
+
+      expect(events.toSet(), {'0', 'dry'});
+      expect(async.pendingTimers, isEmpty);
+    });
+
+    timed('one that was heard is not heard again, whatever its end tells', (async) {
+      playThree(async);
+      arrive(async, 1);
+      player.become(ProcessingState.completed, 1, duration: null);
+      async.flushMicrotasks();
+
+      expect(events, ['0', '1', '2']);
+      expect(player.files, ['/2.wav']);
+    });
+  });
+
   group('a player that stands still', () {
     /// In fake time, with 0 to 2 given and 0 begun at the position zero.
     void standing(
@@ -377,11 +482,15 @@ void main() {
       }, platform: platform);
     }
 
-    const almost = Duration(milliseconds: 499);
+    const almost = Duration(milliseconds: 199);
     const moment = Duration(milliseconds: 1);
+    const untilNextTry = Duration(milliseconds: 600);
+
+    /// So long the tries at two files take.
+    const twoFiles = Duration(milliseconds: 5200);
     const long = Duration(minutes: 1);
 
-    standing('is started again after half a second, and then left alone', (async) {
+    standing('is started again after a fifth of a second, and then left alone', (async) {
       async.elapse(almost);
       expect(player.starts, 0);
       async.elapse(moment);
@@ -396,7 +505,8 @@ void main() {
     });
 
     standing('does not help: the file counts as refused, and the next one follows', (async) {
-      async.elapse(const Duration(milliseconds: 2499));
+      // As long as before: a slow start, with Bluetooth for one, is not a refused file.
+      async.elapse(const Duration(milliseconds: 2599));
       expect(errors, isEmpty);
       async.elapse(moment);
 
@@ -410,7 +520,7 @@ void main() {
 
     standing('starting it again makes it buffer for a moment: it is not tried forever', (async) {
       player.buffersWhenStarted = true;
-      async.elapse(const Duration(seconds: 3));
+      async.elapse(const Duration(seconds: 4));
 
       expect(errors, hasLength(1));
       expect(events, ['0', '1']);
@@ -438,7 +548,7 @@ void main() {
     });
 
     standing('over two files, and then a jump: the count starts again', (async) {
-      async.elapse(const Duration(seconds: 5));
+      async.elapse(twoFiles);
       expect(events, ['0', '1', '2']);
       unawaited(output.clear());
       unawaited(output.play());
@@ -448,8 +558,8 @@ void main() {
       expect(events, ['0', '1', '2', '7', '8', '9', 'stuck at 7']);
     });
 
-    standing('a short file heard in between, never asked about, starts the count again', (async) {
-      async.elapse(const Duration(seconds: 5));
+    standing('a short file heard in between starts the count again', (async) {
+      async.elapse(twoFiles);
       expect(events, ['0', '1', '2']);
       player.become(ProcessingState.ready, 0, duration: const Duration(milliseconds: 200));
       add(3);
@@ -461,7 +571,7 @@ void main() {
     });
 
     standing('and so does one that ends before the next is there', (async) {
-      async.elapse(const Duration(seconds: 5));
+      async.elapse(twoFiles);
       player.complete();
       async.flushMicrotasks();
       add(3);
@@ -471,7 +581,7 @@ void main() {
     });
 
     standing('a file that moves in between starts the count of files again', (async) {
-      async.elapse(const Duration(seconds: 5));
+      async.elapse(twoFiles);
       expect(events, ['0', '1', '2']);
       player.reached = const Duration(milliseconds: 100);
       async.elapse(const Duration(seconds: 1));
@@ -505,7 +615,7 @@ void main() {
         ..answers = false;
       async.elapse(almost + moment);
       expect(player.starts, 1);
-      async.elapse(const Duration(milliseconds: 5499)); // the length, and the half second
+      async.elapse(const Duration(milliseconds: 5599)); // the length, and until the next try
       expect(player.changes, 0);
       async.elapse(moment);
       expect(player.changes, 1);
@@ -539,7 +649,7 @@ void main() {
       expect(player.starts, 1);
       async.elapse(moment);
       expect(player.starts, 2);
-      async.elapse(almost + moment);
+      async.elapse(untilNextTry);
       expect(player.starts, 3);
     });
 
@@ -601,11 +711,22 @@ void main() {
       expect(events, ['0', 'held', 'goes on']);
     });
 
-    standing('a very short file is given time to end, at the speed it has', (async) {
+    // It was asked only when it should have been over: up to 1.5 seconds of silence.
+    standing('a short file is asked as soon as any other', (async) {
+      player.become(ProcessingState.ready, 1, duration: const Duration(milliseconds: 600));
+      async.elapse(almost);
+      expect(player.starts, 0);
+      async.elapse(moment);
+      expect(player.starts, 1);
+    });
+
+    standing('one that ends before that is not asked', (async) {
+      player.become(ProcessingState.ready, 0, duration: const Duration(milliseconds: 150));
+      async.elapse(const Duration(milliseconds: 150));
       player
-        ..speed = 0.75
-        ..become(ProcessingState.ready, 1, duration: const Duration(milliseconds: 600));
-      async.elapse(const Duration(milliseconds: 1299));
+        ..reached = const Duration(milliseconds: 150)
+        ..become(ProcessingState.ready, 1);
+      async.elapse(almost);
       expect(player.starts, 0);
       async.elapse(moment);
       expect(player.starts, 1);
@@ -628,195 +749,4 @@ void main() {
       expect(async.pendingTimers, isEmpty);
     }, platform: TargetPlatform.android);
   });
-}
-
-/// A player whose commands take as long as the test wants.
-class _FakePlayer extends Fake implements AudioPlayer {
-  _FakePlayer() {
-    hold.complete();
-  }
-
-  final StreamController<PlayerEvent> _events = StreamController<PlayerEvent>.broadcast(sync: true);
-  final StreamController<PlayerException> _errors = StreamController<PlayerException>.broadcast();
-  final List<AudioSource> _sources = <AudioSource>[];
-
-  /// What every change of the playlist or the speed waits for.
-  Completer<void> hold = Completer<void>();
-
-  /// What taking a file out waits for.
-  Completer<void> holdRemoval = Completer<void>()..complete();
-
-  /// What a new playlist fails with.
-  Error? broken;
-
-  /// Where the player really is. It tells that when its speed is set or the playlist is changed.
-  Duration reached = Duration.zero;
-
-  /// Where `just_audio` takes it to be: it adds the time since the last event to what that told. It
-  /// tells this one with every command of its own.
-  @override
-  Duration get position => playing && playbackEvent.processingState == ProcessingState.ready
-      ? playbackEvent.updatePosition + const Duration(milliseconds: 500)
-      : playbackEvent.updatePosition;
-
-  @override
-  double speed = 1;
-
-  /// How often it was told to start by setting its speed.
-  int starts = 0;
-
-  /// How often files were taken out of the end of the playlist, or none.
-  int changes = 0;
-
-  /// How many files waited behind the one that sounds, at every change of the playlist.
-  final List<int> waitingAtChanges = <int>[];
-
-  int get _waiting => _sources.length - 1 - (playbackEvent.currentIndex ?? 0);
-
-  bool get isAtLast => _waiting == 0;
-
-  /// Whether it then tells where it is, as it does on Apple systems.
-  bool answers = true;
-
-  /// The position in an event that was on its way when the player was asked.
-  Duration? stale;
-
-  /// Whether it then loads for a moment.
-  bool buffersWhenStarted = false;
-
-  /// The files that a new playlist may not begin with.
-  final Set<String> gone = <String>{};
-
-  @override
-  PlaybackEvent playbackEvent = PlaybackEvent();
-
-  @override
-  bool playing = false;
-
-  List<String> get files => [
-    for (final source in _sources) (source as UriAudioSource).uri.toFilePath(),
-  ];
-
-  @override
-  Stream<PlayerEvent> get playerEventStream => _events.stream;
-
-  @override
-  Stream<PlayerException> get errorStream => _errors.stream;
-
-  void become(
-    ProcessingState state,
-    int index, {
-    Duration? duration = const Duration(seconds: 5),
-    Duration position = Duration.zero,
-  }) {
-    playbackEvent = PlaybackEvent(
-      processingState: state,
-      currentIndex: index,
-      duration: duration,
-      updatePosition: position,
-    );
-    _events.add(PlayerEvent(playbackEvent: playbackEvent, playing: playing));
-  }
-
-  /// The file at [index] cannot be played: the player stops there until it is given a new playlist.
-  /// On Apple systems it forgets its place when the playlist is changed after that ([thenAt]).
-  void refuse(int index, {int? thenAt}) {
-    become(ProcessingState.idle, index);
-    _errors.add(PlayerException(0, 'secret path', index));
-    if (thenAt != null) become(ProcessingState.idle, thenAt);
-  }
-
-  /// The file that plays ends, and the player does not see the ones after it.
-  void complete() => become(ProcessingState.completed, playbackEvent.currentIndex ?? 0);
-
-  @override
-  Future<Duration?> setAudioSources(
-    List<AudioSource> audioSources, {
-    bool preload = true,
-    int? initialIndex,
-    Duration? initialPosition,
-    ShuffleOrder? shuffleOrder,
-  }) async {
-    await hold.future;
-    // Thrown as the player throws it: neither a refused file nor an exception of ours.
-    if (broken case final error?) throw error;
-    if (gone.contains((audioSources.first as UriAudioSource).uri.toFilePath())) {
-      become(ProcessingState.idle, 0);
-      throw PlayerException(0, 'secret path', 0);
-    }
-    _sources
-      ..clear()
-      ..addAll(audioSources);
-    become(ProcessingState.ready, 0);
-    return null;
-  }
-
-  @override
-  Future<void> addAudioSource(AudioSource audioSource) async {
-    await hold.future;
-    waitingAtChanges.add(_waiting);
-    _sources.add(audioSource);
-  }
-
-  @override
-  Future<void> removeAudioSourceAt(int index) async {
-    await holdRemoval.future;
-    waitingAtChanges.add(_waiting);
-    _sources.removeAt(index);
-    if (playbackEvent case PlaybackEvent(:final processingState, :final currentIndex?)
-        when currentIndex > index) {
-      become(processingState, currentIndex - 1);
-    }
-  }
-
-  @override
-  Future<void> removeAudioSourceRange(int start, int end) async {
-    await hold.future;
-    changes++;
-    waitingAtChanges.add(_waiting);
-    _sources.removeRange(start, end);
-    _tell(reached);
-  }
-
-  /// Tells what it told last, with another [position].
-  void _tell(Duration position, {DateTime? at}) {
-    playbackEvent = playbackEvent.copyWith(
-      updatePosition: position,
-      updateTime: at ?? DateTime.now(),
-    );
-    _events.add(PlayerEvent(playbackEvent: playbackEvent, playing: playing));
-  }
-
-  @override
-  Future<void> play() async => interrupt(playing: true);
-
-  @override
-  Future<void> pause() async => interrupt(playing: false);
-
-  /// A call comes, or is over. `just_audio` pauses and plays by the same means.
-  void interrupt({required bool playing}) {
-    if (playing == this.playing) return;
-    final madeUp = position;
-    this.playing = playing;
-    _tell(madeUp);
-  }
-
-  @override
-  Future<void> setSpeed(double speed) async {
-    starts++;
-    _tell(position);
-    if (stale case final position?) {
-      _tell(position, at: DateTime.now().subtract(const Duration(milliseconds: 20)));
-    }
-    await hold.future;
-    if (answers && playing) _tell(reached);
-    if (!buffersWhenStarted) return;
-    scheduleMicrotask(() {
-      become(ProcessingState.buffering, 0);
-      scheduleMicrotask(() => scheduleMicrotask(() => become(ProcessingState.ready, 0)));
-    });
-  }
-
-  @override
-  Future<void> dispose() => (_events.close(), _errors.close()).wait;
 }
