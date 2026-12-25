@@ -263,7 +263,7 @@ class _List extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   Padding(
-                    padding: EdgeInsets.fromLTRB(4, index == 0 ? 0 : 10, 4, 14),
+                    padding: EdgeInsets.fromLTRB(24 - side, index == 0 ? 0 : 10, 24 - side, 14),
                     child: Semantics(
                       header: true,
                       child: Text(
