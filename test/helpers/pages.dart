@@ -173,6 +173,8 @@ final Set<String> bookTitles = {
   'Arthur Conan Doyle',
   'R. L. Stevenson',
   'All emotions, and that one particularly.',
+  // From the terms of the voices.
+  'Complementary Material',
 };
 
 /// Every page and sheet, and how to come to it.
@@ -294,31 +296,52 @@ void useOneLicence() {
 }
 
 /// The buttons of the page, sheet or dialog on top.
-List<Finder> buttonsOnTop() => [
-  for (final element
-      in find
-          .byWidgetPredicate((widget) => widget is ButtonStyleButton || widget is IconButton)
-          .evaluate()
-          .where(isOnTop))
-    find.byElementPredicate((other) => other == element),
-];
+List<Element> buttonsOnTop() => find
+    .byWidgetPredicate((widget) => widget is ButtonStyleButton || widget is IconButton)
+    .evaluate()
+    .where(isOnTop)
+    .toList();
 
-/// Expects the [page] on show to stand clear of [fold], also while it scrolls, with nothing cut off
-/// and no word broken.
-Future<void> expectFitsByFold(WidgetTester tester, String page, Rect fold, String reason) async {
-  expect(tester.takeException(), isNull, reason: reason);
-  expectClearOfFold(tester, fold, reason: reason);
+/// Brings every button on top into sight, and has [check] look at it there. [onScroll] looks at the
+/// page each time it has moved.
+///
+/// The elements themselves are asked: a finder would go through all of the app for each question.
+Future<void> forEachButton(
+  WidgetTester tester, {
+  required void Function(Element button) check,
+  required VoidCallback onScroll,
+}) async {
+  for (final button in buttonsOnTop()) {
+    // It may have gone while the page scrolled.
+    if (!button.mounted) continue;
+    final before = rectOf(button);
+    await Scrollable.ensureVisible(button);
+    await tester.pump();
+    if (!button.mounted) continue;
+    if (rectOf(button) != before) onScroll();
+    check(button);
+  }
+}
+
+/// Expects the [page] on show to stand clear of the [fold], if there is one, also while it scrolls,
+/// with nothing cut off and no word broken.
+Future<void> expectFits(WidgetTester tester, String page, String reason, {Rect? fold}) async {
+  void expectClear() {
+    expect(tester.takeException(), isNull, reason: reason);
+    if (fold != null) expectClearOfFold(tester, fold, reason: reason);
+  }
+
+  expectClear();
   if (isOurs(page)) expectWholeWords(tester, except: bookTitles, reason: reason);
   // Every button can be brought into sight whole, and is large enough to hit.
-  for (final button in buttonsOnTop()) {
-    if (button.evaluate().isEmpty) continue;
-    await tester.ensureVisible(button);
-    await tester.pump();
-    expect(tester.takeException(), isNull, reason: reason);
-    expectClearOfFold(tester, fold, reason: reason);
-    if (!isOurs(page)) continue;
-    expectInView(tester, button, reason: reason);
-    final target = tester.getSize(button);
-    expect(target.shortestSide, greaterThanOrEqualTo(48), reason: '$button $reason');
-  }
+  await forEachButton(
+    tester,
+    onScroll: expectClear,
+    check: (button) {
+      if (!isOurs(page)) return;
+      expectShown(tester, button, reason: reason);
+      final target = (button.renderObject! as RenderBox).size;
+      expect(target.shortestSide, greaterThanOrEqualTo(48), reason: '$button $reason');
+    },
+  );
 }

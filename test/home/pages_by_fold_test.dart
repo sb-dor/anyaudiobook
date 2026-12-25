@@ -1,9 +1,13 @@
 import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
 
+import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/_core/widget/message_bar.dart';
 import 'package:anyaudiobook/library/widgets/library_screen.dart';
 import 'package:anyaudiobook/listening/widgets/small_player_bar.dart';
+import 'package:anyaudiobook/voices/models/voice.dart';
+import 'package:anyaudiobook/voices/widgets/voice_list.dart';
 import 'package:flutter/foundation.dart' show LicenseRegistry;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,17 +17,7 @@ import '../helpers/in_view.dart';
 import '../helpers/pages.dart';
 import '../helpers/sizes.dart';
 
-final List<(String, Size, DisplayFeature)> _folds = [
-  ('across', const Size(852, 883), foldAcross(const Size(852, 883))),
-  ('down', const Size(852, 883), foldDown(const Size(852, 883))),
-  // Where a fold leaves less: a flip phone, low windows, and a hinge off the middle.
-  ('across a flip phone', const Size(411, 960), foldAcross(const Size(411, 960))),
-  ('across, above the middle', const Size(411, 960), foldAcross(const Size(411, 960), y: 380)),
-  ('across a low window', const Size(844, 390), foldAcross(const Size(844, 390))),
-  ('down a low window', const Size(844, 390), foldDown(const Size(844, 390))),
-  ('down, a hinge', const Size(1114, 720), fold(const Rect.fromLTWH(540, 0, 34, 720), hinge: true)),
-];
-
+/// Where things stand by a fold. That nothing crosses one is tried in sweeps/.
 void main() {
   setUpAll(loadAppFonts);
   setUp(useOneLicence);
@@ -80,6 +74,92 @@ void main() {
     });
   });
 
+  group('the halves', () {
+    /// What has the focus after each press of Tab, until it comes round.
+    Future<List<Rect>> focused(WidgetTester tester) async {
+      final seen = <FocusNode, Rect>{};
+      for (var i = 0; i < 40; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        final node = FocusManager.instance.primaryFocus!;
+        if (seen.containsKey(node)) break;
+        seen[node] = node.rect;
+      }
+      return seen.values.toList();
+    }
+
+    for (final page in const ['the voices', 'the first launch', 'a few books']) {
+      testWidgets('of $page have the Tab key one after the other', (tester) async {
+        // The tabs stand at the right, after both.
+        const size = Size(844, 600);
+        setLargeText(tester, size, const Locale('en'), scale: 1);
+        final feature = foldDown(size);
+        tester.view.displayFeatures = [feature];
+        await pages[page]!(PageRun(tester, const Locale('en')));
+
+        final rects = await focused(tester);
+        // -1 is the left half, 1 the right one.
+        final sides = [for (final rect in rects) (rect.left - feature.bounds.left).sign];
+        expect(sides.toSet(), {-1, 1});
+        expect(sides, [...sides]..sort(), reason: '$rects');
+      });
+    }
+
+    testWidgets('of the library are read one after the other', (tester) async {
+      final semantics = tester.ensureSemantics();
+      const size = Size(852, 883);
+      setLargeText(tester, size, const Locale('en'), scale: 1);
+      tester.view.displayFeatures = [foldDown(size)];
+      await pages['a few books']!(PageRun(tester, const Locale('en')));
+
+      final read = [
+        for (final node in tester.semantics.simulatedAccessibilityTraversal())
+          '${node.label} ${node.tooltip}',
+      ];
+      int place(String text) => read.indexWhere((label) => label.contains(text));
+      expect(place('Continue'), greaterThan(-1));
+      expect(place('Other books'), greaterThan(place('Continue')), reason: '$read');
+      expect(place('Add a book'), greaterThan(place('Continue')), reason: '$read');
+      semantics.dispose();
+    });
+  });
+
+  group('the list of voices keeps its place', () {
+    /// The place in the list of the first voice that is seen.
+    int first(WidgetTester tester) => voices.indexWhere((voice) {
+      final row = find.descendant(
+        of: find.byType(VoiceList),
+        matching: find.text(voice.name(Localization.of(tester.element(find.byType(VoiceList))))),
+      );
+      final middle = tester.getRect(row).center;
+      return clipsOf(tester, tester.renderObject(row)).every((clip) => clip.contains(middle));
+    });
+
+    for (final (what, size, feature) in [
+      ('across', const Size(852, 600), foldAcross(const Size(852, 600), y: 330)),
+      ('across', const Size(411, 800), foldAcross(const Size(411, 800))),
+      ('down', const Size(590, 710), foldDown(const Size(590, 710))),
+    ]) {
+      testWidgets('when a fold $what begins and ends at $size', (tester) async {
+        setLargeText(tester, size, const Locale('en'), scale: 1);
+        await pages['the voices']!(PageRun(tester, const Locale('en')));
+        await tester.drag(find.text('Vera').first, const Offset(0, -340));
+        await settle(tester);
+        final before = first(tester);
+        expect(before, greaterThan(0));
+
+        tester.view.displayFeatures = [feature];
+        await settle(tester);
+        // In two columns the one before it may stand at its left.
+        expect(first(tester), anyOf(before, before.isOdd ? before - 1 : before));
+
+        tester.view.displayFeatures = const [];
+        await settle(tester);
+        expect(first(tester), before);
+      });
+    }
+  });
+
   for (final (page, button) in const [
     ('the download', 'Add a book'),
     ('a book to check', 'Add to library'),
@@ -109,23 +189,4 @@ void main() {
 
     expect(tester.getSize(find.byType(LicensePage)), size);
   });
-
-  for (final (what, size, feature) in _folds) {
-    group(
-      'a fold $what (${size.width.round()}x${size.height.round()}) is crossed by nothing of',
-      () {
-        for (final MapEntry(key: page, value: open) in pages.entries) {
-          testWidgets(page, (tester) async {
-            for (final (locale, scale) in textSettings) {
-              final reason = 'in $locale, text $scale';
-              setLargeText(tester, size, locale, scale: scale);
-              tester.view.displayFeatures = [feature];
-              await open(PageRun(tester, locale));
-              await expectFitsByFold(tester, page, feature.bounds, reason);
-            }
-          });
-        }
-      },
-    );
-  }
 }
