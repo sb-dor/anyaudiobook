@@ -1,11 +1,12 @@
 import 'dart:math' as math;
 
 import 'package:anyaudiobook/_core/localization/localization.dart';
+import 'package:anyaudiobook/_core/widget/voice_button.dart';
 import 'package:anyaudiobook/library/models/library_book.dart';
 import 'package:anyaudiobook/library/widgets/book_menu.dart';
 import 'package:anyaudiobook/library/widgets/book_status.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:ui/ui.dart' show AppColors, AppColorsContext, AppFonts, BookCover;
+import 'package:ui/ui.dart' show AppColorsContext, AppFonts, BookCover;
 
 /// The words beside the cover, in text of the usual size, that leave the button its longest word.
 const double _wordsMinWidth = 170;
@@ -51,25 +52,11 @@ class ContinueCard extends StatelessWidget {
               final words = constraints.maxWidth - width - _gap;
               // Under the cover and the words the button has all of the width.
               final narrow = words < _wordsMinWidth * MediaQuery.textScalerOf(context).scale(1);
-              final label = Text(
-                opened ? localization.continueButton : localization.bookStartListening,
-              );
-              final button = FilledButton.icon(
+              final button = VoiceButton(
+                label: opened ? localization.continueButton : localization.bookStartListening,
                 onPressed: onContinue,
-                style: FilledButton.styleFrom(
-                  backgroundColor: colors.voice,
-                  // Ink of the day: the yellow is light in both themes.
-                  foregroundColor: AppColors.light.ink,
-                  minimumSize: const Size(48, 48),
-                  padding: const EdgeInsets.fromLTRB(14, 8, 20, 8),
-                  shape: const StadiumBorder(),
-                  visualDensity: VisualDensity.standard,
-                  textStyle: Theme.of(context).textTheme.labelLarge
-                      ?.copyWith(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 0),
-                ),
-                icon: const Icon(Icons.play_arrow_rounded, size: 22),
                 // With all of the width there is no more to give: large text shrinks to it.
-                label: narrow ? FittedBox(fit: BoxFit.scaleDown, child: label) : label,
+                shrinksLabel: narrow,
               );
               final row = Row(
                 crossAxisAlignment: CrossAxisAlignment.start,

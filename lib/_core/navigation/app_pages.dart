@@ -6,6 +6,7 @@ import 'package:anyaudiobook/book_details/widgets/book_details_config_widget.dar
 import 'package:anyaudiobook/home/widgets/home_config_widget.dart';
 import 'package:anyaudiobook/library/widgets/library_config_widget.dart';
 import 'package:anyaudiobook/listening/widgets/listening_config_widget.dart';
+import 'package:anyaudiobook/notes/widgets/notes_config_widget.dart';
 import 'package:anyaudiobook/notes/widgets/notes_screen.dart';
 import 'package:anyaudiobook/voice_download/widgets/voice_download_config_widget.dart';
 import 'package:anyaudiobook/voices/widgets/voice_choice_screen.dart';
@@ -100,7 +101,7 @@ final class NotesPage extends AppPage {
     : super(
         name: 'notes',
         arguments: null,
-        child: const NotesScreen(),
+        child: const NotesConfigWidget(child: NotesScreen()),
         key: const ValueKey<String>('notes'),
       );
 }
@@ -168,14 +169,18 @@ final class BookDetailsPage extends AppPage {
 
 /// A book being listened to; [play] starts the voice at once.
 final class ListeningPage extends AppPage {
-  ListeningPage(this.bookId, {this.play = false})
+  ListeningPage(this.bookId, {this.sentence, this.play = false})
     : super(
         name: 'listening',
         arguments: null,
-        child: ListeningConfigWidget(bookId: bookId, play: play),
+        child: ListeningConfigWidget(bookId: bookId, sentence: sentence, play: play),
         key: ValueKey<String>('listening-$bookId'),
       );
 
   final int bookId;
+
+  /// Where the voice begins; `null` at the place where it was.
+  final int? sentence;
+
   final bool play;
 }

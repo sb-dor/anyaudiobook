@@ -71,9 +71,13 @@ class NoteCard extends StatelessWidget {
                 alignment: MainAxisAlignment.spaceBetween,
                 spacing: 8,
                 children: <Widget>[
-                  Text(
-                    localization.chapterNumber(note.chapter),
-                    style: TextStyle(fontSize: 13, color: colors.muted),
+                  // Else a list joins it to the heading over the card.
+                  Semantics(
+                    container: true,
+                    child: Text(
+                      localization.chapterNumber(note.chapter),
+                      style: TextStyle(fontSize: 13, color: colors.muted),
+                    ),
                   ),
                   TextButton.icon(
                     onPressed: onPlayed,

@@ -9,9 +9,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 /// Opens the book [bookId] for the player. The listening itself is the app's: it goes on when the
 /// page is left.
 class ListeningConfigWidget extends StatefulWidget {
-  const ListeningConfigWidget({required this.bookId, this.play = false, super.key});
+  const ListeningConfigWidget({required this.bookId, this.sentence, this.play = false, super.key});
 
   final int bookId;
+
+  /// Where the voice begins; `null` at the place where it was.
+  final int? sentence;
 
   /// Whether the book is read at once.
   final bool play;
@@ -31,7 +34,8 @@ class _ListeningConfigWidgetState extends State<ListeningConfigWidget> {
     _open();
   }
 
-  void _open() => _bloc.add(ListeningEvent.open(widget.bookId, play: widget.play));
+  void _open() =>
+      _bloc.add(ListeningEvent.open(widget.bookId, sentence: widget.sentence, play: widget.play));
 
   @override
   Widget build(BuildContext context) => BlocListener<ListeningBloc, ListeningState>(
