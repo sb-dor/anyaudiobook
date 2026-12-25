@@ -105,6 +105,72 @@ void main() {
     });
   });
 
+  group('while one sheet leaves', () {
+    for (final after in const [16, 50, 100, 200, 300, 600]) {
+      testWidgets('another opened after $after ms keeps the voice waiting', (tester) async {
+        await player.open(tester, _phone);
+        await read(tester, 101);
+        await openNote(tester);
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pump();
+        await tester.pump(Duration(milliseconds: after));
+        await openNote(tester);
+        expect(_sheet, findsOneWidget);
+        expect(reads(), isFalse);
+        await tester.tap(find.byTooltip('Close'));
+        await settle(tester);
+        expect(reads(), isTrue);
+      });
+    }
+
+    testWidgets('so does another card of the pane', (tester) async {
+      player.notes.notes.addAll([bookNote(100), bookNote(102)]);
+      await player.open(tester, const Size(1180, 820));
+      await read(tester, 101);
+      await tester.tap(find.text('A thought about 100'));
+      await settle(tester);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.text('A thought about 102'));
+      await settle(tester);
+      expect(find.descendant(of: _sheet, matching: find.text('Sentence 102.')), findsOneWidget);
+      expect(reads(), isFalse);
+      await tester.tap(find.byTooltip('Close'));
+      await settle(tester);
+      expect(reads(), isTrue);
+    });
+
+    testWidgets('leaving the page lets the voice go on', (tester) async {
+      await player.open(tester, _phone);
+      await read(tester, 101);
+      await openNote(tester);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(playerText, findsNothing);
+      expect(reads(), isTrue);
+    });
+  });
+
+  testWidgets('closed while its sentence is still read, the voice goes on', (tester) async {
+    await player.open(tester, _phone);
+    await read(tester, 101);
+    final gate = player.notes.loadGate = Completer<void>();
+    await openNote(tester);
+    expect(_field, findsNothing);
+    expect(reads(), isFalse);
+    await tester.tap(find.byTooltip('Close'));
+    await settle(tester);
+    expect(_sheet, findsNothing);
+    expect(reads(), isTrue);
+    gate.complete();
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the note is about the sentence of the moment the finger went down', (tester) async {
     await player.open(tester, _phone);
     await read(tester, 101);
@@ -411,6 +477,7 @@ void main() {
     await tester.restartAndRestore();
     await settle(tester);
     expect(find.text('a thought'), findsOneWidget);
+    expect(reads(), isFalse);
     expect(find.descendant(of: _sheet, matching: find.text('Sentence 101.')), findsOneWidget);
     await tester.ensureVisible(save());
     await tester.tap(save());

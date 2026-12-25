@@ -60,6 +60,9 @@ class FakeNotes implements INotesRepository, INoteEditingRepository, INoteDeleti
   /// Holds every save and deletion back until it is completed, while set.
   Completer<void>? gate;
 
+  /// Holds the reading of a note back, while set.
+  Completer<void>? loadGate;
+
   bool get isListenedTo => _watchers.isNotEmpty;
 
   @override
@@ -99,6 +102,7 @@ class FakeNotes implements INotesRepository, INoteEditingRepository, INoteDeleti
 
   @override
   Future<NoteDraft> load({int? id, required int bookId, required int sentence}) async {
+    await loadGate?.future;
     if (loadFailure case final Exception failure) throw failure;
     final note = notes
         .where(

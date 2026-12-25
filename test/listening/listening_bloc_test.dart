@@ -638,6 +638,46 @@ void main() {
   group('the sleep timer', () {
     const quarter = SleepAfter(Duration(minutes: 15));
 
+    for (final sheets in const [1, 2]) {
+      listening('is over when $sheets notes are written in its last sentence', (rig) {
+        rig
+          ..playBook()
+          ..add(const ListeningEvent.sleepTimerSet(quarter));
+        rig.async.elapse(const Duration(minutes: 15));
+        expect(rig.data.pausesAfterSentence, isTrue);
+        for (var i = 0; i < sheets; i++) {
+          rig.add(const ListeningEvent.waitForWriting());
+        }
+        expect(rig.data.isPlaying, isFalse);
+        for (var i = 0; i < sheets; i++) {
+          rig.add(const ListeningEvent.written());
+        }
+        expect(rig.data.isPlaying, isFalse);
+        expect(rig.data.sleepTimer, isNull);
+        // Asked for anew it is a new beginning.
+        rig
+          ..add(const ListeningEvent.play())
+          ..sounds();
+        rig.async.elapse(const Duration(hours: 1));
+        expect(rig.data.isPlaying, isTrue);
+      });
+    }
+
+    listening('goes on being due for a note written in the last sentence of the chapter', (rig) {
+      rig
+        ..playBook()
+        ..add(const ListeningEvent.sleepTimerSet(SleepAtChapterEnd()))
+        ..add(const ListeningEvent.jumpTo(3))
+        ..sounds();
+      expect(rig.data.pausesAfterSentence, isTrue);
+      rig
+        ..add(const ListeningEvent.waitForWriting())
+        ..add(const ListeningEvent.written())
+        ..sounds();
+      expect(rig.data.isPlaying, isTrue);
+      expect(rig.data.pausesAfterSentence, isTrue);
+    });
+
     listening('does not run while paused, then stops after the sentence, once', (rig) {
       rig
         ..playBook()

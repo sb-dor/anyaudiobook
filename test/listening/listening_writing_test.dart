@@ -184,6 +184,31 @@ void main() {
     expect(plays(), isTrue);
   });
 
+  test('two sheets that overlap: the voice waits until the last one is closed', () async {
+    await play();
+    await send(const ListeningEvent.waitForWriting());
+    // Another sheet opens while the first one is still leaving.
+    await send(const ListeningEvent.waitForWriting());
+    await send(const ListeningEvent.written());
+    expect(plays(), isFalse);
+    expect(bloc.state.data.goesOnAfterWriting, isTrue);
+    await send(const ListeningEvent.written());
+    expect(plays(), isTrue);
+  });
+
+  test('a sheet that opens after the voice was asked to go on has it wait again', () async {
+    await play();
+    await send(const ListeningEvent.waitForWriting());
+    controls.press(MediaButton.play);
+    await pumpEventQueue();
+    await send(const ListeningEvent.waitForWriting());
+    expect(plays(), isFalse);
+    await send(const ListeningEvent.written());
+    expect(plays(), isFalse);
+    await send(const ListeningEvent.written());
+    expect(plays(), isTrue);
+  });
+
   test('the sleep timer stays set', () async {
     await send(const ListeningEvent.sleepTimerSet(SleepAtChapterEnd()));
     await play();

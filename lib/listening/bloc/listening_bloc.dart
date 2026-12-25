@@ -27,10 +27,11 @@ sealed class ListeningEvent with _$ListeningEvent {
   /// Pauses, and does not go on after a call either.
   const factory ListeningEvent.pause() = _Listening$PauseEvent;
 
-  /// Pauses while the listener writes.
+  /// Pauses while the listener writes. Each one is to be followed by a [written].
   const factory ListeningEvent.waitForWriting() = _Listening$WaitForWritingEvent;
 
-  /// The listener has written: goes on if that is what the voice waited for.
+  /// The listener has written: goes on if that is what the voice waited for, and nothing else is
+  /// being written.
   const factory ListeningEvent.written() = _Listening$WrittenEvent;
 
   /// Goes to the next sentence; nowhere from the last one.
@@ -251,6 +252,9 @@ final class ListeningBloc extends Bloc<ListeningEvent, ListeningState> {
   late final PlaceWriter _places = PlaceWriter(save: _repository.savePlace, onError: addError);
   late final SleepWatch _sleep = SleepWatch(onDue: () => add(const ListeningEvent.sleepDue()));
 
+  /// How much is being written: a sheet can open while another one is still leaving.
+  int _writings = 0;
+
   /// Opens a book.
   Future<void> _listening$OpenEvent(
     _Listening$OpenEvent event,
@@ -308,10 +312,14 @@ final class ListeningBloc extends Bloc<ListeningEvent, ListeningState> {
     _Listening$WaitForWritingEvent event,
     Emitter<ListeningState> emit,
   ) async {
+    _writings++;
     // The voice may have stopped by itself just before.
     _follow(state.data, emit);
     if (!state.data.canPause) return;
+    // Then it reads its last sentence, and silence is what was asked for.
+    final isTimeUp = _sleep.isTimeUp;
     _pause(emit);
+    if (isTimeUp) return;
     emit(ListeningState.idle(data: state.data.copyWith(goesOnAfterWriting: true)));
   }
 
@@ -320,7 +328,8 @@ final class ListeningBloc extends Bloc<ListeningEvent, ListeningState> {
     _Listening$WrittenEvent event,
     Emitter<ListeningState> emit,
   ) async {
-    if (state.data.goesOnAfterWriting) await _play(emit);
+    _writings--;
+    if (_writings == 0 && state.data.goesOnAfterWriting) await _play(emit);
   }
 
   /// Goes to the next sentence.
