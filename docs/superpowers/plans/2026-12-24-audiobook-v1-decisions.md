@@ -50,7 +50,7 @@ Numbers 5 and 29 are the owner's own.
 | 7 | The licences of the fonts are shown in the app | — (the licence asks for it) |
 | 44 | The voice engine can write a sentence into the device's own log, about once in 20 million. Accepted, as it stays on the device | One sentence of a book in a device log; the cure is our own build of the engine |
 | 82 | On iOS, Apple writes the book's title into its own log, as it is shown on the lock screen | One setting that hides the title there |
-| 86 | `lib/_core/utils/text_input_formatters/currency_input_formatter.dart`, unused and under CC BY-SA 4.0, was not deleted: it came with the first commit. **For the owner to decide** | One deletion |
+| 86 | `lib/_core/utils/text_input_formatters/currency_input_formatter.dart`, unused and under CC BY-SA 4.0, came with the first commit. The owner had it deleted on 2026-12-26; the history still holds it | — |
 
 ## How the app is built
 
