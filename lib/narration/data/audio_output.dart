@@ -46,6 +46,11 @@ abstract interface class IAudioOutput {
 /// So many heard files stay in the player.
 const int _heardToKeep = 2;
 
+/// So long after a file began the player is given the next one. On macOS and iOS it announces a file
+/// 1 to 2 ms before it comes to it. A change of the playlist in between took that file out and put it
+/// back: 0.1 seconds of silence before it.
+const Duration _timeToArrive = Duration(milliseconds: 100);
+
 /// So long after a file began, or should have ended, the player is asked whether it moves. A healthy
 /// one on a Mac has moved after about 50 ms.
 const Duration _timeToMove = Duration(milliseconds: 500);
@@ -56,7 +61,10 @@ const int _triesToMove = 5;
 /// So many files in a row at which it stands end the playing: then it is not the files.
 const int _standingFilesToStop = 3;
 
-/// Plays the sentences as one playlist of `just_audio`.
+/// Plays the sentences as one playlist of `just_audio`, and keeps to itself what comes after the next
+/// one: that is given to the player when the last file it has begins. On macOS and iOS any change of
+/// the playlist while a file waits in it stops the one that sounds for about 0.1 seconds, in the
+/// middle of a word (0.10.6).
 ///
 /// The player is never emptied: on macOS it kept the last file and played it again. It is paused,
 /// and what comes next replaces the whole playlist.
@@ -103,11 +111,17 @@ final class AudioOutput implements IAudioOutput {
   /// The first file that the player stopped over during that change.
   PlayerException? _failedMeanwhile;
 
+  /// Runs until the player has surely come to the file it announced.
+  Timer? _untilArrived;
+
   /// The file that was last looked at for movement, how often the player was asked about it, and
   /// whether it answered that it moves.
   _Piece? _watched;
   int _timesAsked = 0;
   bool _hasMoved = false;
+
+  /// Whether the player told where it is when it was last asked.
+  bool _hasAnswered = true;
 
   /// Runs until the player is asked whether it moves.
   Timer? _untilAsked;
@@ -145,11 +159,30 @@ final class AudioOutput implements IAudioOutput {
           rethrow;
         }
       } else {
-        queue.pieces.add(piece);
-        await _change(() => _player.addAudioSource(piece.source));
-        await _dropHeard(queue);
+        queue.later.add(piece);
+        await _giveNext(queue);
       }
     });
+  }
+
+  /// Gives the player its next file, if none is waiting in it.
+  Future<void> _giveNext(_Queue queue) async {
+    if (!_needsNext(queue)) return;
+    await _dropHeard(queue);
+    if (!_needsNext(queue)) return; // it may have ended meanwhile
+    final piece = queue.later.removeAt(0);
+    queue.pieces.add(piece);
+    await _change(() => _player.addAudioSource(piece.source));
+  }
+
+  bool _needsNext(_Queue queue) {
+    final index = _player.playbackEvent.currentIndex;
+    return queue == _queue &&
+        !queue.isOver &&
+        _untilArrived == null &&
+        queue.later.isNotEmpty &&
+        index != null &&
+        index >= queue.pieces.length - 1;
   }
 
   /// Takes one heard file out of the player. On macOS each file in it costs about 0.3 MB, and with
@@ -167,6 +200,7 @@ final class AudioOutput implements IAudioOutput {
   @override
   Future<void> clear() {
     _queue = _Queue();
+    _arrived();
     return _pausePlayer();
   }
 
@@ -183,6 +217,7 @@ final class AudioOutput implements IAudioOutput {
       final index = _player.playbackEvent.currentIndex;
       if (index == null || index >= queue.pieces.length) return;
       final sentence = queue.pieces[index].sentence;
+      queue.later.removeWhere((piece) => piece.sentence != sentence);
       final end = queue.pieces.indexWhere((piece) => piece.sentence != sentence, index);
       if (end < 0) return;
       final length = queue.pieces.length;
@@ -212,6 +247,7 @@ final class AudioOutput implements IAudioOutput {
   Future<void> close() async {
     _queue = _Queue();
     _wanted = false;
+    _arrived();
     _untilAsked?.cancel();
     for (final subscription in _subscriptions) {
       unawaited(subscription.cancel());
@@ -240,17 +276,22 @@ final class AudioOutput implements IAudioOutput {
     unawaited(_player.play().onError<Object>(_onError));
   }
 
-  /// Replaces the playlist with [pieces].
+  /// Replaces the playlist with the first of [pieces]; the others wait.
   Future<void> _load(_Queue queue, List<_Piece> pieces) async {
     queue
-      ..pieces = pieces
+      ..pieces = pieces.take(2).toList()
+      ..later = pieces.skip(2).toList()
+      ..announced = pieces.first
       ..isOver = false;
     _watched = null;
     try {
-      await _change(() => _player.setAudioSources([for (final piece in pieces) piece.source]));
+      await _change(
+        () => _player.setAudioSources([for (final piece in queue.pieces) piece.source]),
+      );
     } on Object {
       queue
         ..pieces = <_Piece>[]
+        ..later = <_Piece>[]
         ..isOver = true;
       rethrow;
     }
@@ -287,6 +328,7 @@ final class AudioOutput implements IAudioOutput {
     final queue = _queue;
     final index = event.currentIndex;
     if (_changing || queue.isOver || index == null || index >= queue.pieces.length) return;
+    _onAnnounced(queue, queue.pieces[index]);
     switch (event.processingState) {
       case ProcessingState.ready:
         final sentence = queue.pieces[index].sentence;
@@ -302,6 +344,22 @@ final class AudioOutput implements IAudioOutput {
         _goOnAfter(queue, index);
       case ProcessingState.idle || ProcessingState.loading || ProcessingState.buffering:
     }
+  }
+
+  /// The player is at [piece], or about to come to it.
+  void _onAnnounced(_Queue queue, _Piece piece) {
+    if (identical(piece, queue.announced)) return;
+    queue.announced = piece;
+    _arrived();
+    _untilArrived = Timer(_timeToArrive, () {
+      _arrived();
+      unawaited(_enqueue(() => _giveNext(queue)).onError<Object>(_onError));
+    });
+  }
+
+  void _arrived() {
+    _untilArrived?.cancel();
+    _untilArrived = null;
   }
 
   /// The file that should be heard now, if there is one.
@@ -338,6 +396,7 @@ final class AudioOutput implements IAudioOutput {
       _watched = piece;
       _timesAsked = 0;
       _hasMoved = false;
+      _hasAnswered = true;
     }
     if (_hasMoved || _untilAsked != null) return;
     _untilAsked = Timer(_timeUntilAsked, () {
@@ -347,9 +406,10 @@ final class AudioOutput implements IAudioOutput {
   }
 
   /// A short file is asked for only when it should be over: it may end in the middle of the asking.
+  /// So is one about which the player gave no answer.
   Duration get _timeUntilAsked {
     final length = (_player.playbackEvent.duration ?? Duration.zero) * (1 / _player.speed);
-    return length < _timeToMove * 2 ? length + _timeToMove : _timeToMove;
+    return length < _timeToMove * 2 || !_hasAnswered ? length + _timeToMove : _timeToMove;
   }
 
   /// Starts the player again, which one that plays does not notice, and looks whether it has moved
@@ -360,12 +420,21 @@ final class AudioOutput implements IAudioOutput {
     if (++_timesAsked > _triesToMove) return _onStanding(piece);
     _asking = true;
     try {
-      // Sets the rate of the native player, the very thing that is 0 when it stands, and has it take
-      // down its position. Only a change of the playlist makes it tell that one.
-      await _player.setSpeed(_player.speed);
-      final end = _queue.pieces.length;
-      if (identical(piece, _current)) {
+      // Sets the rate of the native player, the very thing that is 0 when it stands. It tells where
+      // it is then, and one that plays is not disturbed.
+      final asked = DateTime.now().millisecondsSinceEpoch; // as exact as the player's own time
+      final told = _player.setSpeed(_player.speed);
+      final madeUp = _player.playbackEvent;
+      await told;
+      final answer = _player.playbackEvent;
+      final shouldBeOver = !_hasAnswered;
+      _hasAnswered =
+          !identical(answer, madeUp) && answer.updateTime.millisecondsSinceEpoch >= asked;
+      if (!_hasAnswered && shouldBeOver && identical(piece, _current)) {
+        // A change of the playlist makes it tell in any case. It would stop one that plays.
+        final end = _queue.pieces.length;
         await _change(() => _player.removeAudioSourceRange(end, end));
+        _hasAnswered = true;
       }
     } finally {
       _asking = false;
@@ -373,7 +442,9 @@ final class AudioOutput implements IAudioOutput {
       if (!identical(piece, _current)) _watch();
     }
     if (!identical(piece, _current)) return;
-    if (_player.playbackEvent.updatePosition > Duration.zero) {
+    if (!_hasAnswered) {
+      _watch();
+    } else if (_player.playbackEvent.updatePosition > Duration.zero) {
       _hasMoved = true;
       _queue.standing.clear();
     } else if (_timesAsked < _triesToMove) {
@@ -399,8 +470,10 @@ final class AudioOutput implements IAudioOutput {
   /// there is nothing left.
   void _goOnAfter(_Queue queue, int index) {
     queue
-      ..pieces = queue.pieces.sublist(index + 1)
+      ..pieces = <_Piece>[...queue.pieces.sublist(index + 1), ...queue.later]
+      ..later = <_Piece>[]
       ..isOver = true;
+    _arrived();
     if (queue.pieces.isEmpty) return _tellDry(queue);
     unawaited(
       _enqueue(() async {
@@ -458,6 +531,12 @@ final class AudioOutput implements IAudioOutput {
 final class _Queue {
   /// The player's playlist; when [isOver], what it has yet to be given again.
   List<_Piece> pieces = <_Piece>[];
+
+  /// What comes after [pieces], and is not in the player yet.
+  List<_Piece> later = <_Piece>[];
+
+  /// The file the player last told to be at.
+  _Piece? announced;
 
   /// Whether the player has nothing of it to sound: before the first piece, and after the last.
   bool isOver = true;

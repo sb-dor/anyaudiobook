@@ -63,7 +63,13 @@ On the Mac, 3 steps took about 0.7 of the work of 5, and 4 threads were no clear
   last moments of the one before: 53 times in 202 tries made for it. `position` does not show it, because it
   is only worked out from the clock, nor do the player's events: the new file comes with the last position
   of the one before. Setting the speed it already has started the player again every time.
-- Every change of the playlist on macOS makes the pause before the next file about 90 ms longer (0.10.6).
-  The files themselves take no longer. Several changes during one file cost no more than one.
+- On macOS every change of the playlist while a file waits behind the current one, even an empty one, stops
+  the one that sounds for 80 to 130 ms, in the middle of a word (0.10.6): the waiting file is taken out of
+  the native queue and put back. Several changes in one file each cost that again. iOS runs the same code;
+  it was not measured there. With nothing waiting a change costs nothing, nor does setting the speed the
+  file already has. A new speed stops it once for about 110 ms, pause and play for about 80 ms more than
+  the pause. So the player gets only the next file, and only when nothing else waits in it.
+- It announces the next file 1 to 2 ms before it comes to it. A file added in between makes the pause before
+  the announced one about 120 ms longer, so the output waits 100 ms after the announcement.
 - On the 2 GB emulator Android closed another app to free memory while ours played. Phones with 2 to 3 GB
   are at risk of losing ours too.
