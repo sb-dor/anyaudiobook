@@ -2,6 +2,7 @@ import 'package:anyaudiobook/initialization/models/dependencies.dart';
 import 'package:anyaudiobook/listening/bloc/listening_bloc.dart';
 import 'package:anyaudiobook/listening/widgets/listening_screen.dart';
 import 'package:anyaudiobook/narration/data/book_narrator.dart';
+import 'package:anyaudiobook/narration/data/sound_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,6 +18,7 @@ void main() {
   setUpAll(loadAppFonts);
 
   late FakeNarrator narrator;
+  late FakeSoundSession sound;
   late Dependencies dependencies;
 
   Future<void> start(
@@ -26,11 +28,13 @@ void main() {
   }) async {
     setWindow(tester, window);
     narrator = FakeNarrator();
+    sound = FakeSoundSession();
     dependencies = await pumpApp(
       tester,
       library: FakeLibraryRepository([libraryBook(1)]),
       voices: FakeVoiceDownloadRepository(directory: '/voices'),
       narrator: narrator,
+      sound: sound,
       listening: FakeListeningRepository([listeningBook(1, title: title)]),
     );
   }
@@ -82,6 +86,23 @@ void main() {
     await settle(tester);
     expect(find.byType(ListeningScreen), findsOneWidget);
     expect(narrator.state.status, NarrationStatus.playing);
+  });
+
+  testWidgets('does not say that the voice reads during a call', (tester) async {
+    await start(tester);
+    await listen(tester);
+    await show(tester, 'Notes');
+    sound.interrupt(SoundInterruption.began);
+    await settle(tester);
+    expect(find.text('Nora is reading'), findsNothing);
+    expect(find.text('Paused'), findsOneWidget);
+    // Its button keeps the voice from going on after the call.
+    expect(find.bySemanticsLabel('Pause'), findsOneWidget);
+    sound.interrupt(SoundInterruption.over);
+    await tester.pump();
+    narrator.sound();
+    await settle(tester);
+    expect(find.text('Nora is reading'), findsOneWidget);
   });
 
   testWidgets('goes with the voices', (tester) async {

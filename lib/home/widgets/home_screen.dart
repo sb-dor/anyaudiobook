@@ -114,7 +114,7 @@ class _TabContent extends StatelessWidget {
     return BlocSelector<ListeningBloc, ListeningState, (ListeningBook?, bool)>(
       bloc: bloc,
       // Without the voices its button would do nothing.
-      selector: (state) => (state.data.hasVoices ? state.data.book : null, state.data.canPause),
+      selector: (state) => (state.data.hasVoices ? state.data.book : null, state.data.isPlaying),
       builder: (context, now) {
         final book = hasPlayer ? now.$1 : null;
         final inset = MediaQuery.paddingOf(context);
