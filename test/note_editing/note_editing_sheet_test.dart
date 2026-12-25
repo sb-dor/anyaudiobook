@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:anyaudiobook/narration/data/book_narrator.dart';
 import 'package:anyaudiobook/narration/data/media_controls.dart';
+import 'package:anyaudiobook/note_editing/widgets/note_editing_config_widget.dart';
 import 'package:anyaudiobook/note_editing/widgets/note_editing_sheet.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
@@ -462,6 +463,97 @@ void main() {
         }
       });
     }
+  });
+
+  group('a saved note about a very long sentence opens with its own text in view', () {
+    final sentence = List.filled(20, 'All emotions were abhorrent to his cold mind.').join(' ');
+    for (final (what, size, fold, keyboard) in const <(String, Size, Rect?, double)>[
+      ('a phone', Size(390, 844), null, 336),
+      ('a small phone', Size(360, 640), null, 290),
+      ('a phone on its side', Size(844, 390), null, 230),
+      ('a small phone on its side', Size(640, 360), null, 200),
+      ('the closed foldable', Size(466, 678), null, 300),
+      ('over a fold', Size(411, 960), Rect.fromLTWH(0, 480, 411, 0), 340),
+      ('beside a fold', Size(832, 750), Rect.fromLTWH(416, 0, 0, 750), 320),
+      ('a tablet', Size(1180, 820), null, 400),
+    ]) {
+      testWidgets('on $what', (tester) async {
+        for (final scale in const [1.0, 1.5]) {
+          for (final lines in const [1, 40]) {
+            for (final writes in const [false, true]) {
+              final reason = 'scale $scale, lines $lines, ${writes ? 'to write' : 'to read'}';
+              player.notes.notes
+                ..clear()
+                ..add(
+                  bookNote(
+                    101,
+                    id: 7,
+                    quote: sentence,
+                    content: List.generate(lines, (i) => 'line $i').join('\n'),
+                  ),
+                );
+              setLargeText(tester, size, languages.first, scale: scale);
+              await tester.pumpWidget(const SizedBox());
+              tester.view.viewInsets = FakeViewPadding.zero;
+              await player.open(tester, size, fold: fold == null ? null : halfOpenFold(fold));
+              NoteEditingConfigWidget.show(
+                tester.element(playerText),
+                bookId: 1,
+                sentence: 101,
+                id: 7,
+                startsWriting: writes,
+              );
+              // Without the keyboard also as on a computer, which has none on the screen.
+              for (final inset in writes ? <double>[0, keyboard] : const <double>[0]) {
+                tester.view.viewInsets = FakeViewPadding(bottom: inset);
+                await settle(tester);
+                final box = tester
+                    .state<EditableTextState>(find.byType(EditableText))
+                    .renderEditable;
+                var seen = Offset.zero & Size(size.width, size.height - inset);
+                for (final clip in clipsOf(tester, box)) {
+                  seen = seen.intersect(clip);
+                }
+                // The line it begins with, or the one with the cursor.
+                final line = MatrixUtils.transformRect(
+                  box.getTransformTo(null),
+                  box.getLocalRectForCaret(
+                    TextPosition(offset: writes ? box.text!.toPlainText().length : 0),
+                  ),
+                );
+                expect(
+                  seen.inflate(1).contains(line.topLeft) &&
+                      seen.inflate(1).contains(line.bottomRight),
+                  isTrue,
+                  reason: '$line in $seen, $reason, keyboard $inset',
+                );
+                // Not that line alone, where there are more.
+                expect(
+                  tester.getRect(_field).intersect(seen).height,
+                  greaterThanOrEqualTo(48),
+                  reason: reason,
+                );
+              }
+            }
+          }
+        }
+      });
+    }
+
+    testWidgets('and a short sentence stays where it is', (tester) async {
+      player.notes.notes.add(bookNote(101, id: 7));
+      await player.open(tester, _phone);
+      NoteEditingConfigWidget.show(
+        tester.element(playerText),
+        bookId: 1,
+        sentence: 101,
+        id: 7,
+        startsWriting: false,
+      );
+      await settle(tester);
+      expectInView(tester, find.descendant(of: _sheet, matching: find.text('Sentence 101.')));
+      expectInView(tester, _field);
+    });
   });
 
   group('a very long sentence', () {

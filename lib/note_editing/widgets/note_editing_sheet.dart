@@ -63,6 +63,8 @@ class _NoteEditingSheetState extends State<NoteEditingSheet> with RestorationMix
   /// Whether the text of the saved note is in the field, and may have been changed there.
   final RestorableBool _isFilled = RestorableBool(false);
 
+  final GlobalKey _field = GlobalKey();
+
   final ValueNotifier<_Written> _written = ValueNotifier<_Written>((
     canSave: false,
     tooLong: null,
@@ -107,6 +109,21 @@ class _NoteEditingSheetState extends State<NoteEditingSheet> with RestorationMix
       _isFilled.value = true;
     }
     _onChanged();
+    // With the keyboard the field itself brings the cursor into sight.
+    if (state.data.note?.id == null || widget.startsWriting) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showText());
+  }
+
+  /// Scrolls past a long sentence, no further than needed, to what was written about it: to all of
+  /// that, or to its beginning.
+  void _showText() {
+    for (final policy in const <ScrollPositionAlignmentPolicy>[
+      ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+    ]) {
+      final field = _field.currentContext;
+      if (field != null) Scrollable.ensureVisible(field, alignmentPolicy: policy).ignore();
+    }
   }
 
   Future<void> _askToDiscard() async {
@@ -165,6 +182,7 @@ class _NoteEditingSheetState extends State<NoteEditingSheet> with RestorationMix
                 final NoteDraft note => _Note(
                   isLow: isLow,
                   quote: note.quote,
+                  field: _field,
                   text: _text.value,
                   written: written,
                   isBusy: isBusy,
@@ -305,6 +323,7 @@ class _Note extends StatelessWidget {
   const _Note({
     required this.isLow,
     required this.quote,
+    required this.field,
     required this.text,
     required this.written,
     required this.isBusy,
@@ -314,6 +333,9 @@ class _Note extends StatelessWidget {
 
   final bool isLow;
   final String quote;
+
+  /// The key of the field.
+  final GlobalKey field;
   final TextEditingController text;
   final _Written written;
   final bool isBusy;
@@ -348,6 +370,7 @@ class _Note extends StatelessWidget {
                 style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
               ),
               TextField(
+                key: field,
                 controller: text,
                 autofocus: startsWriting,
                 readOnly: isBusy,
