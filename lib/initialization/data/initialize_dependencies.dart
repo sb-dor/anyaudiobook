@@ -30,6 +30,7 @@ import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
 import 'package:anyaudiobook/settings/data/settings_repository.dart';
 import 'package:anyaudiobook/voice_download/bloc/voice_download_bloc.dart';
 import 'package:anyaudiobook/voice_download/data/background_file_downloader.dart';
+import 'package:anyaudiobook/voice_download/data/file_downloader.dart';
 import 'package:anyaudiobook/voice_download/data/voice_download_repository.dart';
 import 'package:anyaudiobook/voices/data/sample_player.dart';
 import 'package:database/database.dart';
@@ -47,7 +48,7 @@ Future<Dependencies> $initializeDependencies({
   void Function(int progress, String message)? onProgress,
   @visibleForTesting Map<String, InitializationStep>? steps,
 }) async {
-  final run = steps ?? _initializationSteps;
+  final run = steps ?? initializationSteps;
   final dependencies = Dependencies();
   final totalSteps = run.length;
   var currentStep = 0;
@@ -97,7 +98,9 @@ final class InitializationException implements Exception {
 /// Fills its part of [Dependencies].
 typedef InitializationStep = FutureOr<void> Function(Dependencies dependencies);
 
-final Map<String, InitializationStep> _initializationSteps = <String, InitializationStep>{
+/// The steps of a start, in order. A test that starts the whole app replaces some by their names.
+@visibleForTesting
+final Map<String, InitializationStep> initializationSteps = <String, InitializationStep>{
   // First, so every later step and its failure is in the log (docs/rules/dependencies.md, "The
   // error log and the reporter").
   'Error log': (dependencies) async => dependencies.telemetryRuntime = await startTelemetryLog(
@@ -132,26 +135,29 @@ final Map<String, InitializationStep> _initializationSteps = <String, Initializa
       database: dependencies.database,
       pdfTextSource: const PdfTextSource(),
     )
-    ..bookFilePicker = BookFilePicker()
     ..bookDetailsRepository = BookDetailsRepositoryImpl(database: dependencies.database)
     ..bookDeletionRepository = BookDeletionRepositoryImpl(database: dependencies.database)
     ..savedPlacesRepository = SavedPlacesRepositoryImpl(database: dependencies.database)
     ..notesRepository = NotesRepositoryImpl(database: dependencies.database)
     ..noteEditingRepository = NoteEditingRepositoryImpl(database: dependencies.database)
     ..noteDeletionRepository = NoteDeletionRepositoryImpl(database: dependencies.database),
+  'Book file picker': (dependencies) => dependencies.bookFilePicker = BookFilePicker(),
   // Constructors only, as above: the voices, the player and the service of the system start with the
   // first book that is played.
-  'Listening': _listeningStep,
+  'Listening': listeningStep(),
 };
 
-void _listeningStep(Dependencies dependencies) {
+/// The step that puts the voice together. A test plays without a sound at a [volume] of 0, and gives
+/// its own [controls] to go on with after a second start: the service of the system behind them
+/// starts once in a process.
+@visibleForTesting
+InitializationStep listeningStep({double volume = 1, IMediaControls? controls}) => (dependencies) {
   final settingsBloc = dependencies.settingsBloc;
   final sound = SoundSession(onError: _reportListening);
-  final output = AudioOutput(
-    // The session tells of calls and headphones: the player must not act on them as well.
-    player: AudioPlayer(handleInterruptions: false),
-    onError: _reportListening,
-  );
+  // The session tells of calls and headphones: the player must not act on them as well.
+  final player = AudioPlayer(handleInterruptions: false);
+  if (volume != 1) unawaited(player.setVolume(volume));
+  final output = AudioOutput(player: player, onError: _reportListening);
   final narrator = BookNarrator(
     output: output,
     speechMaker: (voices) => SpeechMaker(voices, onError: _reportListening),
@@ -164,7 +170,7 @@ void _listeningStep(Dependencies dependencies) {
       defaultVoice: () => settingsBloc.state.data.defaultVoice,
     ),
     narrator: narrator,
-    controls: MediaControls(labels: _mediaLabels),
+    controls: controls ?? MediaControls(labels: _mediaLabels),
     sound: sound,
     speed: settingsBloc.state.data.speed,
   );
@@ -172,7 +178,7 @@ void _listeningStep(Dependencies dependencies) {
     ..samplePlayer = SamplePlayer(sound: sound)
     ..listeningBloc = bloc
     ..listeningClosers.addAll(<Future<void> Function()>[bloc.close, narrator.close, output.close]);
-}
+};
 
 /// The errors of the voice hold no text of a book.
 void _reportListening(Object error, StackTrace stackTrace) =>
@@ -191,14 +197,16 @@ MediaLabels _mediaLabels() {
 }
 
 /// The step that opens the voices. The look at their files goes on behind the first frame.
+/// [downloader] is given the support folder.
 @visibleForTesting
 InitializationStep voicesStep({
   Future<Directory> Function() supportDirectory = getApplicationSupportDirectory,
+  IFileDownloader Function(String supportDirectory) downloader = _backgroundDownloader,
 }) => (dependencies) async {
   final folder = await _folder(supportDirectory);
   final bloc = dependencies.voiceDownloadBloc = VoiceDownloadBloc(
     repository: VoiceDownloadRepositoryImpl(
-      downloader: BackgroundFileDownloader(supportDirectory: folder, folder: voicesRoot),
+      downloader: downloader(folder),
       preferences: dependencies.sharedPreferences,
       supportDirectory: folder,
       baseUrl: Config.voiceBaseUrl,
@@ -206,6 +214,9 @@ InitializationStep voicesStep({
   )..add(const VoiceDownloadEvent.check());
   dependencies.failedStartClosers.add(bloc.close);
 };
+
+IFileDownloader _backgroundDownloader(String supportDirectory) =>
+    BackgroundFileDownloader(supportDirectory: supportDirectory, folder: voicesRoot);
 
 /// The step that opens the database.
 @visibleForTesting
