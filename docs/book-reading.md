@@ -1,8 +1,8 @@
 # Book reading
 
-How a file becomes a book that can be read aloud: what each format gives, what is left out, and what the
-listener sees when it fails. The finer choices, above all those for PDF, are in
-[the package's README](../packages/book_reader/README.md).
+How a file becomes a book that can be read aloud: what each format gives, how large a file may be, and what
+the listener sees when it fails. How each reader finds chapters, paragraphs and footnotes is in
+[the package's README](../packages/book_reader/README.md), under "Choices the formats leave open".
 
 ## The way of a file
 
@@ -10,8 +10,8 @@ listener sees when it fails. The finer choices, above all those for PDF, are in
    own (`BookPickerPlugin.kt`), because `file_selector` reads the whole file into memory there. On Android
    and iOS the app gets a copy, which it deletes afterwards.
 2. `lib/book_adding/data/book_adding_repository.dart` works in other isolates, so the page stays smooth and
-   Cancel can end it. It takes the SHA-256 of the file first: a file that is in the library already is not
-   read again.
+   Cancel can end it. It works out the SHA-256 checksum of the file first: a file that is in the library
+   already is not read again.
 3. `bookFormat` tells the kind of the file, `readBook` reads it. A PDF goes through
    `lib/book_adding/data/pdf_text_source.dart` and `pdfBook` instead.
 4. The listener may change the title, author, language and voice. Then the book is saved in one
@@ -26,50 +26,42 @@ PDFium), so the app takes the lines out of a PDF and the package makes a book of
 
 The content decides, the extension only where the content cannot
 (`packages/book_reader/lib/src/book_format.dart`). A file named `.pdf` that holds an EPUB is read as an EPUB.
-A file with a known extension and unknown content counts as damaged, not as unknown.
+A file named `.epub`, `.fb2`, `.docx` or `.pdf` whose content is not recognised counts as damaged.
 
-Not read: old Word files (`.doc`), RTF, Kindle books, and anything else that is not in the table below.
+Of an unknown kind are old Word files (`.doc`), RTF and Kindle books under any name, and a file with any other
+extension whose content is not recognised, such as a `.zip` without a book in it or a `.txt` that is no text.
 
 ## What each format gives
 
-| | Chapters | Title and author | Left out |
+| | Chapters | Title and author | Not read aloud |
 |---|---|---|---|
 | EPUB 2 and 3 | The table of contents; without one, every page | From the file | Pictures, footnotes marked as such, pages marked as beside the text |
 | FB2, also zipped | The top sections | From the file | Pictures, bodies with notes and comments |
-| DOCX | Headings of the first level | From the file | Pictures, headers, footers, footnotes, numbers of automatic lists |
-| TXT | Lines like "Chapter 1" or "Глава 1" | The file's name, no author | Nothing of its own |
-| PDF | The outline | The file's name, no author | Pictures, running heads, page numbers |
+| DOCX | Headings of the first level | From the file | Pictures, headers, footers, footnotes, numbers of automatic lists, deleted text |
+| TXT | Lines like "Chapter 1" or "Глава 1" | No author | Nothing of its own |
+| PDF | The outline | No author | Pictures, running heads, page numbers |
 
-- **EPUB** (`packages/book_reader/lib/src/epub_book.dart`). A chapter of the contents with more than 80,000
-  characters is read by the entries under it. Pages marked `linear="no"` are read only if the contents name
-  them.
-- **FB2** (`packages/book_reader/lib/src/fb2_book.dart`). One section around all others is taken for a
-  wrapper. Old Russian encodings such as Windows-1251 and KOI8-R are read.
-- **DOCX** (`packages/book_reader/lib/src/docx_book.dart`). A heading is known by its style, also in a
-  translated Word or in a style based on it. Text that was deleted with changes tracked is not read.
-- **TXT** (`packages/book_reader/lib/src/txt_book.dart`). UTF-8, UTF-16 or Windows-1251. Every line is a
-  paragraph, unless the whole file looks wrapped at 50 to 90 characters and has blank lines between its
-  paragraphs. A number written as a word ("Chapter One") starts no chapter.
-- **PDF** (`packages/book_reader/lib/src/pdf_book.dart`). A PDF knows only where letters stand, so
-  paragraphs, columns, drop capitals and words cut by a hyphen are worked out from the places and the sizes.
-  The rules are made for books: no more than two columns are told apart, and tables are not known. Footnotes
-  **are** read, after the paragraph they stand under, unlike in EPUB and FB2.
+Where a file gives no title, the book is called by the file's name.
 
-Text in tables is read cell by cell in EPUB, FB2 and DOCX.
+What a listener may notice:
 
-EPUB and FB2 files are often not well formed. Such a page is read as HTML, and if that would take too long,
-only its text is taken (`packages/book_reader/lib/src/html_page.dart`).
+- The cells of a table are read one after another in EPUB, FB2 and DOCX. In PDF tables are not known, and
+  their words may come in a wrong order.
+- Footnotes are read in PDF, after the paragraph they belong to. In the other formats they are left out; only
+  an EPUB that does not mark them as footnotes has them read as text.
+- A TXT with "Chapter One" in words has no chapters.
 
 ## From text to sentences
 
 All formats share these rules, in `packages/book_reader/lib/src/raw_book.dart`:
 
-- A chapter without text is dropped. A chapter's title is read aloud as its first sentence, and not a second
-  time when the text begins with it.
-- A chapter without a title gets a name that is shown and not read: the book's title for the first, then
-  "Part 1" or "Часть 1".
-- A book with text in one chapter only is cut into parts of up to 2,000 sentences, at the end
-  of a paragraph.
+- A chapter's title is read aloud as its first sentence. A heading of more than 200 characters is no title,
+  but text.
+- A chapter without a title gets a name that is shown and not read. The first chapter of the book takes the
+  book's title. Any other is "Part N" or "Часть N", where N is its number among the chapters without a
+  title.
+- A book with text in one chapter only is cut into parts of up to 2,000 sentences, at the end of a
+  paragraph.
 - The language is the one the file names, if the voices speak it. Otherwise Russian and Ukrainian are known
   by their letters, and anything else is "Automatic" (`packages/book_reader/lib/src/language.dart`).
 
@@ -89,14 +81,18 @@ A book may be broken or made to do harm. What it may unpack to is limited:
 |---|---|---|
 | One file inside a zip | 64 MiB | `packages/book_reader/lib/src/zip_book.dart` |
 | All that is read of one zip | 128 MiB | the same |
-| Depth of XML and HTML | 256 | `packages/book_reader/lib/src/markup.dart` |
-| Nodes of one page | 3,000,000 | the same |
+| Depth of the elements | 256 | `packages/book_reader/lib/src/markup.dart` |
+| Elements and runs of text in one page | 3,000,000 | the same |
 
 A zip over its limits counts as damaged. Pictures in an EPUB or a DOCX do not count, for they are never
-unpacked. Those in an FB2 do: they are part of its one file.
+unpacked. Those in a zipped FB2 do: they are part of its one file.
 
-The size of the file itself has no limit, and the whole file is in memory while its sum is worked out. What
-a very large file does on a phone with little memory has not been measured.
+An EPUB page or an FB2 past the last two limits is still read, but less exactly: see "Untrusted files" in the
+package's README. A DOCX past them counts as damaged.
+
+The size of the file itself has no limit, nor has that of an FB2 that is not zipped. The whole file is in
+memory while its SHA-256 checksum is worked out. What a very large file does on a phone with little memory
+has not been measured.
 
 ## What the listener sees
 

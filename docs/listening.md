@@ -1,8 +1,8 @@
 # Listening
 
-How a book is read aloud: who does what, and why it is done that way. Figures come from
-[the voice test](voice-test.md), which says where and how they were measured. What the app should do is
-in [the design](superpowers/specs/2026-12-24-audiobook-v1-design.md).
+How a book is read aloud: who does what, and why it is done that way. Measured figures come from
+[the voice test](voice-test.md), which says where and how; the others are constants in the files named here.
+What the app should do is in [the design](superpowers/specs/2026-12-24-audiobook-v1-design.md).
 
 ## Who does what
 
@@ -21,7 +21,7 @@ sentence began, the narrator tells its new state, the bloc shows it.
 
 They are put together in `lib/initialization/data/initialize_dependencies.dart`, in the step "Listening".
 There is one bloc for the whole app, so the voice goes on when the page is left. The engine and the
-player start with the first book that is played, not with the app.
+player start with the first sentence that is asked for, by Play or by a jump, not with the app.
 
 Settings and voices reach the bloc through `lib/home/widgets/home_config_widget.dart`: blocs do not know
 each other here.
@@ -29,7 +29,9 @@ each other here.
 **The narrator is the one that knows where the voice is.** The bloc reads the narrator's `state` and never
 what an event says about it: an event may have waited in the queue and be about the book before. All that
 follows a move is done in one place, `_followed` in the bloc: save the place, look at the sleep timer,
-change the lock screen, give the sound back.
+change the lock screen, and tell the sound session when the book falls silent. That is `standBy`: other apps
+stay as they are. Only `release` gives them the sound back, when a book was opened without playing or could
+not be opened, when it is closed, and when the voices are removed.
 
 ## Why commands never wait for the voice
 
@@ -65,8 +67,14 @@ systems each change of the playlist while a file waits stops the voice in the mi
 0.1 s. The other traps of the player are told in the comments of `audio_output.dart` and measured in
 [the voice test](voice-test.md). Read both before changing the order of its calls.
 
-A sentence that cannot be made or played is skipped, and the error is reported without its text. After
-three in a row the voice stops with the status `failed`. The page says so, and Play tries them again.
+A sentence that cannot be made or played is skipped, and the error is reported without its text. One that
+fails while the book is paused is not skipped: Play tries it again. The voice stops with the status `failed`:
+
+- after three such sentences in a row, or at the end of the book when nothing was heard since the last jump;
+- at once when the player fails with more than a refused file;
+- when the player stands still at three files in a row, though it calls that playing.
+
+The page says so, and Play tries again.
 
 ## What happens when
 
@@ -76,7 +84,7 @@ three in a row the voice stops with the status `failed`. The page says so, and P
 | Another voice or language | The current sentence again from its start. All that was made is deleted |
 | Another default voice | The same, but only for a book without a voice of its own |
 | Another book | The place of the first is saved, then the second is read from the database. Minutes left on the sleep timer go on with it; "this chapter" does not |
-| The same book again | It goes on as it was |
+| The same book again | It goes on as it was. Opened at a sentence, as from a note, it goes there; opened to play, it plays |
 | A call | The voice pauses, and goes on after it. Pause during the call cancels that. The lock screen keeps saying "playing", since Android would not let the app back into the foreground afterwards |
 | Headphones pulled out, or another player took the sound for good | The voice pauses and stays silent |
 | The sleep timer's end | The sentence is read to its end, then the voice pauses and the timer is off |
@@ -98,12 +106,13 @@ More about two of these:
 - iOS: the background mode `audio` in `ios/Runner/Info.plist`.
 - Android: `audio_service` runs a foreground service while a book is being read.
 - macOS slows down an app that works in the background. `lib/narration/data/work_activity.dart` asks it not
-  to while sentences are made.
+  to while sentences are made for a voice that is wanted.
 
 ## The page
 
 `lib/listening/widgets/book_text_view.dart` keeps the sentence that is read in the upper part of the page. A
-scroll by hand stops that until "Back to the voice" is pressed. A tap on a sentence jumps to it.
+scroll by hand stops that. "Back to the voice" brings the text back to the voice; a tap on a sentence, or the
+choice of a chapter, a saved place or a note, brings the voice to the listener.
 
 The ring around the button (`lib/listening/widgets/play_button.dart`) comes only after 0.3 s of waiting, or
 0.6 s after a jump. Otherwise it would flash at every tap.
@@ -126,13 +135,13 @@ A finished book opens at its start.
 The engine is Supertonic 3 (int8) through `sherpa_onnx`. The seven files are not part of the app. Their
 names, sizes and SHA-256 are in `lib/voice_download/models/voice_files.dart`, their address in
 `Config.voiceBaseUrl` (`lib/_core/constant/config.dart`). They lie in `voices/supertonic-3/` in the
-application support folder and are kept out of backups.
+application support folder. On Android and iOS they are kept out of the system's backups.
 
 How they are fetched (`lib/voice_download/data/background_file_downloader.dart`,
 `lib/voice_download/data/pieced_file.dart`):
 
-- In pieces of 2 MiB, so that a lost connection costs little. The system fetches them, also with the app
-  behind.
+- In pieces of 2 MiB, so that a lost connection costs little. On Android and iOS the system fetches
+  them, also with the app behind; on macOS the app does.
 - 3 at once on Android and macOS, 6 on iOS. When the app leaves the front, iOS is given all pieces that are
   left, because it wakes the app for more only when it has fetched all it was given.
 - The files on the disk are the only record of what has arrived. Pieces are joined in order and deleted, so
@@ -140,7 +149,8 @@ How they are fetched (`lib/voice_download/data/background_file_downloader.dart`,
 
 How they are checked (`lib/voice_download/data/voice_download_repository.dart`): a file counts only when its
 size and its SHA-256 are right. A wrong one is deleted and fetched once more; if it is wrong again, the
-listener is told. The sum is worked out once; later starts compare the size and the date of the file.
+listener is told. The SHA-256 checksum is worked out once; later starts compare the size and the date of the
+file.
 
 The speech maker looks at the sizes again before it loads the voices: **a file that is cut short makes the
 engine end the whole app**, and no `catch` helps.
@@ -171,6 +181,7 @@ book text.
 
 The narrator, the output and the bloc are tested without sound in `test/narration/` and `test/listening/`,
 with the fakes in `test/helpers/`. `integration_test/audio_output_test.dart` and
-`integration_test/speech_maker_test.dart` run the real player and the real engine on a device. A change to
+`integration_test/speech_maker_test.dart` run the real player and the real engine on a device. The second one
+needs the voices downloaded there; without them the tests that speak are skipped. A change to
 the output needs the first of them on Android **and** on an Apple system: the player behaves differently on
 each.

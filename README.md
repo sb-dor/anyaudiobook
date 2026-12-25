@@ -1,12 +1,13 @@
 # Anyaudiobook
 
-An app that reads your own books aloud: PDF, EPUB, FB2, DOCX and TXT. The voices work on the device, so a book
-never leaves it, and once the voices are downloaded no internet is needed. It runs on Android, iOS and macOS.
+An app that reads your own books aloud: PDF, EPUB, FB2, DOCX and TXT. The voices work on the device, so the app
+sends your books nowhere (the system's own backup may hold your library), and once the voices are downloaded no
+internet is needed. It runs on Android, iOS and macOS.
 
 ## Start
 
-You need Flutter 3.50.4. The oldest that should be used is 3.50.3, because 3.50.2 can end the app on Android
-phones with OpenGL ES on the way back from the file picker
+You need Flutter 3.50.4. `pubspec.yaml` refuses anything older than 3.50.3, because 3.50.2 can end the app on
+Android phones with OpenGL ES on the way back from the file picker
 ([flutter#197137](https://github.com/flutter/flutter/issues/197137)).
 
 ```bash
