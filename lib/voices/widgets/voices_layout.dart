@@ -1,3 +1,4 @@
+import 'package:anyaudiobook/_core/layout/fold_side.dart';
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/_core/widget/above_fold.dart';
 import 'package:anyaudiobook/_core/widget/message_bar.dart';
@@ -103,6 +104,21 @@ class VoicesLayout extends StatelessWidget {
 
   Widget _build(BuildContext context, BoxConstraints constraints) {
     final height = constraints.maxHeight;
+    if (halves case (:final left, :final gap) when fold != null) {
+      final textScaler = MediaQuery.textScalerOf(context);
+      final right = constraints.maxWidth - left - gap;
+      if (!fitsBesideFold(left, textScaler) || !fitsBesideFold(right, textScaler)) {
+        // A small window has no room for the two parts beside the fold: one side has all.
+        final first = standsLeft(left: left, right: right, textScaler: textScaler);
+        return Align(
+          alignment: first ? Alignment.centerLeft : Alignment.centerRight,
+          child: SizedBox(
+            width: first ? left : right,
+            child: LayoutBuilder(builder: _buildOneColumn),
+          ),
+        );
+      }
+    }
     if (halves ?? _lowHalves(context, constraints) case (:final left, :final gap)) {
       final inset = MediaQuery.paddingOf(context).bottom;
       return Row(
@@ -132,11 +148,15 @@ class VoicesLayout extends StatelessWidget {
         ],
       );
     }
+    return _buildOneColumn(context, constraints);
+  }
+
+  Widget _buildOneColumn(BuildContext context, BoxConstraints constraints) {
     final needed = _shortMinHeight + MediaQuery.textScalerOf(context).scale(_shortMinTextHeight);
     return _buildColumn(
       context,
       constraints,
-      footer: height < needed ? _Footer.short : _Footer.whole,
+      footer: constraints.maxHeight < needed ? _Footer.short : _Footer.whole,
     );
   }
 

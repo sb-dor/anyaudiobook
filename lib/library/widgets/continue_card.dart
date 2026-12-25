@@ -51,6 +51,9 @@ class ContinueCard extends StatelessWidget {
               final words = constraints.maxWidth - width - _gap;
               // Under the cover and the words the button has all of the width.
               final narrow = words < MediaQuery.textScalerOf(context).scale(_wordsMinWidth);
+              final label = Text(
+                opened ? localization.continueButton : localization.bookStartListening,
+              );
               final button = FilledButton.icon(
                 onPressed: onContinue,
                 style: FilledButton.styleFrom(
@@ -65,7 +68,8 @@ class ContinueCard extends StatelessWidget {
                       ?.copyWith(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 0),
                 ),
                 icon: const Icon(Icons.play_arrow_rounded, size: 22),
-                label: Text(opened ? localization.continueButton : localization.bookStartListening),
+                // With all of the width there is no more to give: large text shrinks to it.
+                label: narrow ? FittedBox(fit: BoxFit.scaleDown, child: label) : label,
               );
               final row = Row(
                 crossAxisAlignment: CrossAxisAlignment.start,

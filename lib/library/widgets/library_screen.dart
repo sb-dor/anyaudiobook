@@ -1,8 +1,10 @@
+import 'package:anyaudiobook/_core/layout/fold_side.dart';
 import 'package:anyaudiobook/_core/layout/listening_layout.dart';
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/_core/navigation/app_navigator.dart';
 import 'package:anyaudiobook/_core/navigation/app_pages.dart';
 import 'package:anyaudiobook/_core/widget/above_fold.dart';
+import 'package:anyaudiobook/_core/widget/beside_fold.dart';
 import 'package:anyaudiobook/library/bloc/library_bloc.dart';
 import 'package:anyaudiobook/library/models/library_book.dart';
 import 'package:anyaudiobook/library/widgets/continue_card.dart';
@@ -21,6 +23,11 @@ const double _readingWidth = 560;
 
 /// A narrower window has no room for a grid of covers.
 const double _gridMinWidth = 600;
+
+/// The half with the other books holds two covers beside each other from this width on, and by
+/// [_coversMinTextWidth] more for the words below them, for text of the usual size.
+const double _coversMinWidth = 100;
+const double _coversMinTextWidth = 120;
 
 /// The Library tab.
 class LibraryScreen extends StatelessWidget {
@@ -66,17 +73,12 @@ class _Books extends StatelessWidget {
     final title = Localization.of(context).libraryTitle;
     // A fold that counts runs down here.
     final fold = layout.fold;
-    if (data.error != null)
-      return _LeftOfFold(
-        fold: fold,
-        child: _LoadError(title: title),
-      );
+    if (data.error != null) return BesideFold(child: _LoadError(title: title));
     final books = data.books;
     // The first answer comes within a frame or two: nothing to wait for on screen.
-    if (books == null) return _Header(title: title);
+    if (books == null) return BesideFold(child: _Header(title: title));
     if (books.isEmpty) {
-      return _LeftOfFold(
-        fold: fold,
+      return BesideFold(
         child: EmptyLibrary(title: title, onAdd: onAdd),
       );
     }
@@ -87,33 +89,30 @@ class _Books extends StatelessWidget {
       _ when MediaQuery.sizeOf(context).width >= _gridMinWidth => _Form.grid,
       _ => _Form.list,
     };
+    final list = _List(
+      books: books,
+      current: current,
+      onAdd: onAdd,
+      short: layout.controls == ControlsPlace.rightEdge,
+    );
     return switch (form) {
-      _Form.list => _List(
-        books: books,
-        current: current,
-        onAdd: onAdd,
-        short: layout.controls == ControlsPlace.rightEdge,
-      ),
+      _Form.list => list,
       _Form.grid => _Grid(books: books, current: current, onAdd: onAdd),
-      _Form.halves => _Halves(books: books, onAdd: onAdd, fold: fold),
+      _Form.halves => LayoutBuilder(
+        builder: (context, constraints) {
+          final scaler = MediaQuery.textScalerOf(context);
+          final left = leftHalfWidthOf(context);
+          final right = constraints.maxWidth - left - (fold?.width ?? 0);
+          // A small window has no room for the two parts beside the fold.
+          return fold == null ||
+                  fitsBesideFold(left, scaler) &&
+                      right >= _coversMinWidth + scaler.scale(_coversMinTextWidth)
+              ? _Halves(books: books, onAdd: onAdd, fold: fold)
+              : BesideFold(child: list);
+        },
+      ),
     };
   }
-}
-
-/// [child] on the left of a [fold] that runs down, or in all of the window without one.
-class _LeftOfFold extends StatelessWidget {
-  const _LeftOfFold({required this.fold, required this.child});
-
-  final Rect? fold;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => fold == null
-      ? child
-      : Align(
-          alignment: Alignment.centerLeft,
-          child: SizedBox(width: leftHalfWidthOf(context), child: child),
-        );
 }
 
 /// The library over a [fold] that runs across: the books above it, and below it the button of the

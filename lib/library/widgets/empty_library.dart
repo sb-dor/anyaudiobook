@@ -38,13 +38,17 @@ class EmptyLibrary extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: Semantics(
                 header: true,
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 30,
-                    height: 1.15,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -.3,
+                // One word, which large text would break in a narrow window.
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 30,
+                      height: 1.15,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -.3,
+                    ),
                   ),
                 ),
               ),

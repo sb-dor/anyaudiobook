@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:anyaudiobook/_core/layout/listening_layout.dart';
 import 'package:anyaudiobook/_core/navigation/app_navigator.dart';
 import 'package:anyaudiobook/_core/navigation/app_pages.dart';
+import 'package:anyaudiobook/_core/widget/beside_fold.dart';
 import 'package:anyaudiobook/home/widgets/home_tabs.dart';
 import 'package:anyaudiobook/initialization/widget/dependencies_scope.dart';
 import 'package:anyaudiobook/listening/bloc/listening_bloc.dart';
@@ -99,6 +100,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+/// The height of the small player: what is around its words, and its two lines of text of the usual
+/// size.
+const double _barPadding = 26;
+const double _barTextHeight = 42;
+
 /// The tabs, of which one is seen, and under it the book that is open, on the tabs that do not show
 /// it themselves.
 class _TabContent extends StatelessWidget {
@@ -118,39 +124,66 @@ class _TabContent extends StatelessWidget {
       builder: (context, now) {
         final book = hasPlayer ? now.$1 : null;
         final inset = MediaQuery.paddingOf(context);
-        // Beside a fold that runs down it stands at the right, as the buttons of the player do.
-        final before = switch (context.listeningLayout.fold) {
-          final Rect fold when fold.height > fold.width => leftHalfWidthOf(context) + fold.width,
-          _ => 0.0,
-        };
-        return Column(
-          children: <Widget>[
-            Expanded(
-              child: MediaQuery.removePadding(
-                context: context,
-                removeBottom: book != null,
-                child: IndexedStack(index: index, sizing: StackFit.expand, children: children),
-              ),
-            ),
-            if (book != null)
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  12 + inset.left + before,
-                  0,
-                  12 + inset.right,
-                  math.max(10, inset.bottom),
+        final fold = context.listeningLayout.fold;
+        final barHeight =
+            _barPadding + math.max(48, MediaQuery.textScalerOf(context).scale(_barTextHeight));
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            // Under a fold that runs across low in the window there may be no room for the bar
+            // above the tabs: then the bar and the tab stand above the fold.
+            final aboveFold =
+                book != null &&
+                fold != null &&
+                fold.width > fold.height &&
+                constraints.maxHeight - fold.bottom < barHeight;
+            return Align(
+              alignment: Alignment.topCenter,
+              child: SizedBox(
+                width: double.infinity,
+                height: aboveFold ? fold.top : constraints.maxHeight,
+                child: Column(
+                  children: <Widget>[
+                    Expanded(
+                      child: MediaQuery.removePadding(
+                        context: context,
+                        removeBottom: book != null,
+                        child: IndexedStack(
+                          index: index,
+                          sizing: StackFit.expand,
+                          children: children,
+                        ),
+                      ),
+                    ),
+                    if (book != null)
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          inset.left,
+                          0,
+                          inset.right,
+                          math.max(10, inset.bottom),
+                        ),
+                        child: BesideFold(
+                          prefersRight: true,
+                          heightFactor: 1,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 600),
+                              child: SmallPlayerBar(
+                                key: const ValueKey<String>('small player'),
+                                bloc: bloc,
+                                book: book,
+                                reads: now.$2,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 600),
-                  child: SmallPlayerBar(
-                    key: const ValueKey<String>('small player'),
-                    bloc: bloc,
-                    book: book,
-                    reads: now.$2,
-                  ),
-                ),
               ),
-          ],
+            );
+          },
         );
       },
     );

@@ -1,3 +1,4 @@
+import 'package:anyaudiobook/_core/layout/fold_side.dart';
 import 'package:anyaudiobook/_core/layout/listening_layout.dart';
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/_core/widget/link_line.dart';
@@ -88,6 +89,7 @@ class _OnDevice extends StatelessWidget {
     final bloc = DependenciesScope.of(context).voiceDownloadBloc;
     final confirmed = await showDialog<bool>(
       context: context,
+      anchorPoint: foldAnchorOf(context),
       builder: (context) => const _RemovalDialog(),
     );
     if (confirmed ?? false) bloc.add(const VoiceDownloadEvent.remove());
