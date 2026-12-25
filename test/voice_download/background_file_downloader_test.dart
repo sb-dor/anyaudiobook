@@ -22,7 +22,7 @@ void main() {
 
   /// The downloader of a new run of the app.
   BackgroundFileDownloader open({bool onIos = false}) => BackgroundFileDownloader(
-    keepsTasks: onIos,
+    isIos: onIos,
     supportDirectory: support.path,
     folder: 'voices',
     pieceBytes: 10,
@@ -80,6 +80,45 @@ void main() {
       );
     }
     expect('${package.configured}', contains('${support.path}/voices/partial'));
+  });
+
+  // A server that speaks HTTP/2 sends whatever iOS is given at once: every piece would be half here
+  // when the download is paused. And iOS wakes the app ever more rarely to ask for the next ones, so it needs all of them when
+  // the app goes.
+  test(
+    'iOS gets a few pieces at a time while the app is in front, and all when it leaves',
+    () async {
+      downloader = open(onIos: true)..handOver();
+      expect(package.limits, isEmpty, reason: 'nothing is on its way');
+      await start();
+      expect(package.limits, <int?>[6]);
+      downloader.handOver();
+      await settle();
+      expect(package.limits, <int?>[6, null]);
+      downloader.lookAgain();
+      await settle();
+      expect(package.limits, <int?>[6, null, 6]);
+    },
+  );
+
+  test('iOS gets all when the app leaves at the first moment, until the next start', () async {
+    downloader = open(onIos: true);
+    final started = start();
+    downloader.handOver();
+    await started;
+    expect(package.limits.last, isNull);
+    await downloader.stop();
+    await start();
+    expect(package.limits.last, 6);
+  });
+
+  test('Android keeps to its own few, whether the app is in front or not', () async {
+    await start();
+    downloader
+      ..handOver()
+      ..lookAgain();
+    await settle();
+    expect(package.limits, <int?>[6]);
   });
 
   test('the count adds up over the pieces, and the file is put together', () async {
@@ -197,7 +236,7 @@ void main() {
         await start();
         package.asked.clear();
         downloader = BackgroundFileDownloader(
-          keepsTasks: true,
+          isIos: true,
           supportDirectory: support.path,
           folder: 'voices',
           pieceBytes: 15,

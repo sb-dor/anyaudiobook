@@ -33,6 +33,9 @@ class FakeBackgroundPackage extends Fake implements bd.FileDownloader {
   int looks = 0;
   Object? configured;
 
+  /// How many tasks iOS may have at once, each time that was said.
+  final List<int?> limits = <int?>[];
+
   /// What every call answers with, as when the storage is so full that it cannot even keep its
   /// records.
   Exception? failure;
@@ -82,7 +85,12 @@ class FakeBackgroundPackage extends Fake implements bd.FileDownloader {
     Object? iOSConfig,
     Object? desktopConfig,
   }) async {
-    configured = (globalConfig, androidConfig, iOSConfig, desktopConfig);
+    if (globalConfig != null) {
+      configured = (globalConfig, androidConfig, iOSConfig, desktopConfig);
+    }
+    for (final item in iOSConfig is List<Object?> ? iOSConfig : <Object?>[iOSConfig]) {
+      if (item case (bd.Config.holdingQueue, (final int? limit, null, null))) limits.add(limit);
+    }
     return <(String, String)>[];
   }
 

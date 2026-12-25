@@ -15,9 +15,14 @@ const String _group = 'files';
 /// so they are small; and each is a request of its own, so they are not smaller.
 const int _sizeOfPiece = 2 * 1024 * 1024;
 
-/// How many pieces are on their way at once where the package decides it. On iOS the system does: a
-/// queue of the package would stand still while the app does not run.
+/// How many pieces are on their way at once.
 const int _atOnce = 3;
+
+/// The same on iOS while the app is in front. It would take all, but from a server that speaks HTTP/2
+/// it fetches all it has at the same time: nearly everything would be half here, and lost with a
+/// pause. Without the app it needs all: it wakes the app for more only once these have arrived, and
+/// waits longer each time.
+const int _atOnceOnIos = 6;
 
 /// Room that has to stay free on the device after a piece has arrived, in MB.
 const int _spareSpace = 20;
@@ -34,8 +39,9 @@ const Duration _silence = Duration(seconds: 30);
 ///
 /// The package and the systems forget, lose and misreport what they had of a file when the app is
 /// killed, the connection is gone for long or the storage is full. So a file is asked for in pieces
-/// ([PiecedFile]) and only finished ones count. The systems get all of them at once and go on
-/// without the app. What the package still has after a restart of the app is given up, and what is
+/// ([PiecedFile]) and only finished ones count. They are asked for all at once, so that the systems
+/// go on without the app; iOS gets most of them as the app leaves the front, see [handOver].
+/// What the package still has after a restart of the app is given up, and what is
 /// not here is asked for anew; on iOS it is taken over, see [_takeOver]. The package also loses
 /// pieces without a word, see [_look].
 final class BackgroundFileDownloader implements IFileDownloader {
@@ -47,15 +53,15 @@ final class BackgroundFileDownloader implements IFileDownloader {
     this._pieceBytes = _sizeOfPiece,
     this._package,
     this._freeSpace = freeSpaceOf,
-    bool? keepsTasks,
-  }) : _keepsTasks = keepsTasks ?? Platform.isIOS;
+    bool? isIos,
+  }) : _isIos = isIos ?? Platform.isIOS;
 
   final String _supportDirectory;
   final String _folder;
   final int _pieceBytes;
   final bd.FileDownloader? _package;
   final int? Function(String folder) _freeSpace;
-  final bool _keepsTasks;
+  final bool _isIos;
 
   /// Opened with the first download: most starts of the app need none.
   late final bd.FileDownloader _downloads = _package ?? bd.FileDownloader();
@@ -73,6 +79,9 @@ final class BackgroundFileDownloader implements IFileDownloader {
   final Set<String> _silent = <String>{};
 
   Timer? _untilSilence;
+
+  /// How many pieces iOS may have at once now, `null` for all.
+  int? _limitOnIos = _atOnceOnIos;
 
   final Set<_Arrival> _arrivals = <_Arrival>{};
 
@@ -110,11 +119,28 @@ final class BackgroundFileDownloader implements IFileDownloader {
   @override
   Future<void> stop() {
     _arrivals.toList().forEach(_end);
+    _limitOnIos = _atOnceOnIos;
     return _inTurn(() => _prepare(keepsTasks: false));
   }
 
   @override
-  void lookAgain() => unawaited(_inTurn(_look));
+  void handOver() => _letIosHave(null);
+
+  @override
+  void lookAgain() {
+    _letIosHave(_atOnceOnIos);
+    unawaited(_inTurn(_look));
+  }
+
+  /// Lets iOS have [pieces] at once, `null` for all, until the next [stop].
+  void _letIosHave(int? pieces) {
+    if (!_isIos || _arrivals.isEmpty) return;
+    _limitOnIos = pieces;
+    _downloads
+        .configure(iOSConfig: (bd.Config.holdingQueue, (pieces, null, null)))
+        // It goes on with the limit it has.
+        .ignore();
+  }
 
   /// Runs [body] once what was asked for before is done.
   Future<void> _inTurn(Future<void> Function() body) {
@@ -154,7 +180,10 @@ final class BackgroundFileDownloader implements IFileDownloader {
         (bd.Config.checkAvailableSpace, _spareSpace),
       ],
       androidConfig: (bd.Config.holdingQueue, (_atOnce, null, null)),
-      iOSConfig: (bd.Config.excludeFromCloudBackup, bd.Config.always),
+      iOSConfig: <(String, Object)>[
+        (bd.Config.excludeFromCloudBackup, bd.Config.always),
+        (bd.Config.holdingQueue, (_limitOnIos, null, null)),
+      ],
       desktopConfig: (bd.Config.holdingQueue, (_atOnce, null, null)),
     );
     // What the system told while the app was closed; the disk says it better.
@@ -175,7 +204,7 @@ final class BackgroundFileDownloader implements IFileDownloader {
   }
 
   Future<void> _start(_Arrival arrival) async {
-    if (!_isReady) await _prepare(keepsTasks: _keepsTasks);
+    if (!_isReady) await _prepare(keepsTasks: _isIos);
     // First, so that what arrives from now on is heard.
     await _takeOver(arrival);
     arrival.missing.addAll(await arrival.file.missing());

@@ -13,6 +13,9 @@ abstract interface class IFileDownloader {
   /// Stops every file on its way. What arrived of them stays for the next [download].
   Future<void> stop();
 
+  /// Gives the system all that is still to come: the app leaves the front, and may not run for long.
+  void handOver();
+
   /// Makes sure that what is on its way still is, and asks anew for what is not. The downloader does so
   /// by itself when nothing has been heard for a while; this is for the app coming back to the front.
   void lookAgain();

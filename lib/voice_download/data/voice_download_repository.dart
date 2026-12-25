@@ -25,6 +25,9 @@ abstract interface class IVoiceDownloadRepository {
   /// [FileDownloadRefusedException] or a [VoiceStorageException].
   Stream<int> download();
 
+  /// Lets a download under way go on without the app, which is leaving the front.
+  void handOver();
+
   /// Makes sure that a download under way still is: the app is back in front.
   void lookAgain();
 
@@ -220,6 +223,9 @@ final class VoiceDownloadRepositoryImpl implements IVoiceDownloadRepository {
       await _preferences.setInt(_doneKey, done);
     }
   }
+
+  @override
+  void handOver() => _downloader.handOver();
 
   @override
   void lookAgain() => _downloader.lookAgain();

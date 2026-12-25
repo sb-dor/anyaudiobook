@@ -53,7 +53,7 @@ Future<bool> _backLeavesApp(WidgetTester tester) async {
 BuildContext _insideTab(WidgetTester tester, String title) => tester.element(_title(title));
 
 void main() {
-  testWidgets('a download is looked after when the app is back in front', (tester) async {
+  testWidgets('a download hears of the app leaving the front and coming back', (tester) async {
     addTearDown(() => tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
     final voices = FakeVoiceDownloadRepository(
       left: const UnfinishedDownload(done: 0, paused: false),
@@ -61,14 +61,12 @@ void main() {
     await pumpApp(tester, voices: voices);
     expect(voices.calls, <String>['download']);
 
-    // A notification over the app is not a return.
+    // At the first sign: once the app is in the background, iOS puts off what it asks for.
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
-    expect(voices.calls, <String>['download']);
+    expect(voices.calls, <String>['download', 'handOver']);
 
     <AppLifecycleState>[
-      AppLifecycleState.inactive,
       AppLifecycleState.hidden,
       AppLifecycleState.paused,
       AppLifecycleState.hidden,
@@ -76,7 +74,7 @@ void main() {
       AppLifecycleState.resumed,
     ].forEach(tester.binding.handleAppLifecycleStateChanged);
     await tester.pumpAndSettle();
-    expect(voices.calls, <String>['download', 'lookAgain']);
+    expect(voices.calls.last, 'lookAgain');
   });
 
   group('the tabs', () {

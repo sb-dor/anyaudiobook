@@ -74,6 +74,12 @@ class FakeFileDownloader implements IFileDownloader {
     if (stopFailure case final failure?) throw failure;
   }
 
+  /// How often it was asked to hand everything over.
+  int handovers = 0;
+
+  @override
+  void handOver() => handovers++;
+
   /// How often it was asked to look again.
   int looks = 0;
 

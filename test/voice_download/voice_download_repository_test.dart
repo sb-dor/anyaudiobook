@@ -275,9 +275,11 @@ void main() {
     await second.subscription.cancel();
   });
 
-  test('the app coming back has the downloader look again', () {
+  test('the downloader is told when the app leaves and when it is back', () {
+    repository().handOver();
+    expect((downloader.handovers, downloader.looks), (1, 0));
     repository().lookAgain();
-    expect(downloader.looks, 1);
+    expect((downloader.handovers, downloader.looks), (1, 1));
   });
 
   test('a pause that fails tells no path', () async {

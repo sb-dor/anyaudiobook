@@ -68,6 +68,9 @@ class FakeVoiceDownloadRepository implements IVoiceDownloadRepository {
   Future<void> pause() async => _call('pause');
 
   @override
+  void handOver() => calls.add('handOver');
+
+  @override
   void lookAgain() => calls.add('lookAgain');
 
   @override

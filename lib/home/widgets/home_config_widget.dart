@@ -8,8 +8,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 /// Owns what lives as long as the tabs: which one is on show. Tells the listening what it has to know
-/// of the voices on the device and of the settings, and the download of the voices when the app is
-/// back in front.
+/// of the voices on the device and of the settings, and the download of the voices when the app
+/// leaves the front and when it is back.
 class HomeConfigWidget extends StatefulWidget {
   const HomeConfigWidget({super.key});
 
@@ -34,7 +34,9 @@ class _HomeConfigWidgetState extends State<HomeConfigWidget> {
     // The look for them may be over by now.
     _tellVoices(_voiceDownloadBloc.state);
     _lifecycle = AppLifecycleListener(
-      onShow: () => _voiceDownloadBloc.add(const VoiceDownloadEvent.returned()),
+      // At the first sign: once the app is in the background, iOS puts off what it asks for.
+      onInactive: () => _voiceDownloadBloc.add(const VoiceDownloadEvent.left()),
+      onResume: () => _voiceDownloadBloc.add(const VoiceDownloadEvent.returned()),
     );
   }
 

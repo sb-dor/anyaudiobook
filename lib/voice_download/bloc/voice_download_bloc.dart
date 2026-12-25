@@ -21,6 +21,9 @@ sealed class VoiceDownloadEvent with _$VoiceDownloadEvent {
   /// Holds the download.
   const factory VoiceDownloadEvent.pause() = _VoiceDownload$PauseEvent;
 
+  /// The app is leaving the front: a download goes on without it.
+  const factory VoiceDownloadEvent.left() = _VoiceDownload$LeftEvent;
+
   /// The app is back in front: makes sure that a download still is on its way.
   const factory VoiceDownloadEvent.returned() = _VoiceDownload$ReturnedEvent;
 
@@ -90,6 +93,7 @@ final class VoiceDownloadBloc extends Bloc<VoiceDownloadEvent, VoiceDownloadStat
         final _VoiceDownload$CheckEvent event => _voiceDownload$CheckEvent(event, emit),
         final _VoiceDownload$StartEvent event => _voiceDownload$StartEvent(event, emit),
         final _VoiceDownload$PauseEvent event => _voiceDownload$PauseEvent(event, emit),
+        final _VoiceDownload$LeftEvent event => _voiceDownload$LeftEvent(event, emit),
         final _VoiceDownload$ReturnedEvent event => _voiceDownload$ReturnedEvent(event, emit),
         final _VoiceDownload$RemoveEvent event => _voiceDownload$RemoveEvent(event, emit),
         final _VoiceDownload$ProgressedEvent event => _voiceDownload$ProgressedEvent(event, emit),
@@ -179,6 +183,14 @@ final class VoiceDownloadBloc extends Bloc<VoiceDownloadEvent, VoiceDownloadStat
       emit(VoiceDownloadState.error(data: paused, error: error));
       emit(VoiceDownloadState.idle(data: paused));
     }
+  }
+
+  /// Has a download that is under way go on without the app.
+  Future<void> _voiceDownload$LeftEvent(
+    _VoiceDownload$LeftEvent event,
+    Emitter<VoiceDownloadState> emit,
+  ) async {
+    if (state.data is VoicesDownloading) _repository.handOver();
   }
 
   /// Has a download that is under way looked after.
