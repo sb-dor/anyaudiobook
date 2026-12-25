@@ -442,6 +442,44 @@ void main() {
     }
   });
 
+  for (final status in [NarrationStatus.playing, NarrationStatus.paused]) {
+    testWidgets('the voice stays in view when the window turns as it goes on, ${status.name}', (
+      tester,
+    ) async {
+      listening.books[1] = listeningBook(1, chapters: 60, place: 100);
+      await open(tester);
+      for (final (turn, window) in const [
+        Size(844, 390),
+        _phone,
+        Size(466, 678),
+        Size(951, 669),
+        _phone,
+        Size(640, 360),
+      ].indexed) {
+        for (var step = 1; step <= 6; step++) {
+          setWindow(tester, turn.isEven ? _phone : const Size(844, 390));
+          narrator.show(100, status);
+          await settle(tester);
+
+          narrator.show(100 + step, status);
+          // The bloc has heard of it, and no frame has been drawn yet.
+          await tester.idle();
+          setWindow(tester, window);
+          await settle(tester);
+          final view = tester.getRect(find.byType(BookTextView));
+          final rect = bookTextRect(tester, 'Sentence ${100 + step}.');
+          expect(rect, isNotNull, reason: '$step on, in $window');
+          expect(
+            rect!.top,
+            inInclusiveRange(view.top, view.top + view.height / 3),
+            reason: '$step on, in $window',
+          );
+          expect(find.text('Back to the voice'), findsNothing);
+        }
+      }
+    }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.iOS}));
+  }
+
   group('while the text is moving under the listener, the place is kept', () {
     Future<void> fling(WidgetTester tester) async {
       await tester.fling(find.byType(BookTextView), const Offset(0, -300), 2500);

@@ -29,17 +29,20 @@ void main() {
 
   late ValueNotifier<int> sentence;
   late ValueNotifier<double> size;
+  late ValueNotifier<EdgeInsets> padding;
   final tapped = <int>[];
 
   setUp(() {
     sentence = ValueNotifier<int>(0);
     size = ValueNotifier<double>(19);
+    padding = ValueNotifier<EdgeInsets>(const EdgeInsets.fromLTRB(24, 20, 24, 40));
     tapped.clear();
   });
 
   tearDown(() {
     sentence.dispose();
     size.dispose();
+    padding.dispose();
   });
 
   Future<void> pump(
@@ -64,12 +67,13 @@ void main() {
         locale: locale,
         home: Scaffold(
           body: ListenableBuilder(
-            listenable: Listenable.merge([sentence, size]),
+            listenable: Listenable.merge([sentence, size, padding]),
             builder: (context, _) => BookTextView(
               book: book,
               sentence: sentence.value,
               noted: noted,
               textSize: size.value,
+              padding: padding.value,
               onSentenceTap: tapped.add,
             ),
           ),
@@ -422,6 +426,195 @@ void main() {
       expect(back, findsOneWidget);
     }, variant: platforms);
   });
+
+  group('a new shape and a new sentence in one frame', () {
+    final shapes = <(String, void Function(WidgetTester))>[
+      ('a turn', (tester) => setWindow(tester, const Size(844, 324))),
+      ('a turn back', (tester) => setWindow(tester, const Size(324, 844))),
+      ('a new padding', (_) => padding.value = const EdgeInsets.fromLTRB(90, 60, 90, 40)),
+      ('a larger text', (_) => size.value = 28),
+      ('a smaller text', (_) => size.value = 17),
+    ];
+    // From the voice at sentence 100.
+    const steps = [1, 2, 3, 4, 5, 6, 60, -90];
+
+    for (final (what, change) in shapes) {
+      for (final reads in [false, true]) {
+        final how = reads ? 'playing' : 'paused';
+
+        testWidgets('$what: the voice stays in view, $how', (tester) async {
+          for (final step in steps) {
+            sentence.value = 100;
+            size.value = 19;
+            padding.value = const EdgeInsets.fromLTRB(24, 20, 24, 40);
+            await pump(tester, _long());
+            change(tester);
+            sentence.value += step;
+            await tester.pump();
+            if (reads) sentence.value++;
+            await tester.pumpAndSettle();
+            expectInUpperThird(tester, _text(sentence.value));
+            expect(back, findsNothing);
+          }
+        }, variant: platforms);
+
+        testWidgets('$what: the place looked at stays, $how', (tester) async {
+          for (final step in steps) {
+            await tester.pumpWidget(const SizedBox());
+            sentence.value = 100;
+            size.value = 19;
+            padding.value = const EdgeInsets.fromLTRB(24, 20, 24, 40);
+            await pump(tester, _long());
+            await tester.drag(find.byType(BookTextView), const Offset(0, -900));
+            await tester.pumpAndSettle();
+            final (seen, _) = atTop(tester);
+            change(tester);
+            sentence.value += step;
+            await tester.pump();
+            if (reads) sentence.value++;
+            await tester.pumpAndSettle();
+            expectInUpperThird(tester, 'Sentence $seen is');
+            expect(back, findsOneWidget);
+          }
+        }, variant: platforms);
+      }
+    }
+
+    testWidgets('several shapes within 0.3 s, with the voice still and going on', (tester) async {
+      for (final reads in [false, true]) {
+        for (final wait in [0, 16, 30, 60, 100]) {
+          for (final sizes in const [
+            [24.0, 28.0, 21.0],
+            [28.0, 17.0, 19.0],
+          ]) {
+            sentence.value = 100;
+            size.value = 19;
+            await pump(tester, _long());
+            for (final (at, next) in sizes.indexed) {
+              size.value = next;
+              setWindow(tester, at.isEven ? const Size(844, 324) : const Size(390, 600));
+              if (reads) sentence.value += 2;
+              await tester.pump(Duration(milliseconds: wait));
+            }
+            await tester.pumpAndSettle();
+            expectInUpperThird(tester, _text(sentence.value));
+            expect(back, findsNothing);
+
+            for (final next in sizes) {
+              size.value = next;
+              if (reads) sentence.value += 2;
+              await tester.pump(Duration(milliseconds: wait));
+            }
+            await tester.pumpAndSettle();
+            expectInUpperThird(tester, _text(sentence.value));
+          }
+        }
+      }
+    }, variant: platforms);
+  });
+
+  group('a finger put down while the text goes to the voice', () {
+    ScrollPosition position(WidgetTester tester) =>
+        tester.state<ScrollableState>(find.byType(Scrollable)).position;
+
+    /// Puts a finger down [wait] ms into the way to a new sentence.
+    Future<TestGesture> touch(WidgetTester tester, int wait) async {
+      sentence.value = 100;
+      await tester.pumpAndSettle();
+      sentence.value = 106;
+      await tester.pump();
+      await run(tester, wait);
+      expect(position(tester).isScrollingNotifier.value, isTrue);
+      final finger = await tester.startGesture(tester.getCenter(find.byType(BookTextView)));
+      final there = position(tester).pixels;
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(position(tester).pixels, there);
+      return finger;
+    }
+
+    testWidgets('and lifted lets it arrive', (tester) async {
+      await pump(tester, _long());
+      for (var wait = 0; wait <= 260; wait += 20) {
+        final finger = await touch(tester, wait);
+        await finger.up();
+        await tester.pumpAndSettle();
+        expectInUpperThird(tester, _text(106));
+        expect(back, findsNothing);
+      }
+      // No sentence was tapped.
+      expect(tapped, isEmpty);
+    }, variant: platforms);
+
+    testWidgets('and taken away by the system lets it arrive', (tester) async {
+      await pump(tester, _long());
+      final finger = await touch(tester, 60);
+      await finger.cancel();
+      await tester.pumpAndSettle();
+      expectInUpperThird(tester, _text(106));
+      expect(back, findsNothing);
+    }, variant: platforms);
+
+    testWidgets('and slipped a little either lets it arrive or shows the way back', (tester) async {
+      await pump(tester, _long());
+      for (final slip in [1.0, 3.0, 6.0, 19.0]) {
+        for (var wait = 0; wait <= 260; wait += 20) {
+          final finger = await touch(tester, wait);
+          await finger.moveBy(Offset(0, -slip));
+          await tester.pump(const Duration(milliseconds: 100));
+          await finger.up();
+          await tester.pumpAndSettle();
+          if (tester.any(back)) {
+            await tester.tap(back);
+            await tester.pumpAndSettle();
+          }
+          expectInUpperThird(tester, _text(106));
+        }
+      }
+    }, variant: platforms);
+
+    testWidgets('and moved takes the text', (tester) async {
+      for (var wait = 0; wait <= 260; wait += 20) {
+        await tester.pumpWidget(const SizedBox());
+        sentence.value = 100;
+        await pump(tester, _long());
+        final finger = await touch(tester, wait);
+        await finger.moveBy(const Offset(0, -30));
+        await finger.moveBy(const Offset(0, -30));
+        await tester.pump(const Duration(milliseconds: 100));
+        final there = position(tester).pixels;
+        await finger.up();
+        await tester.pumpAndSettle();
+        expect(position(tester).pixels, there);
+        expect(back, findsOneWidget);
+        await read(tester, 107);
+        expect(position(tester).pixels, there);
+      }
+    }, variant: platforms);
+
+    testWidgets('and lifted after a new sentence lets that one arrive', (tester) async {
+      await pump(tester, _long());
+      final finger = await touch(tester, 60);
+      sentence.value = 108;
+      await tester.pump();
+      await run(tester, 60);
+      await finger.up();
+      await tester.pumpAndSettle();
+      expectInUpperThird(tester, _text(108));
+      expect(back, findsNothing);
+    }, variant: platforms);
+  });
+
+  testWidgets('a finger put down and lifted on text at rest moves nothing', (tester) async {
+    sentence.value = 100;
+    await pump(tester, _long());
+    final there = bookTextRect(tester, _text(100));
+    final finger = await tester.startGesture(tester.getCenter(find.byType(BookTextView)));
+    await tester.pump(const Duration(milliseconds: 600));
+    await finger.cancel();
+    await tester.pumpAndSettle();
+    expect(bookTextRect(tester, _text(100)), there);
+    expect(back, findsNothing);
+  }, variant: platforms);
 
   testWidgets('a finger that takes the text in the middle of a far jump keeps it', (tester) async {
     await pump(tester, _long());

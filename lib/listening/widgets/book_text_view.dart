@@ -56,7 +56,10 @@ class BookTextView extends StatefulWidget {
 }
 
 class _BookTextViewState extends State<BookTextView> {
-  late final _BookScrollController _scroll = _BookScrollController(onMoved: _leave);
+  late final _BookScrollController _scroll = _BookScrollController(
+    onMoved: _leave,
+    onReleased: _showAfterLayout,
+  );
   late final ValueNotifier<BookTextMarks> _marked = ValueNotifier<BookTextMarks>((
     spoken: widget.sentence,
     noted: widget.noted,
@@ -80,11 +83,15 @@ class _BookTextViewState extends State<BookTextView> {
   ({int sentence, double part, double below}) _looked = (sentence: 0, part: 0, below: 0);
 
   BoxConstraints? _laidOut;
-  bool _arranging = false;
-  bool _looking = false;
 
-  /// Counts what moves the text: a move in two steps is given up when another one comes between.
-  int _moves = 0;
+  /// What is to be done once the next frame is laid out, all at once: see [_settle].
+  bool _settles = false;
+  bool _arranges = false;
+  bool _shows = false;
+  bool _looks = false;
+
+  /// The second step of a move that was too far for one.
+  VoidCallback? _arrives;
 
   @override
   void initState() {
@@ -109,9 +116,7 @@ class _BookTextViewState extends State<BookTextView> {
     if (widget.textSize != oldWidget.textSize || widget.padding != oldWidget.padding) _arrange();
     _marked.value = (spoken: widget.sentence, noted: widget.noted);
     if (widget.sentence != oldWidget.sentence && _follows.value) {
-      _afterLayout(() {
-        if (_follows.value) _show(widget.sentence);
-      });
+      _showAfterLayout();
     }
   }
 
@@ -159,26 +164,55 @@ class _BookTextViewState extends State<BookTextView> {
     return low;
   }
 
-  void _afterLayout(VoidCallback action) => WidgetsBinding.instance
-    ..addPostFrameCallback((_) {
-      if (mounted && _scroll.hasClients) action();
-    })
-    ..ensureVisualUpdate();
+  void _settleAfterLayout() {
+    if (_settles) return;
+    _settles = true;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        _settles = false;
+        if (mounted && _scroll.hasClients) _settle();
+      })
+      ..ensureVisualUpdate();
+  }
 
-  /// Once the text has its new shape, brings back what the listener was at.
+  /// Moves the text at most once after a frame: a second move would measure the layout from before
+  /// the first. What is left out is part of what is done.
+  void _settle() {
+    final (arranges, shows, looks, arrives) = (_arranges, _shows, _looks, _arrives);
+    _arranges = _shows = _looks = false;
+    _arrives = null;
+    if (arranges) {
+      _bringBack();
+    } else if (shows && _follows.value) {
+      _show(widget.sentence);
+    } else if (arrives != null) {
+      arrives();
+    } else if (looks && !_follows.value) {
+      _look();
+    }
+  }
+
+  /// To be called when the text gets a new shape.
   void _arrange() {
-    if (_arranging) return;
-    _arranging = true;
-    _afterLayout(() {
-      _arranging = false;
-      if (_follows.value) {
-        _show(widget.sentence, atOnce: true);
-      } else {
-        final (:sentence, :part, :below) = _looked;
-        final third = _scroll.position.viewportDimension / 3;
-        _place(sentence, math.min(below, third), part: part, atOnce: true);
-      }
-    });
+    _arranges = true;
+    _settleAfterLayout();
+  }
+
+  /// To be called when the voice is elsewhere, or the text did not get to it.
+  void _showAfterLayout() {
+    _shows = true;
+    _settleAfterLayout();
+  }
+
+  /// Brings back what the listener was at, in the new shape of the text.
+  void _bringBack() {
+    if (_follows.value) {
+      _show(widget.sentence, atOnce: true);
+    } else {
+      final (:sentence, :part, :below) = _looked;
+      final third = _scroll.position.viewportDimension / 3;
+      _place(sentence, math.min(below, third), part: part, atOnce: true);
+    }
   }
 
   /// Where [sentence] stands, counted from the top of the view; `null` when its row is not laid out.
@@ -201,7 +235,7 @@ class _BookTextViewState extends State<BookTextView> {
   /// Scrolls until [sentence], or what comes after this [part] of it, stands [below] the top of the
   /// view. This ends any other scrolling.
   void _place(int sentence, double below, {double part = 0, bool atOnce = false}) {
-    final move = ++_moves;
+    _arrives = null;
     final place = _find(sentence);
     final position = _scroll.position;
     if (place == null) {
@@ -215,11 +249,11 @@ class _BookTextViewState extends State<BookTextView> {
         position.correctPixels(-below);
         setState(() => _anchor = row);
       }
-      _afterLayout(() {
+      _arrives = () {
         // Not a second time: a row that is not there now will not be.
-        if (move != _moves || _find(sentence) == null) return;
-        _place(sentence, below, part: part, atOnce: true);
-      });
+        if (_find(sentence) != null) _place(sentence, below, part: part, atOnce: true);
+      };
+      _settleAfterLayout();
       return;
     }
     final top = place.top + (place.bottom - place.top) * part;
@@ -247,7 +281,7 @@ class _BookTextViewState extends State<BookTextView> {
 
   /// The listener moves the text, by hand or otherwise.
   void _leave() {
-    _moves++;
+    _arrives = null;
     if (!_follows.value) return;
     // The text may get another shape before the next frame.
     _look();
@@ -263,18 +297,11 @@ class _BookTextViewState extends State<BookTextView> {
       _ => false,
     };
     if (byHand) _leave();
-    if (!_follows.value) _lookAfterLayout();
+    if (!_follows.value) {
+      _looks = true;
+      _settleAfterLayout();
+    }
     return false;
-  }
-
-  void _lookAfterLayout() {
-    if (_looking) return;
-    _looking = true;
-    _afterLayout(() {
-      _looking = false;
-      // In its new shape the text stands elsewhere, until it is arranged.
-      if (!_arranging && !_follows.value) _look();
-    });
   }
 
   /// Remembers what is at the top: the first sentence that begins in the upper third, or else the
@@ -361,12 +388,16 @@ class _BookTextViewState extends State<BookTextView> {
 }
 
 /// Tells the moves of the view itself from those of a screen reader or a key, which come without the
-/// notifications of a finger.
+/// notifications of a finger; and when a finger lets go.
 class _BookScrollController extends ScrollController {
-  _BookScrollController({required this.onMoved}) : super(keepScrollOffset: false);
+  _BookScrollController({required this.onMoved, required this.onReleased})
+    : super(keepScrollOffset: false);
 
   /// Called before anything but the view and a finger moves the text.
   final VoidCallback onMoved;
+
+  /// Called when a finger that has stopped or moved the text is lifted.
+  final VoidCallback onReleased;
 
   /// Whether the view itself is about to move the text.
   bool get isMoving => _isMoving;
@@ -393,6 +424,7 @@ class _BookScrollController extends ScrollController {
     ScrollPosition? oldPosition,
   ) => _BookScrollPosition(
     onMove: _onMove,
+    onRelease: onReleased,
     physics: physics,
     context: context,
     initialPixels: initialScrollOffset,
@@ -404,6 +436,7 @@ class _BookScrollController extends ScrollController {
 class _BookScrollPosition extends ScrollPositionWithSingleContext {
   _BookScrollPosition({
     required this._onMove,
+    required this._onRelease,
     required super.physics,
     required super.context,
     super.initialPixels,
@@ -412,6 +445,14 @@ class _BookScrollPosition extends ScrollPositionWithSingleContext {
   });
 
   final VoidCallback _onMove;
+  final VoidCallback _onRelease;
+
+  @override
+  void goBallistic(double velocity) {
+    final held = activity is HoldScrollActivity || activity is DragScrollActivity;
+    super.goBallistic(velocity);
+    if (held) _onRelease();
+  }
 
   @override
   void jumpTo(double value) {
