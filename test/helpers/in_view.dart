@@ -1,28 +1,36 @@
-import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/rendering.dart' show RenderAbstractViewport, RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// The window, and every scroll view [object] is drawn in. A menu is drawn above them, though its
+/// widget stands in one.
+Iterable<Rect> clipsOf(WidgetTester tester, RenderObject object) sync* {
+  yield Offset.zero & tester.view.physicalSize / tester.view.devicePixelRatio;
+  for (var parent = object.parent; parent != null; parent = parent.parent) {
+    if (parent is RenderAbstractViewport && parent is RenderBox) {
+      final view = parent as RenderBox;
+      yield MatrixUtils.transformRect(view.getTransformTo(null), Offset.zero & view.size);
+    }
+  }
+}
+
 /// Expects all of [finder] to be on screen: within the window and every scroll view around it.
-void expectInView(WidgetTester tester, Finder finder) {
+void expectInView(WidgetTester tester, Finder finder, {String reason = ''}) {
   final rect = tester.getRect(finder);
-  final window = Offset.zero & tester.view.physicalSize / tester.view.devicePixelRatio;
-  final clips = <Rect>[
-    window,
-    for (final element in find.ancestor(of: finder, matching: find.byType(Scrollable)).evaluate())
-      tester.getRect(find.byWidget(element.widget)),
-  ];
-  for (final clip in clips) {
+  for (final clip in clipsOf(tester, tester.renderObject(finder))) {
     // A hair of a pixel is rounding.
-    expect(clip.inflate(.5).intersect(rect), rect, reason: '$rect is cut by $clip');
+    expect(clip.inflate(.5).intersect(rect), rect, reason: '$rect is cut by $clip $reason');
   }
 }
 
 final RegExp _word = RegExp(r'[\p{L}\p{N}]+', unicode: true);
 
-/// Expects no word on screen to be broken in the middle for want of width.
-void expectWholeWords(WidgetTester tester) {
+/// Expects no word on screen to be broken in the middle for want of width. The words of [except] may
+/// be: the title of a book can have any.
+void expectWholeWords(WidgetTester tester, {Set<String> except = const {}, String reason = ''}) {
   for (final paragraph in tester.renderObjectList<RenderParagraph>(find.byType(RichText))) {
     final text = paragraph.text.toPlainText();
+    if (except.contains(text)) continue;
     for (final word in _word.allMatches(text)) {
       final lines = {
         for (final box in paragraph.getBoxesForSelection(
@@ -30,7 +38,7 @@ void expectWholeWords(WidgetTester tester) {
         ))
           box.top.round(),
       };
-      expect(lines.length, lessThan(2), reason: '"${word.group(0)}" is broken in "$text"');
+      expect(lines.length, lessThan(2), reason: '"${word.group(0)}" is broken in "$text" $reason');
     }
   }
 }

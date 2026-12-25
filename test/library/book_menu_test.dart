@@ -1,6 +1,7 @@
 import 'package:anyaudiobook/book_deletion/widgets/book_deletion_dialog.dart';
 import 'package:anyaudiobook/book_details/widgets/book_details_screen.dart';
 import 'package:anyaudiobook/library/widgets/continue_card.dart';
+import 'package:anyaudiobook/library/widgets/library_screen.dart';
 import 'package:anyaudiobook/listening/widgets/listening_screen.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
@@ -40,6 +41,35 @@ void main() {
     setWindow(tester, size);
     await pumpApp(tester, library: library, deletion: deletion);
   }
+
+  testWidgets('the menu keeps clear of the camera and of the bar at the bottom', (tester) async {
+    const insets = FakeViewPadding(right: 48, top: 24, bottom: 24);
+    tester.view
+      ..padding = insets
+      ..viewPadding = insets;
+    addTearDown(tester.view.reset);
+    await open(tester, const Size(915, 412));
+
+    // The lower right end of the second book.
+    await tester.scrollUntilVisible(
+      find.text(_other),
+      60,
+      scrollable: find
+          .descendant(of: find.byType(LibraryScreen), matching: find.byType(Scrollable))
+          .last,
+    );
+    await tester.pump();
+    final book = tester.getRect(
+      find.ancestor(of: find.text(_other), matching: find.byType(InkWell)).first,
+    );
+    expect(book.bottom, greaterThan(300));
+    await tester.longPressAt(book.bottomRight - const Offset(4, 4));
+    await settle(tester);
+
+    final menu = tester.getRect(find.byType(MenuItemButton).last);
+    expect(menu.right, lessThanOrEqualTo(915 - 48));
+    expect(menu.bottom, lessThanOrEqualTo(412 - 24));
+  });
 
   Finder item(String label) => find.widgetWithText(MenuItemButton, label);
 

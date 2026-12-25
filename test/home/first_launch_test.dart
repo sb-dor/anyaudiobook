@@ -241,6 +241,36 @@ void main() {
       }
     }
 
+    for (final locale in languages) {
+      for (final (where, insets) in const [
+        ('a window', FakeViewPadding.zero),
+        ('a phone on its side', FakeViewPadding(left: 48, top: 24, bottom: 24)),
+      ]) {
+        testWidgets('a voice can be heard at once in $where of 640x360 in $locale', (tester) async {
+          setLargeText(tester, const Size(640, 360), locale);
+          tester.view
+            ..padding = insets
+            ..viewPadding = insets;
+          await launch(tester, size: null);
+
+          final russian = locale.languageCode == 'ru';
+          expectInView(tester, find.text(russian ? 'Нора' : 'Nora'));
+          expectInView(tester, find.byTooltip(russian ? 'Послушать голос: Нора' : 'Hear Nora'));
+          expectInView(
+            tester,
+            find.text(russian ? 'Скачать голоса, 145\u00a0МБ' : 'Download voices, 145\u00a0MB'),
+          );
+          // The terms are not lost: they stand under the voices.
+          final terms = find.textContaining(
+            russian ? 'условия использования' : 'their terms of use',
+          );
+          await tester.ensureVisible(terms);
+          await tester.pump();
+          expectInView(tester, terms);
+        });
+      }
+    }
+
     for (final size in lowWindows) {
       for (final scale in const [1.0, 1.5]) {
         testWidgets('no Russian word is broken at $size with text $scale', (tester) async {
