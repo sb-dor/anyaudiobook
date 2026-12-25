@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/_core/navigation/app_navigator.dart';
 import 'package:anyaudiobook/_core/navigation/app_pages.dart';
@@ -8,6 +10,11 @@ import 'package:anyaudiobook/voices/models/voice.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/ui.dart' show AppColorsContext;
 
+/// Around the words, and the two lines of words of the usual size.
+const double _verticalPadding = 8;
+const double _minHeight = 48;
+const double _linesHeight = 42;
+
 /// The [book] that is open, under a tab: its button plays and pauses, its words open the player.
 class SmallPlayerBar extends StatelessWidget {
   const SmallPlayerBar({required this.bloc, required this.book, required this.reads, super.key});
@@ -17,6 +24,11 @@ class SmallPlayerBar extends StatelessWidget {
 
   /// Whether the voice reads it now.
   final bool reads;
+
+  /// How high it is at most, for who has to find a place for it.
+  static double heightOf(BuildContext context) =>
+      2 * _verticalPadding +
+      math.max(_minHeight, _linesHeight * MediaQuery.textScalerOf(context).scale(1));
 
   @override
   Widget build(BuildContext context) {
@@ -36,9 +48,9 @@ class SmallPlayerBar extends StatelessWidget {
                 child: InkWell(
                   onTap: () => AppNavigator.rootOf(context)?.show(ListeningPage(book.id)),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+                    padding: const EdgeInsets.fromLTRB(16, _verticalPadding, 12, _verticalPadding),
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48),
+                      constraints: const BoxConstraints(minHeight: _minHeight),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         mainAxisSize: MainAxisSize.min,

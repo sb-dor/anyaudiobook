@@ -1,6 +1,7 @@
 import 'package:anyaudiobook/initialization/models/dependencies.dart';
 import 'package:anyaudiobook/listening/bloc/listening_bloc.dart';
 import 'package:anyaudiobook/listening/widgets/listening_screen.dart';
+import 'package:anyaudiobook/listening/widgets/small_player_bar.dart';
 import 'package:anyaudiobook/narration/data/book_narrator.dart';
 import 'package:anyaudiobook/narration/data/sound_session.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -66,6 +67,21 @@ void main() {
     await show(tester, 'Library');
     expect(bar, findsNothing);
   });
+
+  for (final scale in const [1.0, 1.3, 1.5]) {
+    testWidgets('is as high as it says, with text $scale', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await start(tester);
+      await listen(tester);
+      await show(tester, 'Notes');
+
+      final said = SmallPlayerBar.heightOf(tester.element(bar));
+      final height = tester.getSize(bar).height;
+      expect(height, lessThanOrEqualTo(said));
+      expect(height, greaterThan(said - 6));
+    });
+  }
 
   testWidgets('pauses and plays; its words open the player', (tester) async {
     await start(tester);

@@ -100,10 +100,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-/// The height of the small player: what is around its words, and its two lines of text of the usual
-/// size.
-const double _barPadding = 26;
-const double _barTextHeight = 42;
+/// What the small player keeps below it at least.
+const double _barMargin = 10;
 
 /// The tabs, of which one is seen, and under it the book that is open, on the tabs that do not show
 /// it themselves.
@@ -125,8 +123,7 @@ class _TabContent extends StatelessWidget {
         final book = hasPlayer ? now.$1 : null;
         final inset = MediaQuery.paddingOf(context);
         final fold = context.listeningLayout.fold;
-        final barHeight =
-            _barPadding + math.max(48, _barTextHeight * MediaQuery.textScalerOf(context).scale(1));
+        final barHeight = SmallPlayerBar.heightOf(context) + _barMargin;
         return LayoutBuilder(
           builder: (context, constraints) {
             // Under a fold that runs across low in the window there may be no room for the bar
@@ -160,7 +157,7 @@ class _TabContent extends StatelessWidget {
                           inset.left,
                           0,
                           inset.right,
-                          math.max(10, inset.bottom),
+                          math.max(_barMargin, inset.bottom),
                         ),
                         child: BesideFold(
                           prefersRight: true,
