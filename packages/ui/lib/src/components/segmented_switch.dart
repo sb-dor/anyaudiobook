@@ -7,6 +7,7 @@ class SegmentedSwitch<T> extends StatelessWidget {
     required this.segments,
     required this.selected,
     required this.onChanged,
+    this.shrinksLabels = false,
     super.key,
   });
 
@@ -17,6 +18,10 @@ class SegmentedSwitch<T> extends StatelessWidget {
 
   /// Called with another value than [selected].
   final ValueChanged<T> onChanged;
+
+  /// Whether a label that does not fit gets smaller, for a narrow place and labels of one word:
+  /// otherwise it goes on in a second line. The room to touch stays the same.
+  final bool shrinksLabels;
 
   @override
   Widget build(BuildContext context) {
@@ -39,6 +44,7 @@ class SegmentedSwitch<T> extends StatelessWidget {
                 child: _Segment(
                   label: label,
                   selected: value == selected,
+                  shrinks: shrinksLabels,
                   onTap: () {
                     if (value != selected) onChanged(value);
                   },
@@ -52,16 +58,35 @@ class SegmentedSwitch<T> extends StatelessWidget {
 }
 
 class _Segment extends StatelessWidget {
-  const _Segment({required this.label, required this.selected, required this.onTap});
+  const _Segment({
+    required this.label,
+    required this.selected,
+    required this.shrinks,
+    required this.onTap,
+  });
 
   final String label;
   final bool selected;
+  final bool shrinks;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final radius = BorderRadius.circular(12);
+    final text = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Text(
+        label,
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0,
+          color: selected ? colors.surface : colors.ink,
+        ),
+      ),
+    );
     return MergeSemantics(
       child: Semantics(
         button: true,
@@ -77,22 +102,10 @@ class _Segment extends StatelessWidget {
               decoration: BoxDecoration(color: selected ? colors.ink : null, borderRadius: radius),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 44),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Center(
-                    widthFactor: 1,
-                    heightFactor: 1,
-                    child: Text(
-                      label,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0,
-                        color: selected ? colors.surface : colors.ink,
-                      ),
-                    ),
-                  ),
+                child: Center(
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  child: shrinks ? FittedBox(fit: BoxFit.scaleDown, child: text) : text,
                 ),
               ),
             ),

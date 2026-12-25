@@ -244,6 +244,33 @@ void main() {
       expect(textColor('Chapters'), AppColors.light.ink);
     });
 
+    testWidgets('shrinks the labels of a narrow place, and not what is touched', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pump(
+        tester,
+        SizedBox(
+          width: 150,
+          child: SegmentedSwitch<int>(
+            segments: const {1: 'Notes', 2: 'Chapters'},
+            selected: 1,
+            shrinksLabels: true,
+            onChanged: (_) {},
+          ),
+        ),
+        textScale: 1.5,
+      );
+
+      expect(tester.takeException(), isNull);
+      for (final label in ['Notes', 'Chapters']) {
+        final button = find.ancestor(of: find.text(label), matching: find.byType(InkWell));
+        expect(tester.getSize(button).shortestSide, greaterThanOrEqualTo(48));
+        expect(tester.getRect(find.text(label)).width, lessThan(tester.getSize(button).width));
+        expect(tester.getSize(find.text(label)).height, 30, reason: 'one line');
+      }
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      handle.dispose();
+    });
+
     testWidgets('fits long names in a narrow window with large text', (tester) async {
       await _pump(
         tester,
