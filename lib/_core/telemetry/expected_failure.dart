@@ -20,7 +20,7 @@ const Set<String> projectPackages = <String>{
 
 /// Whether [error] is expected: the user or the outside world caused it and the UI shows it. It is
 /// written to the log, but not queued for the crash reporter. The one place that decides (see
-/// "Expected and unexpected errors" in docs/rules/controllers.md): a new kind of expected failure
+/// "Expected and unexpected errors" in docs/rules/bloc.md): a new kind of expected failure
 /// is added here, not in a `catch`.
 ///
 /// Expected: every [ExpectedException] (a server refusal with a code, `RejectedException`, among

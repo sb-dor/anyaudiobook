@@ -3,7 +3,7 @@
 
 import 'package:anyaudiobook/_core/telemetry/telemetry_setup.dart';
 
-/// The one place app code reports an error (docs/rules/controllers.md, "Reporting an error").
+/// The one place app code reports an error (docs/rules/bloc.md, "Reporting an error").
 ///
 /// A thin facade over the error log (`telemetry_setup.dart`): [logError] writes the error to the
 /// log and, unless `isExpectedFailure` says it is expected, queues it for the crash reporter. It
