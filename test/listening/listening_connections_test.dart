@@ -119,6 +119,6 @@ void main() {
     dependencies.listeningBloc.add(const ListeningEvent.play());
     await tester.pumpAndSettle();
     expect(samples.playing, isFalse);
-    expect(narrator.state.status, NarrationStatus.preparing);
+    expect(narrator.state.status, NarrationStatus.playing);
   });
 }

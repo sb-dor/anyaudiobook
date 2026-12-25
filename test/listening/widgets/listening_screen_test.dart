@@ -312,7 +312,7 @@ void main() {
       await settle(tester);
       sound.interrupt(SoundInterruption.over);
       await settle(tester);
-      expect(narrator.state.status, NarrationStatus.preparing);
+      expect(narrator.state.status, NarrationStatus.playing);
       expect(find.bySemanticsLabel('Pause'), findsOneWidget);
     });
 

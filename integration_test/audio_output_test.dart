@@ -101,6 +101,39 @@ void main() {
     expect(errors, isEmpty);
   });
 
+  /// Adds a file in the very moment the one before it ends, once for each of [lengths] of that one:
+  /// the player on macOS stood still for good after some of these. The moment is a few milliseconds
+  /// wide, so each round comes closer to it: earlier when it was too late.
+  Future<void> addInTheMoment(Iterable<int> lengths) async {
+    var offset = const Duration(milliseconds: 110);
+    for (final (round, milliseconds) in lengths.indexed) {
+      events.clear();
+      unawaited(output.clear());
+      unawaited(output.play());
+      final length = Duration(milliseconds: milliseconds);
+      unawaited(output.add(0, silence(length)));
+      final next = silence(const Duration(milliseconds: 200));
+      await output.started.first;
+      await Future<void>.delayed(length + offset);
+      final late = events.contains('dry');
+      final over = output.ranDry.first;
+      unawaited(output.add(1, next));
+      offset += Duration(milliseconds: late ? -1 : 1);
+
+      await over.timeout(const Duration(seconds: 5), onTimeout: () => fail('Stands in $round'));
+      expect(events.where((event) => event != 'dry'), ['0', '1']);
+    }
+    expect(errors, isEmpty);
+  }
+
+  testWidgets('what comes in the very moment it ends is played, every time', (_) async {
+    await addInTheMoment(Iterable<int>.generate(30, (_) => 200));
+  });
+
+  testWidgets('also after a file long enough to be asked about', (_) async {
+    await addInTheMoment(Iterable<int>.generate(12, (round) => const [1000, 1200, 2000][round % 3]));
+  });
+
   testWidgets('nothing sounds while paused, nor before play', (_) async {
     unawaited(output.add(0, silence(const Duration(seconds: 1))));
     unawaited(output.add(1, silence()));
@@ -217,7 +250,8 @@ void main() {
       output.add(0, gone),
       throwsA(isA<SpeechException>().having((e) => '$e', 'text', isNot(contains('nowhere')))),
     );
-    expect(events, isEmpty);
+    expect(events, ['dry']);
+    events.clear();
 
     unawaited(output.clear());
     // Not shorter: Android does not start a file under half a second when the next one is missing.
@@ -226,8 +260,7 @@ void main() {
     unawaited(output.add(3, silence()));
     // The player on Android tries again for about 3 seconds before it gives up.
     await output.ranDry.first.timeout(const Duration(seconds: 15));
-    // The player on macOS comes to the second before it sees that it cannot be played.
-    expect(events.where((event) => event != '2'), ['1', '3', 'dry']);
+    expect(events, ['1', '3', 'dry']);
     expect(errors, everyElement(isA<SpeechException>()));
   });
 
