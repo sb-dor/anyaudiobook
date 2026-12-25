@@ -28,6 +28,12 @@ typedef _Sizes = ({double height, double icon, double play});
 const double _leastStep = 48;
 const double _leastPlay = 58;
 
+const double _nameSize = 12;
+
+/// As much holds every name in the usual size: with large text, a row that has less for a button
+/// would show the names smaller than they are without it.
+const double _leastNamedStep = 60;
+
 /// Play and Pause between the buttons that move by sentence and by paragraph: a row over the width
 /// it gets, two rows where that is too narrow for five buttons, or a column.
 class SentenceControls extends StatelessWidget {
@@ -101,10 +107,12 @@ class SentenceControls extends StatelessWidget {
         ],
       );
     }
+    final isTextLarge = MediaQuery.textScalerOf(context).scale(_nameSize) > _nameSize;
+    final leastStep = isTextLarge ? _leastNamedStep : _leastStep;
     return LayoutBuilder(
       builder: (context, constraints) {
         const spacing = 6.0;
-        final forPlay = constraints.maxWidth - 4 * (_leastStep + spacing);
+        final forPlay = constraints.maxWidth - 4 * (leastStep + spacing);
         // Back is at the left in every language, as the arrows are.
         if (forPlay >= _leastPlay) {
           return Row(
@@ -211,7 +219,7 @@ class _StepButton extends StatelessWidget {
                       child: Text(
                         label,
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: _nameSize,
                           height: 1,
                           fontWeight: FontWeight.w500,
                           color: colors.muted,
