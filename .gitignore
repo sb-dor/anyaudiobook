@@ -32,6 +32,8 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
+# scripts/test.bash: the JSON report
+/reports/
 
 # Symbolication related
 app.*.symbols
