@@ -46,12 +46,12 @@ class HomeTabs extends StatelessWidget {
         shape: Border(top: line),
         child: Padding(
           padding: EdgeInsets.fromLTRB(
-            16 + inset.left,
+            _bottomMargin + inset.left,
             6,
-            16 + inset.right,
+            _bottomMargin + inset.right,
             math.max(22, inset.bottom),
           ),
-          child: Row(children: [for (final item in items) Expanded(child: item)]),
+          child: _BottomRow(children: items),
         ),
       ),
       TabsPlace.rightEdge || TabsPlace.leftRail => Material(
@@ -60,6 +60,43 @@ class HomeTabs extends StatelessWidget {
         child: _SideStrip(place: place, inset: inset, children: items),
       ),
     };
+  }
+}
+
+/// The margin at each end of the tabs at the bottom.
+const double _bottomMargin = 16;
+
+/// The tabs beside each other, all as wide. A fold that runs down divides them: each side has as many
+/// as its share of the width has room for, and none stands on the fold.
+class _BottomRow extends StatelessWidget {
+  const _BottomRow({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = [for (final child in children) Expanded(child: child)];
+    final fold = context.listeningLayout.fold;
+    if (fold == null || fold.width > fold.height) return Row(children: wide);
+    final inset = MediaQuery.paddingOf(context);
+    final start = _bottomMargin + inset.left;
+    final end = MediaQuery.sizeOf(context).width - _bottomMargin - inset.right;
+    final left = math.max<double>(0, fold.left - start);
+    final right = math.max<double>(0, end - fold.right);
+    final count = (wide.length * left / (left + right)).round();
+    return Row(
+      children: <Widget>[
+        SizedBox(
+          width: left,
+          child: Row(children: wide.sublist(0, count)),
+        ),
+        const Spacer(),
+        SizedBox(
+          width: right,
+          child: Row(children: wide.sublist(count)),
+        ),
+      ],
+    );
   }
 }
 

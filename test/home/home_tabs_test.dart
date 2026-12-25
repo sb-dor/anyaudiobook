@@ -12,6 +12,7 @@ import 'package:ui/ui.dart' show AppColors;
 
 import '../helpers/fake_library.dart';
 import '../helpers/fake_voice_download.dart';
+import '../helpers/folds.dart';
 import '../helpers/pump_app.dart';
 
 const Size _phone = Size(390, 844);
@@ -122,6 +123,39 @@ void main() {
       expect(tester.getRect(_bar).bottomLeft, const Offset(0, 700));
       expect(tester.getRect(_bar).width, 800);
     });
+
+    for (final size in const [
+      Size(590, 710),
+      Size(599, 700),
+      Size(480, 900),
+      Size(411, 960),
+      Size(500, 600),
+      Size(852, 883),
+      Size(1114, 720),
+    ]) {
+      testWidgets('none stands on a fold that runs down ${size.width}x${size.height}', (
+        tester,
+      ) async {
+        setWindow(tester, size);
+        for (final gap in const [0.0, 34.0]) {
+          for (var part = .05; part < 1; part += .05) {
+            final bounds = Rect.fromLTWH(size.width * part - gap / 2, 0, gap, size.height);
+            tester.view.displayFeatures = [fold(bounds, hinge: gap > 0)];
+            await tester.pumpWidget(const SizedBox.shrink());
+            await pumpApp(tester);
+            for (final label in ['Library', 'Notes', 'Voices']) {
+              final tab = tester.getRect(
+                find.ancestor(of: _tab(label), matching: find.byType(InkWell)),
+              );
+              expect(tab.deflate(.25).overlaps(bounds), isFalse, reason: '$label $tab by $bounds');
+              expect(tab.shortestSide, greaterThan(48), reason: '$label $tab by $bounds');
+              expect(tab.left, greaterThanOrEqualTo(0));
+              expect(tab.right, lessThanOrEqualTo(size.width));
+            }
+          }
+        }
+      });
+    }
 
     testWidgets('keep clear of the home indicator', (tester) async {
       setWindow(tester, _phone);

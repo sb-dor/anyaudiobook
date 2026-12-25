@@ -78,8 +78,12 @@ final class ListeningLayout {
         ? ControlsPlace.rightEdge
         : ControlsPlace.bottom;
     final tabs = switch (controls) {
-      // A rail or a strip at a side would cross a fold that runs across.
+      // A rail or a strip at a side would cross a fold that runs across, or one down close to that
+      // side. The bar at the bottom divides at a fold that runs down.
       _ when panes == ListeningPanes.foldAcross => TabsPlace.bottom,
+      ControlsPlace.rightEdge when fold != null && fold.right > width - sideTabsWidth =>
+        TabsPlace.bottom,
+      ControlsPlace.bottom when fold != null && fold.left < sideTabsWidth => TabsPlace.bottom,
       ControlsPlace.rightEdge => TabsPlace.rightEdge,
       ControlsPlace.bottom when width >= _railMinWidth => TabsPlace.leftRail,
       ControlsPlace.bottom => TabsPlace.bottom,
