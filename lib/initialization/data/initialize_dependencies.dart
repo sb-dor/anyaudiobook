@@ -149,9 +149,14 @@ final Map<String, InitializationStep> initializationSteps = <String, Initializat
 
 /// The step that puts the voice together. A test plays without a sound at a [volume] of 0, and gives
 /// its own [controls] to go on with after a second start: the service of the system behind them
-/// starts once in a process.
+/// starts once in a process. With [around] it puts something of its own around the speech maker, to
+/// see what that is asked for.
 @visibleForTesting
-InitializationStep listeningStep({double volume = 1, IMediaControls? controls}) => (dependencies) {
+InitializationStep listeningStep({
+  double volume = 1,
+  IMediaControls? controls,
+  ISpeechMaker Function(ISpeechMaker maker) around = _asItIs,
+}) => (dependencies) {
   final settingsBloc = dependencies.settingsBloc;
   final sound = SoundSession(onError: _reportListening);
   // The session tells of calls and headphones: the player must not act on them as well.
@@ -160,7 +165,7 @@ InitializationStep listeningStep({double volume = 1, IMediaControls? controls}) 
   final output = AudioOutput(player: player, onError: _reportListening);
   final narrator = BookNarrator(
     output: output,
-    speechMaker: (voices) => SpeechMaker(voices, onError: _reportListening),
+    speechMaker: (voices) => around(SpeechMaker(voices, onError: _reportListening)),
     activity: const WorkActivity(),
     onError: _reportListening,
   );
@@ -179,6 +184,8 @@ InitializationStep listeningStep({double volume = 1, IMediaControls? controls}) 
     ..listeningBloc = bloc
     ..listeningClosers.addAll(<Future<void> Function()>[bloc.close, narrator.close, output.close]);
 };
+
+ISpeechMaker _asItIs(ISpeechMaker maker) => maker;
 
 /// The errors of the voice hold no text of a book.
 void _reportListening(Object error, StackTrace stackTrace) =>

@@ -17,6 +17,7 @@ import 'package:anyaudiobook/listening/widgets/play_button.dart';
 import 'package:anyaudiobook/listening/widgets/sentence_controls.dart';
 import 'package:anyaudiobook/narration/data/book_narrator.dart';
 import 'package:anyaudiobook/narration/data/media_controls.dart';
+import 'package:anyaudiobook/narration/data/speech_maker.dart';
 import 'package:anyaudiobook/note_editing/widgets/note_editing_sheet.dart';
 import 'package:anyaudiobook/notes/widgets/note_card.dart';
 import 'package:anyaudiobook/notes/widgets/note_quote.dart';
@@ -55,18 +56,36 @@ const List<String> _firstParagraph = <String>[
 
 const List<String> _secondParagraph = <String>[
   'Marta carried her heavy trunk up the slippery steps, one after another, and did not look back.',
-  'The door of the office stood open.',
+  // Long enough to pause in it.
+  'The door of the office stood open, and thin smoke rose from the chimney into the grey morning.',
   'On the table a kettle was still warm.',
+  'Two cups stood beside it, and only one of them was empty.',
+];
+
+const List<String> _secondChapter = <String>[
+  'In the morning the keeper came home.',
+  'He had been fishing all night.',
 ];
 
 final String _book =
     'Chapter 1\n\n${_firstParagraph.join(' ')}\n\n${_secondParagraph.join(' ')}\n\n'
-    'Chapter 2\n\nIn the morning the keeper came home. He had been fishing all night.\n';
+    'Chapter 2\n\n${_secondChapter.join(' ')}\n';
+
+/// What is read of it, in order.
+const List<String> _sentences = <String>[
+  'Chapter 1',
+  ..._firstParagraph,
+  ..._secondParagraph,
+  'Chapter 2',
+  ..._secondChapter,
+];
 
 const String _note = 'Zephyrine has the other key to this door.';
 
 /// The app from its first launch to a book that is opened again, with the real pages, database,
-/// engine and player. Nothing of the app's own folders and settings is read or changed.
+/// engine and player. Nothing the app itself keeps in its folders and settings is read or changed;
+/// plugins may write records of their own there. On a phone, a simulator or an emulator run it with
+/// `--no-uninstall`, or the app is removed afterwards with all its books (docs/listening.md, "Tests").
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -112,7 +131,8 @@ void main() {
     await app.tap(find.text(words.bookStartListening));
     // When the fourth sentence begins, three were read to their ends.
     await app.until(() => heard.length > 3, 'three sentences', within: const Duration(minutes: 3));
-    expect(heard, <String>['Chapter 1', ..._firstParagraph].take(heard.length));
+    expect(heard, _sentences.take(heard.length));
+    expect(app.voicesAskedFor, <int>{_voice});
     await app.until(() => app.marked() == heard.last, 'the mark at the sentence that is read');
 
     // A paragraph on.
@@ -124,7 +144,9 @@ void main() {
       ),
     );
     await app.until(() => heard.contains(_secondParagraph.first), 'the next paragraph');
-    // Until the jump took effect the sentence before it may have ended.
+    // Until the jump took effect the sentence before it may have ended. The end of the paragraph is
+    // three sentences away: heard, it was the voice that came here by itself.
+    expect(heard, isNot(contains(_firstParagraph.last)), reason: 'the button jumps');
     expect(heard.where((sentence) => !_firstParagraph.contains(sentence)), <String>[
       _secondParagraph.first,
     ]);
@@ -156,12 +178,15 @@ void main() {
       ),
     );
     await app.until(() => sheet.evaluate().isEmpty, 'the end of the sheet');
-    // The voice goes on by itself.
+    // The voice goes on by itself, and away from the sentence of the jump and of the note: only a
+    // place that is saved while it reads is the one where it is left.
+    await app.until(() => heard.contains(_secondParagraph[1]), 'the sentence after the note');
     await app.tap(app.playButton(words.listeningPause));
     await app.until(() => app.shows(app.playButton(words.listeningPlay)), 'the pause');
     expect(app.status, NarrationStatus.paused);
     final left = app.marked();
-    expect(_secondParagraph, contains(left));
+    expect(left, heard.last);
+    expect(left, isNot(quote));
 
     // The app is closed and opened again.
     await app.close();
@@ -178,12 +203,14 @@ void main() {
     await app.tap(find.text(words.libraryTitle).last);
     final heardAgain = app.hearing();
     await app.tap(find.byType(VoiceButton));
+    // The first is told when the player is given it, the second only when it has played the first.
     await app.until(
-      () => heardAgain.isNotEmpty,
-      'the voice in the book opened again',
+      () => heardAgain.length > 1,
+      'the second sentence in the book opened again',
       within: const Duration(minutes: 2),
     );
-    expect(heardAgain.first, left);
+    expect(heardAgain, _sentences.skip(_sentences.indexOf(left!)).take(heardAgain.length));
+    expect(app.voicesAskedFor, <int>{_voice});
     await app.until(() => app.marked() == heardAgain.last, 'the mark in the book opened again');
   }, timeout: const Timeout(Duration(minutes: 12)));
 }
@@ -252,17 +279,25 @@ final class _App {
     ),
   );
 
+  /// The voices the engine was asked to speak with since the start.
+  final Set<int> voicesAskedFor = <int>{};
+
   Dependencies? _running;
   StreamSubscription<Object?>? _hearing;
 
   Future<void> start() async {
+    voicesAskedFor.clear();
     final dependencies = _running = await $initializeDependencies(
       steps: <String, InitializationStep>{
         ...initializationSteps,
         'Voices': voicesStep(downloader: _Downloader.new),
         'Book file picker': (dependencies) =>
             dependencies.bookFilePicker = BookFilePicker(openFile: (_) async => XFile(_book.path)),
-        'Listening': listeningStep(volume: 0, controls: _controls),
+        'Listening': listeningStep(
+          volume: 0,
+          controls: _controls,
+          around: (maker) => _SpeechMaker(maker, voicesAskedFor),
+        ),
       },
     );
     await _tester.pumpWidget(dependencies.inject(key: UniqueKey(), child: const App()));
@@ -326,7 +361,10 @@ final class _App {
     final watch = Stopwatch()..start();
     while (!isSo()) {
       if (watch.elapsed > within) fail('$what did not come within $within');
-      await _tester.pump(const Duration(milliseconds: 50));
+      // A Mac whose display goes off meanwhile draws no frame, and the pump never ends.
+      await _tester
+          .pump(const Duration(milliseconds: 50))
+          .timeout(within, onTimeout: () => fail('No frame came: $what. Is the display off?'));
     }
   }
 
@@ -338,6 +376,23 @@ final class _App {
     await _tester.tap(finder.hitTestable().first);
     await _tester.pump();
   }
+}
+
+/// The app's own speech maker, with a note of the voices it was asked for.
+final class _SpeechMaker implements ISpeechMaker {
+  const _SpeechMaker(this._maker, this._voices);
+
+  final ISpeechMaker _maker;
+  final Set<int> _voices;
+
+  @override
+  Future<SpokenAudio> speak(String text, {required int voice, required String language}) {
+    _voices.add(voice);
+    return _maker.speak(text, voice: voice, language: language);
+  }
+
+  @override
+  Future<void> close() => _maker.close();
 }
 
 /// Fetches the files from the server of the test, over a plain connection of its own. The one of the
