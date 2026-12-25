@@ -106,6 +106,25 @@ void main() {
     expect(await owners(database), List<List<int>>.filled(4, <int>[second]));
   });
 
+  test('a sentence of a book has one saved place at most', () async {
+    final id = await addBook(database, 'first');
+
+    await expectLater(
+      database
+          .into(database.savedPlaces)
+          .insert(
+            SavedPlacesCompanion.insert(
+              bookId: id,
+              sentence: 0,
+              quote: secret,
+              createdAt: DateTime.utc(2026),
+            ),
+          ),
+      failsWithoutValues,
+    );
+    expect(await database.select(database.savedPlaces).get(), hasLength(1));
+  });
+
   test('nothing can belong to a book that is not there', () async {
     await expectLater(
       database

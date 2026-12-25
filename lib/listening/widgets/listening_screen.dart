@@ -4,12 +4,15 @@ import 'package:anyaudiobook/initialization/widget/dependencies_scope.dart';
 import 'package:anyaudiobook/listening/bloc/listening_bloc.dart';
 import 'package:anyaudiobook/listening/models/listening_book.dart';
 import 'package:anyaudiobook/listening/widgets/book_text_view.dart';
-import 'package:anyaudiobook/listening/widgets/chapters_pane.dart';
+import 'package:anyaudiobook/listening/widgets/contents_sheet.dart';
 import 'package:anyaudiobook/listening/widgets/listening_keys.dart';
 import 'package:anyaudiobook/listening/widgets/listening_layout_view.dart';
 import 'package:anyaudiobook/listening/widgets/notes_pane.dart';
+import 'package:anyaudiobook/listening/widgets/player_icon.dart';
 import 'package:anyaudiobook/listening/widgets/reading_look_sheet.dart';
+import 'package:anyaudiobook/listening/widgets/text_direction_of.dart';
 import 'package:anyaudiobook/narration/data/book_narrator.dart';
+import 'package:anyaudiobook/saved_places/bloc/saved_places_bloc.dart';
 import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
 import 'package:anyaudiobook/settings/models/app_settings.dart';
 import 'package:anyaudiobook/voices/widgets/voice_download_status.dart';
@@ -70,6 +73,12 @@ class _ListeningScreenState extends State<ListeningScreen> {
                 onPressed: () => AppNavigator.pop(context),
               ),
               title: _Title(bloc: bloc, book: book),
+              contents: _ContentsButton(
+                onPressed: book == null
+                    ? null
+                    : () =>
+                          showContentsSheet(context, bloc: bloc, book: book, onOpened: _text.goTo),
+              ),
               look: const _LookButton(),
               text: (padding) => switch (book) {
                 null when widget.failed => _NotOpened(onTryAgain: widget.onTryAgain),
@@ -83,14 +92,18 @@ class _ListeningScreenState extends State<ListeningScreen> {
                   padding: padding,
                 ),
               },
-              message: _VoiceFailure(bloc: bloc),
+              message: _Messages(bloc: bloc),
               chapters: (padding) => switch (book) {
                 null => const SizedBox.shrink(),
-                _ => _Chapters(bloc: bloc, book: book, text: _text, padding: padding),
+                _ => ChaptersOfBook(bloc: bloc, book: book, onOpened: _text.goTo, padding: padding),
               },
               notes: (padding) => switch (book) {
                 null => const SizedBox.shrink(),
-                _ => NotesPane(padding: padding),
+                _ => NotesPane(
+                  padding: padding,
+                  textDirection: textDirectionOf(book),
+                  onPlaceOpened: _text.goTo,
+                ),
               },
               download: now.hasVoices ? null : const VoiceDownloadStatus(),
               pane: _pane,
@@ -101,33 +114,6 @@ class _ListeningScreenState extends State<ListeningScreen> {
       ),
     );
   }
-}
-
-/// The chapters of [book]: a tap leads the voice and the [text] to the first sentence of one.
-class _Chapters extends StatelessWidget {
-  const _Chapters({
-    required this.bloc,
-    required this.book,
-    required this.text,
-    required this.padding,
-  });
-
-  final ListeningBloc bloc;
-  final ListeningBook book;
-  final BookTextController text;
-  final EdgeInsets padding;
-
-  @override
-  Widget build(BuildContext context) => BlocSelector<ListeningBloc, ListeningState, int>(
-    bloc: bloc,
-    selector: (state) => book.chapterOf(state.data.sentence),
-    builder: (context, chapter) => ChaptersPane(
-      chapters: book.chapters,
-      current: chapter,
-      padding: padding,
-      onOpened: (chapter) => text.goTo(chapter.firstSentence),
-    ),
-  );
 }
 
 /// The text of [book], in the size of the settings.
@@ -206,45 +192,77 @@ class _Title extends StatelessWidget {
   };
 }
 
+/// Opens the chapters and the saved places.
+class _ContentsButton extends StatelessWidget {
+  const _ContentsButton({required this.onPressed});
+
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return _HeaderButton(
+      label: Localization.of(context).listeningContents,
+      onPressed: onPressed,
+      child: PlayerIcon(
+        PlayerIcons.chapters,
+        size: 24,
+        color: onPressed == null ? colors.muted : colors.ink,
+      ),
+    );
+  }
+}
+
 /// "Aa".
 class _LookButton extends StatelessWidget {
   const _LookButton();
 
   @override
-  Widget build(BuildContext context) {
-    void open() => showReadingLookSheet(context);
-    return Semantics(
-      container: true,
-      button: true,
-      label: Localization.of(context).listeningLook,
-      onTap: open,
-      excludeSemantics: true,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: open,
-          borderRadius: BorderRadius.circular(14),
-          child: SizedBox.square(
-            dimension: 48,
-            child: Center(
-              child: Text(
-                'Aa',
-                textScaler: TextScaler.noScaling,
-                style: TextStyle(
-                  fontFamily: AppFonts.reading,
-                  package: AppFonts.package,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                  fontVariations: const <FontVariation>[FontVariation('opsz', 20)],
-                  color: context.colors.ink,
-                ),
-              ),
-            ),
-          ),
-        ),
+  Widget build(BuildContext context) => _HeaderButton(
+    label: Localization.of(context).listeningLook,
+    onPressed: () => showReadingLookSheet(context),
+    child: Text(
+      'Aa',
+      textScaler: TextScaler.noScaling,
+      style: TextStyle(
+        fontFamily: AppFonts.reading,
+        package: AppFonts.package,
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+        fontVariations: const <FontVariation>[FontVariation('opsz', 20)],
+        color: context.colors.ink,
       ),
-    );
-  }
+    ),
+  );
+}
+
+/// A button after the title, with a picture of ours.
+class _HeaderButton extends StatelessWidget {
+  const _HeaderButton({required this.label, required this.onPressed, required this.child});
+
+  /// What a screen reader says.
+  final String label;
+
+  final VoidCallback? onPressed;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    button: true,
+    enabled: onPressed != null,
+    label: label,
+    onTap: onPressed,
+    excludeSemantics: true,
+    child: Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(14),
+        child: SizedBox.square(dimension: 48, child: Center(child: child)),
+      ),
+    ),
+  );
 }
 
 class _NotOpened extends StatelessWidget {
@@ -277,31 +295,47 @@ class _NotOpened extends StatelessWidget {
   }
 }
 
-/// Says why the voice has stopped by itself.
-class _VoiceFailure extends StatelessWidget {
-  const _VoiceFailure({required this.bloc});
+/// Says what went wrong: why the voice has stopped by itself, and that a place could not be saved.
+class _Messages extends StatelessWidget {
+  const _Messages({required this.bloc});
 
   final ListeningBloc bloc;
 
   @override
-  Widget build(BuildContext context) => BlocSelector<ListeningBloc, ListeningState, bool>(
-    bloc: bloc,
-    selector: (state) => state.data.status == NarrationStatus.failed,
-    builder: (context, failed) => failed
-        ? Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
-            child: Semantics(
-              liveRegion: true,
-              child: Text(
-                Localization.of(context).listeningFailed,
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.4,
-                  color: Theme.of(context).colorScheme.error,
-                ),
-              ),
-            ),
-          )
-        : const SizedBox.shrink(),
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: <Widget>[
+      BlocSelector<ListeningBloc, ListeningState, bool>(
+        bloc: bloc,
+        selector: (state) => state.data.status == NarrationStatus.failed,
+        builder: (context, failed) =>
+            failed ? _Message(Localization.of(context).listeningFailed) : const SizedBox.shrink(),
+      ),
+      BlocSelector<SavedPlacesBloc, SavedPlacesState, bool>(
+        selector: (state) => state.data.notChanged,
+        builder: (context, notChanged) => notChanged
+            ? _Message(Localization.of(context).savedPlaceNotChanged)
+            : const SizedBox.shrink(),
+      ),
+    ],
+  );
+}
+
+class _Message extends StatelessWidget {
+  const _Message(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
+    child: Semantics(
+      liveRegion: true,
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 14, height: 1.4, color: Theme.of(context).colorScheme.error),
+      ),
+    ),
   );
 }

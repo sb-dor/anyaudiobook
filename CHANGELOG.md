@@ -45,6 +45,9 @@ changed for them, not which files changed. See `docs/rules/configuration.md`, "C
 - On an unfolded phone, a tablet and a computer the player shows the chapters beside the text, and
   a tap opens one. A phone folded halfway has the text on its upper half and large buttons on the
   lower one, and nothing stands on the fold.
+- "Save place" marks the sentence that is read, and takes the mark away again. The button beside "Aa"
+  opens the chapters and the saved places; with a pane beside the text the places stand under the
+  notes. A tap on one goes there.
 - On a Mac Space plays and pauses in the player, the left and right arrows move by a sentence, and
   with Shift by a paragraph.
 - On Notes and Voices a small bar shows the book being read, and pauses it.

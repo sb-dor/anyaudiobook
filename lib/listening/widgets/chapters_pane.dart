@@ -41,16 +41,15 @@ class _ChaptersPaneState extends State<ChaptersPane> {
 
   int _fingers = 0;
 
+  /// The chapter that was read before the list was to move, until it has moved or was left alone.
+  int? _readBefore;
+
   @override
   void didUpdateWidget(ChaptersPane oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Who has scrolled away, or is about to, looks for something there.
-    if (widget.current != oldWidget.current &&
-        _fingers == 0 &&
-        !(_position?.isScrollingNotifier.value ?? false) &&
-        _isInSight(oldWidget.current)) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _bringIntoSight());
-    }
+    if (widget.current == oldWidget.current) return;
+    _readBefore ??= oldWidget.current;
+    _followAfterLayout();
   }
 
   @override
@@ -77,10 +76,28 @@ class _ChaptersPaneState extends State<ChaptersPane> {
     return math.min(math.max(pixels, top + _rowHeight - _height), top);
   }
 
-  void _bringIntoSight() {
+  void _followAfterLayout() {
+    if (_readBefore == null) return;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => _follow())
+      ..ensureVisualUpdate();
+  }
+
+  /// Goes to the chapter that is read, once no finger is on the list and it is still. Who has
+  /// scrolled away from the one before looks for something there, and is left alone.
+  void _follow() {
     final position = _position;
-    if (!mounted || position == null) return;
+    final before = _readBefore;
+    if (!mounted || position == null || before == null) return;
+    if (_fingers > 0 || position.isScrollingNotifier.value) return;
+    _readBefore = null;
+    if (!_isInSight(before)) return;
     position.jumpTo(math.min(math.max(0, _showing(position.pixels)), position.maxScrollExtent));
+  }
+
+  void _liftFinger() {
+    _fingers--;
+    _followAfterLayout();
   }
 
   /// Takes the size of the list and of its rows. The chapter that is read stays in sight if it was:
@@ -112,22 +129,28 @@ class _ChaptersPaneState extends State<ChaptersPane> {
     final numberWidth = math.max<double>(20, scaler.scale(_titleSize) * .68 * digits);
     return Listener(
       onPointerDown: (_) => _fingers++,
-      onPointerUp: (_) => _fingers--,
-      onPointerCancel: (_) => _fingers--,
+      onPointerUp: (_) => _liftFinger(),
+      onPointerCancel: (_) => _liftFinger(),
       child: LayoutBuilder(
         builder: (context, constraints) {
           _measure(constraints.maxHeight, rowHeight);
-          return ListView.builder(
-            controller: _scroll ??= ScrollController(initialScrollOffset: _start()),
-            padding: widget.padding,
-            itemExtent: rowHeight,
-            itemCount: widget.chapters.length,
-            itemBuilder: (context, index) => _ChapterRow(
-              number: index + 1,
-              numberWidth: numberWidth,
-              title: widget.chapters[index].title,
-              isCurrent: index == widget.current,
-              onTap: () => widget.onOpened(widget.chapters[index]),
+          return NotificationListener<ScrollEndNotification>(
+            onNotification: (_) {
+              _followAfterLayout();
+              return false;
+            },
+            child: ListView.builder(
+              controller: _scroll ??= ScrollController(initialScrollOffset: _start()),
+              padding: widget.padding,
+              itemExtent: rowHeight,
+              itemCount: widget.chapters.length,
+              itemBuilder: (context, index) => _ChapterRow(
+                number: index + 1,
+                numberWidth: numberWidth,
+                title: widget.chapters[index].title,
+                isCurrent: index == widget.current,
+                onTap: () => widget.onOpened(widget.chapters[index]),
+              ),
             ),
           );
         },

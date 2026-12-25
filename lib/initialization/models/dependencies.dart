@@ -7,6 +7,7 @@ import 'package:anyaudiobook/book_details/data/book_details_repository.dart';
 import 'package:anyaudiobook/initialization/widget/dependencies_scope.dart';
 import 'package:anyaudiobook/library/data/library_repository.dart';
 import 'package:anyaudiobook/listening/bloc/listening_bloc.dart';
+import 'package:anyaudiobook/saved_places/data/saved_places_repository.dart';
 import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
 import 'package:anyaudiobook/voice_download/bloc/voice_download_bloc.dart';
 import 'package:anyaudiobook/voices/data/sample_player.dart';
@@ -60,6 +61,9 @@ class Dependencies {
 
   /// Takes books out of the library.
   late final IBookDeletionRepository bookDeletionRepository;
+
+  /// The sentences marked to come back to.
+  late final ISavedPlacesRepository savedPlacesRepository;
 
   /// The open book and the voice that reads it, on whatever screen the user is.
   late final ListeningBloc listeningBloc;

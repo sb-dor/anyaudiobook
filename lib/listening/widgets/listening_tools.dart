@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/initialization/widget/dependencies_scope.dart';
 import 'package:anyaudiobook/listening/bloc/listening_bloc.dart';
@@ -5,6 +7,7 @@ import 'package:anyaudiobook/listening/models/sleep_timer.dart';
 import 'package:anyaudiobook/listening/widgets/player_icon.dart';
 import 'package:anyaudiobook/listening/widgets/sleep_timer_sheet.dart';
 import 'package:anyaudiobook/listening/widgets/voice_sheet.dart';
+import 'package:anyaudiobook/saved_places/bloc/saved_places_bloc.dart';
 import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
 import 'package:anyaudiobook/settings/models/app_settings.dart';
 import 'package:anyaudiobook/voices/models/voice.dart';
@@ -12,17 +15,36 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/ui.dart' show AppColorsContext;
 
-/// The speed, the sleep timer and the voice, in a row over the width it gets or in a column.
+/// Which of the tools stand together.
+enum ToolsShown {
+  all,
+
+  /// How the book is read: the speed, the sleep timer and the voice.
+  reading,
+
+  /// What is marked in it.
+  marks,
+}
+
+/// The least width of a tool.
+const double _leastTool = 48;
+
+/// The speed, the sleep timer, the voice and the saved place, in a row over the width it gets, in two
+/// rows where that is too narrow, or in a column.
 class ListeningTools extends StatelessWidget {
-  const ListeningTools({required this.direction, super.key});
+  const ListeningTools({required this.direction, this.shown = ToolsShown.all, super.key});
 
   final Axis direction;
+  final ToolsShown shown;
 
   @override
   Widget build(BuildContext context) {
-    const children = <Widget>[_SpeedTool(), _TimerTool(), _VoiceTool()];
+    final children = <Widget>[
+      if (shown != ToolsShown.marks) ...const <Widget>[_SpeedTool(), _TimerTool(), _VoiceTool()],
+      if (shown != ToolsShown.reading) const _PlaceTool(),
+    ];
     return switch (direction) {
-      Axis.vertical => const SizedBox(
+      Axis.vertical => SizedBox(
         width: 76,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -31,8 +53,19 @@ class ListeningTools extends StatelessWidget {
           children: children,
         ),
       ),
-      Axis.horizontal => Row(
-        children: <Widget>[for (final child in children) Expanded(child: child)],
+      Axis.horizontal => LayoutBuilder(
+        builder: (context, constraints) {
+          final fits = constraints.maxWidth >= children.length * _leastTool;
+          final first = fits ? children.length : (children.length + 1) ~/ 2;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              for (final row in [children.take(first), children.skip(first)])
+                if (row.isNotEmpty)
+                  Row(children: <Widget>[for (final child in row) Expanded(child: child)]),
+            ],
+          );
+        },
       ),
     };
   }
@@ -119,6 +152,64 @@ class _VoiceTool extends StatelessWidget {
           child: const PlayerIcon(PlayerIcons.voice, size: 22),
         );
       },
+    );
+  }
+}
+
+/// Marks the sentence that is read, or takes its mark away.
+class _PlaceTool extends StatefulWidget {
+  const _PlaceTool();
+
+  @override
+  State<_PlaceTool> createState() => _PlaceToolState();
+}
+
+class _PlaceToolState extends State<_PlaceTool> {
+  /// The sentence that was read when the finger went down: the voice may go on before it is lifted.
+  int? _touched;
+
+  /// Changes the mark of [sentence], unless that is being done: the button does not show it yet.
+  void _toggle(int sentence) {
+    final places = context.read<SavedPlacesBloc>();
+    if (places.state.data.changing.contains(sentence)) return;
+    places.add(SavedPlacesEvent.toggle(sentence));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final localization = Localization.of(context);
+    final listening = DependenciesScope.of(context).listeningBloc;
+    final places = context.read<SavedPlacesBloc>();
+    return BlocSelector<ListeningBloc, ListeningState, int?>(
+      bloc: listening,
+      // The book of another page may still be open for a moment.
+      selector: (state) => state.data.book?.id == places.bookId ? state.data.sentence : null,
+      builder: (context, sentence) => BlocSelector<SavedPlacesBloc, SavedPlacesState, bool?>(
+        selector: (state) => sentence == null ? null : state.data.isSaved(sentence),
+        builder: (context, isSaved) => Listener(
+          onPointerDown: (_) => _touched = sentence,
+          // After the tap, which comes with the same event: what is not a finger marks the present
+          // sentence.
+          onPointerUp: (_) => scheduleMicrotask(() => _touched = null),
+          onPointerCancel: (_) => _touched = null,
+          child: _Tool(
+            label: isSaved ?? false ? localization.savedPlaceSaved : localization.savedPlaceSave,
+            name: localization.savedPlaceLabel,
+            value: switch (isSaved) {
+              null => null,
+              true => localization.savedPlaceSaved,
+              false => localization.savedPlaceNotSaved,
+            },
+            onPressed: sentence == null || isSaved == null
+                ? null
+                : () => _toggle(_touched ?? sentence),
+            child: PlayerIcon(
+              isSaved ?? false ? PlayerIcons.placeSaved : PlayerIcons.place,
+              size: 22,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:anyaudiobook/initialization/widget/dependencies_scope.dart';
 import 'package:anyaudiobook/listening/bloc/listening_bloc.dart';
 import 'package:anyaudiobook/listening/widgets/listening_screen.dart';
+import 'package:anyaudiobook/saved_places/widgets/saved_places_config_widget.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -37,6 +38,14 @@ class _ListeningConfigWidgetState extends State<ListeningConfigWidget> {
     // The failure is one state of several: it is remembered until the next attempt.
     listenWhen: (_, state) => state is Listening$ErrorState || state is Listening$ProcessingState,
     listener: (_, state) => setState(() => _failed = state is Listening$ErrorState),
-    child: ListeningScreen(bloc: _bloc, bookId: widget.bookId, failed: _failed, onTryAgain: _open),
+    child: SavedPlacesConfigWidget(
+      bookId: widget.bookId,
+      child: ListeningScreen(
+        bloc: _bloc,
+        bookId: widget.bookId,
+        failed: _failed,
+        onTryAgain: _open,
+      ),
+    ),
   );
 }

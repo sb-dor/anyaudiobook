@@ -5,8 +5,8 @@ import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/listening/models/book_text_piece.dart';
 import 'package:anyaudiobook/listening/models/listening_book.dart';
 import 'package:anyaudiobook/listening/widgets/book_text_row.dart';
+import 'package:anyaudiobook/listening/widgets/text_direction_of.dart';
 import 'package:flutter/rendering.dart';
-import 'package:intl/intl.dart' show Bidi;
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/ui.dart' show AppColorsContext, UiButton;
 
@@ -126,7 +126,7 @@ class _BookTextViewState extends State<BookTextView> {
       _anchor = _rowOf(widget.sentence);
       _arrange();
     } else if (widget.book.language != oldWidget.book.language) {
-      _direction = _directionOf(widget.book);
+      _direction = textDirectionOf(widget.book);
       _arrange();
     }
     if (widget.textSize != oldWidget.textSize || widget.padding != oldWidget.padding) _arrange();
@@ -155,16 +155,7 @@ class _BookTextViewState extends State<BookTextView> {
 
   void _readBook() {
     _rows = BookTextPiece.of(widget.book);
-    _direction = _directionOf(widget.book);
-  }
-
-  static TextDirection _directionOf(ListeningBook book) {
-    final rightToLeft = book.language == 'na'
-        ? Bidi.detectRtlDirectionality(
-            book.sentences.take(20).map((sentence) => sentence.text).join(' '),
-          )
-        : Bidi.isRtlLanguage(book.language);
-    return rightToLeft ? TextDirection.rtl : TextDirection.ltr;
+    _direction = textDirectionOf(widget.book);
   }
 
   /// The row that holds [sentence].
