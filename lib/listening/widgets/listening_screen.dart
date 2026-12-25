@@ -5,6 +5,7 @@ import 'package:anyaudiobook/listening/bloc/listening_bloc.dart';
 import 'package:anyaudiobook/listening/models/listening_book.dart';
 import 'package:anyaudiobook/listening/widgets/book_text_view.dart';
 import 'package:anyaudiobook/listening/widgets/chapters_pane.dart';
+import 'package:anyaudiobook/listening/widgets/listening_keys.dart';
 import 'package:anyaudiobook/listening/widgets/listening_layout_view.dart';
 import 'package:anyaudiobook/listening/widgets/notes_pane.dart';
 import 'package:anyaudiobook/listening/widgets/reading_look_sheet.dart';
@@ -55,45 +56,48 @@ class _ListeningScreenState extends State<ListeningScreen> {
   Widget build(BuildContext context) {
     final bloc = widget.bloc;
     return Scaffold(
-      body: BlocSelector<ListeningBloc, ListeningState, ({ListeningBook? book, bool hasVoices})>(
+      body: ListeningKeys(
         bloc: bloc,
-        selector: (state) => (book: _bookOf(state), hasVoices: state.data.hasVoices),
-        builder: (context, now) {
-          final book = now.book;
-          return ListeningLayoutView(
-            back: UiButton.icon(
-              icon: Icons.arrow_back,
-              label: Localization.of(context).backButton,
-              onPressed: () => AppNavigator.pop(context),
-            ),
-            title: _Title(bloc: bloc, book: book),
-            look: const _LookButton(),
-            text: (padding) => switch (book) {
-              null when widget.failed => _NotOpened(onTryAgain: widget.onTryAgain),
-              null => const SizedBox.shrink(),
-              _ when book.sentences.isEmpty => const SizedBox.shrink(),
-              _ => _Text(
-                key: _textKey,
-                bloc: bloc,
-                controller: _text,
-                book: book,
-                padding: padding,
+        child: BlocSelector<ListeningBloc, ListeningState, ({ListeningBook? book, bool hasVoices})>(
+          bloc: bloc,
+          selector: (state) => (book: _bookOf(state), hasVoices: state.data.hasVoices),
+          builder: (context, now) {
+            final book = now.book;
+            return ListeningLayoutView(
+              back: UiButton.icon(
+                icon: Icons.arrow_back,
+                label: Localization.of(context).backButton,
+                onPressed: () => AppNavigator.pop(context),
               ),
-            },
-            message: _VoiceFailure(bloc: bloc),
-            chapters: (padding) => switch (book) {
-              null => const SizedBox.shrink(),
-              _ => _Chapters(bloc: bloc, book: book, text: _text, padding: padding),
-            },
-            notes: (padding) => switch (book) {
-              null => const SizedBox.shrink(),
-              _ => NotesPane(padding: padding),
-            },
-            download: now.hasVoices ? null : const VoiceDownloadStatus(),
-            pane: _pane,
-            onPaneChanged: (pane) => setState(() => _pane = pane),
-          );
-        },
+              title: _Title(bloc: bloc, book: book),
+              look: const _LookButton(),
+              text: (padding) => switch (book) {
+                null when widget.failed => _NotOpened(onTryAgain: widget.onTryAgain),
+                null => const SizedBox.shrink(),
+                _ when book.sentences.isEmpty => const SizedBox.shrink(),
+                _ => _Text(
+                  key: _textKey,
+                  bloc: bloc,
+                  controller: _text,
+                  book: book,
+                  padding: padding,
+                ),
+              },
+              message: _VoiceFailure(bloc: bloc),
+              chapters: (padding) => switch (book) {
+                null => const SizedBox.shrink(),
+                _ => _Chapters(bloc: bloc, book: book, text: _text, padding: padding),
+              },
+              notes: (padding) => switch (book) {
+                null => const SizedBox.shrink(),
+                _ => NotesPane(padding: padding),
+              },
+              download: now.hasVoices ? null : const VoiceDownloadStatus(),
+              pane: _pane,
+              onPaneChanged: (pane) => setState(() => _pane = pane),
+            );
+          },
+        ),
       ),
     );
   }
