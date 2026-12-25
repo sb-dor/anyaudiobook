@@ -1193,11 +1193,11 @@ abstract class GeneratedLocalization {
   /// **'Not saved'**
   String get savedPlaceNotSaved;
 
-  /// No description provided for @savedPlaceChapter.
+  /// No description provided for @chapterNumber.
   ///
   /// In en, this message translates to:
   /// **'Chapter {number}'**
-  String savedPlaceChapter(int number);
+  String chapterNumber(int number);
 
   /// No description provided for @savedPlacesEmpty.
   ///

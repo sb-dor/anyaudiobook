@@ -589,7 +589,7 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
   String get savedPlaceNotSaved => 'Не сохранено';
 
   @override
-  String savedPlaceChapter(int number) {
+  String chapterNumber(int number) {
     return 'Глава $number';
   }
 

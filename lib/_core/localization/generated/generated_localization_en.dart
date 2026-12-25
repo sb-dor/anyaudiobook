@@ -594,7 +594,7 @@ class GeneratedLocalizationEn extends GeneratedLocalization {
   String get savedPlaceNotSaved => 'Not saved';
 
   @override
-  String savedPlaceChapter(int number) {
+  String chapterNumber(int number) {
     return 'Chapter $number';
   }
 

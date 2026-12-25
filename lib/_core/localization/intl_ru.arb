@@ -184,7 +184,7 @@
   "savedPlaceSaved": "Сохранено",
   "savedPlaceLabel": "Сохранить место",
   "savedPlaceNotSaved": "Не сохранено",
-  "savedPlaceChapter": "Глава {number}",
+  "chapterNumber": "Глава {number}",
   "savedPlacesEmpty": "Сохранённых мест пока нет. Нажмите «Сохранить» во время чтения, чтобы потом вернуться к этому предложению.",
   "savedPlaceNotChanged": "Сохранённые места не изменились: что-то пошло не так. Попробуйте ещё раз.",
   "note": "Заметка",

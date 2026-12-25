@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/_core/widget/discard_question.dart';
+import 'package:anyaudiobook/_core/widget/not_read.dart';
 import 'package:anyaudiobook/initialization/widget/dependencies_scope.dart';
 import 'package:anyaudiobook/listening/bloc/listening_bloc.dart';
 import 'package:anyaudiobook/listening/widgets/text_direction_of.dart';
@@ -157,7 +158,10 @@ class _NoteEditingSheetState extends State<NoteEditingSheet> with RestorationMix
                     _ => null,
                   },
                 ),
-                null when data.error != null => const _NotRead(),
+                null when data.error != null => NotRead(
+                  onTryAgain: () =>
+                      context.read<NoteEditingBloc>().add(const NoteEditingEvent.load()),
+                ),
                 // The words come within a frame or two: nothing to wait for on screen.
                 null => const SizedBox(width: double.infinity),
               },
@@ -309,7 +313,7 @@ class _Note extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         // A long sentence must not push the field out of sight.
-        NoteQuote(quote, direction: directionOfWords(quote), maxLines: 4),
+        NoteQuote(quote, maxLines: 4),
         const SizedBox(height: 16),
         // One thing for a screen reader: a field with its name.
         MergeSemantics(
@@ -425,31 +429,4 @@ class _Failure extends StatelessWidget {
       style: TextStyle(fontSize: 14, height: 1.4, color: Theme.of(context).colorScheme.error),
     ),
   );
-}
-
-/// The sentence could not be read.
-class _NotRead extends StatelessWidget {
-  const _NotRead();
-
-  @override
-  Widget build(BuildContext context) {
-    final localization = Localization.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 12,
-      children: <Widget>[
-        Semantics(
-          liveRegion: true,
-          child: Text(
-            localization.somethingWentWrong,
-            style: TextStyle(fontSize: 15, height: 1.45, color: context.colors.muted),
-          ),
-        ),
-        UiButton.secondary(
-          label: localization.tryAgainButton,
-          onPressed: () => context.read<NoteEditingBloc>().add(const NoteEditingEvent.load()),
-        ),
-      ],
-    );
-  }
 }
