@@ -182,13 +182,17 @@ them:
 
 | Device | System | Result |
 |---|---|---|
-| A Mac with an M3 Pro | macOS 26 | Passed, about 11 s |
-| iPhone 17e, **simulator** | iOS 27.3 | Passed, 14 s |
-| `anyaudiobook_phone_16k`, **emulator** with memory pages of 16 KB | Android 17 | Passed, 1 min 58 s |
+| A Mac with an M3 Pro | macOS 26 | Passed, about 25 s |
+| iPhone 17e, **simulator** | iOS 27.3 | Passed, 26 s |
+| `anyaudiobook_phone_16k`, **emulator** with memory pages of 16 KB | Android 17 | Passed, 6 min 41 s |
 
-The complete log of each run, the system's lines too, was searched for the book's title, its sentences, the
+On each, the voice chosen at the first launch read the book, also after the app was opened again. The button
+went to the next paragraph, and the voice went on by itself after a note. The book opened again at the sentence
+where it was left, which was neither that of the jump nor that of the note.
+
+The complete log of each device, the system's lines too, was searched for the book's title, its sentences, the
 text of the note and the name of the file. Nothing was found on macOS and Android. On iOS there was only the
-title, in 60 lines of the system's media code (see "Privacy"), and in none that the app writes.
+title, in 62 lines of the system's media code (see "Privacy"), and in none that the app writes.
 
 Still open, for a real phone. The results belong here, each with the device, the system and the date:
 
@@ -222,5 +226,7 @@ flutter test integration_test/first_book_test.dart -d macos --no-uninstall \
   is done**, with the books and voices that were in it.
 - The test keeps its files in a temporary folder of its own and its settings in memory, so the library of an
   app in use is not touched. It plays without sound.
+- The display of a Mac must not go off during the test: no frame is drawn then, and the test stands still and
+  fails. `caffeinate -d` in front of the command keeps it on.
 - It fetches the voices with a plain download, as the system's download service writes only to the app's real
   folder. The download in the background is therefore not covered. The file picker is replaced too.
