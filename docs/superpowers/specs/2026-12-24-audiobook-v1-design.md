@@ -185,7 +185,8 @@ What can go wrong, each with its own screen in the style of screen 11 and "Choos
 - **Time.** "4 min" and "51 min left" are for the chapter, at the current speed, estimated from
   letters and corrected with the lengths actually heard.
 - **Place.** Saved at every new sentence. Opening a book shows it paused at that sentence. "Save
-  place" adds or removes a mark on the current sentence; marks are listed under Saved places.
+  place" adds or removes a mark on the current sentence; marks are listed under Saved places, or
+  under the notes where a pane or a column shows those.
 - **End.** The last sentence finishes, the book is "Finished", and Play starts it from the top.
 - **Outside the app.** Keeps playing with the screen off. Lock screen and headphones: play, pause,
   next and previous sentence. A call pauses and resumes after; unplugged headphones pause.
@@ -279,6 +280,9 @@ events are added in this version. **(call)**
 - New small states the screens do not show: the ring while a sentence is prepared, "Book details",
   reading progress with Cancel, the other four problem
   screens, "Off" in the timer, "Back to the voice", book deletion.
+- Contents, with Chapters and Saved places, is a sheet over the player, not a page of its own.
+- Where a pane or a column shows the notes, all saved places of the book stand under them, each with
+  its chapter, below the title "Saved places in this book".
 
 ## Proof that it works
 
