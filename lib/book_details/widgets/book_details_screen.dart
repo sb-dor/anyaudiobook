@@ -1,8 +1,8 @@
-import 'package:anyaudiobook/_core/layout/fold_side.dart';
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/_core/navigation/app_navigator.dart';
 import 'package:anyaudiobook/_core/navigation/app_pages.dart';
 import 'package:anyaudiobook/_core/widget/book_fields.dart';
+import 'package:anyaudiobook/_core/widget/discard_question.dart';
 import 'package:anyaudiobook/_core/widget/page_frame.dart';
 import 'package:anyaudiobook/book_adding/models/book_draft.dart';
 import 'package:anyaudiobook/book_details/bloc/book_details_bloc.dart';
@@ -80,25 +80,12 @@ class _BookState extends State<_Book> {
 
   Future<void> _askToDiscard() async {
     final localization = Localization.of(context);
-    final discard = await showDialog<bool>(
-      context: context,
-      anchorPoint: foldAnchorOf(context),
-      builder: (context) => AlertDialog(
-        title: Text(localization.discardTitle),
-        scrollable: true,
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(localization.discardKeep),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(localization.discardButton),
-          ),
-        ],
-      ),
+    final discard = await askToDiscard(
+      context,
+      title: localization.discardTitle,
+      keep: localization.discardKeep,
     );
-    if ((discard ?? false) && mounted) _leave(context);
+    if (discard && mounted) _leave(context);
   }
 
   void _save() {

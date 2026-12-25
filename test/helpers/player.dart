@@ -178,6 +178,7 @@ void expectPaneWhole(WidgetTester tester, {required bool ru, String? reason}) {
               'Следующий абзац',
               'Таймер',
               'Голос',
+              'Заметка',
               'Сохранить место',
             ]
           : const [
@@ -188,6 +189,7 @@ void expectPaneWhole(WidgetTester tester, {required bool ru, String? reason}) {
               'Next paragraph',
               'Timer',
               'Voice',
+              'Note',
               'Save place',
             ]) {
     expectInView(tester, find.bySemanticsLabel(label));

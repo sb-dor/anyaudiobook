@@ -602,6 +602,45 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
       'Сохранённые места не изменились: что-то пошло не так. Попробуйте ещё раз.';
 
   @override
+  String get note => 'Заметка';
+
+  @override
+  String get noteNew => 'Новая заметка';
+
+  @override
+  String get noteEdit => 'Изменить заметку';
+
+  @override
+  String get noteText => 'Ваша заметка';
+
+  @override
+  String noteVoiceWaits(String voice) {
+    return '$voice ждёт, пока вы пишете.';
+  }
+
+  @override
+  String noteTooLong(int count, int limit) {
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+    final intl.NumberFormat limitNumberFormat = intl.NumberFormat.decimalPattern(localeName);
+    final String limitString = limitNumberFormat.format(limit);
+
+    return 'Слишком длинно: $countString из $limitString знаков.';
+  }
+
+  @override
+  String get noteSave => 'Сохранить заметку';
+
+  @override
+  String get noteNotSaved => 'Заметка не сохранена: что-то пошло не так. Попробуйте ещё раз.';
+
+  @override
+  String get noteDiscardQuestion => 'Не сохранять написанное?';
+
+  @override
+  String get noteKeepWriting => 'Писать дальше';
+
+  @override
   String get sleepTitle => 'Остановить чтение';
 
   @override

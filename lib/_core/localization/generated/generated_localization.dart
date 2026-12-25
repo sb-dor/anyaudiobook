@@ -1211,6 +1211,66 @@ abstract class GeneratedLocalization {
   /// **'Your saved places were not changed: something went wrong. Try again.'**
   String get savedPlaceNotChanged;
 
+  /// No description provided for @note.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get note;
+
+  /// No description provided for @noteNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New note'**
+  String get noteNew;
+
+  /// No description provided for @noteEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit note'**
+  String get noteEdit;
+
+  /// No description provided for @noteText.
+  ///
+  /// In en, this message translates to:
+  /// **'Your note'**
+  String get noteText;
+
+  /// No description provided for @noteVoiceWaits.
+  ///
+  /// In en, this message translates to:
+  /// **'{voice} waits while you write.'**
+  String noteVoiceWaits(String voice);
+
+  /// No description provided for @noteTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Too long: {count} of {limit} characters.'**
+  String noteTooLong(int count, int limit);
+
+  /// No description provided for @noteSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save note'**
+  String get noteSave;
+
+  /// No description provided for @noteNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The note was not saved: something went wrong. Try again.'**
+  String get noteNotSaved;
+
+  /// No description provided for @noteDiscardQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard what you wrote?'**
+  String get noteDiscardQuestion;
+
+  /// No description provided for @noteKeepWriting.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep writing'**
+  String get noteKeepWriting;
+
   /// No description provided for @sleepTitle.
   ///
   /// In en, this message translates to:

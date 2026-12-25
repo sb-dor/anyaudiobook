@@ -607,6 +607,45 @@ class GeneratedLocalizationEn extends GeneratedLocalization {
       'Your saved places were not changed: something went wrong. Try again.';
 
   @override
+  String get note => 'Note';
+
+  @override
+  String get noteNew => 'New note';
+
+  @override
+  String get noteEdit => 'Edit note';
+
+  @override
+  String get noteText => 'Your note';
+
+  @override
+  String noteVoiceWaits(String voice) {
+    return '$voice waits while you write.';
+  }
+
+  @override
+  String noteTooLong(int count, int limit) {
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+    final intl.NumberFormat limitNumberFormat = intl.NumberFormat.decimalPattern(localeName);
+    final String limitString = limitNumberFormat.format(limit);
+
+    return 'Too long: $countString of $limitString characters.';
+  }
+
+  @override
+  String get noteSave => 'Save note';
+
+  @override
+  String get noteNotSaved => 'The note was not saved: something went wrong. Try again.';
+
+  @override
+  String get noteDiscardQuestion => 'Discard what you wrote?';
+
+  @override
+  String get noteKeepWriting => 'Keep writing';
+
+  @override
   String get sleepTitle => 'Stop reading after';
 
   @override

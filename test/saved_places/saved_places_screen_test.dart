@@ -257,17 +257,25 @@ void main() {
     });
   });
 
-  testWidgets('there is room for a fifth tool in the row of the smallest phone', (tester) async {
+  testWidgets('five tools have room in the row of the smallest phone', (tester) async {
     for (final locale in languages) {
       final ru = locale.languageCode == 'ru';
       setLargeText(tester, const Size(360, 640), locale);
       await player.open(tester, const Size(360, 640));
-      final row = tester.getSize(find.byType(ListeningTools)).width;
-      expect(row / 5, greaterThanOrEqualTo(60));
-      final label = find.text(ru ? 'Сохранить' : 'Save place');
-      final words = tester.getSize(label).width;
-      // Shrunk to a fifth of the row, the word is no smaller than on a phone without large text.
-      expect(18 * (row / 5 - 4) / words, greaterThanOrEqualTo(11.5), reason: '$locale');
+      final tools = find.byType(ListeningTools);
+      final centers = <double>[];
+      for (final word
+          in ru
+              ? const ['Скорость', 'Таймер', 'Нора', 'Заметка', 'Сохранить']
+              : const ['Speed', 'Timer', 'Nora', 'Note', 'Save place']) {
+        final label = find.descendant(of: tools, matching: find.text(word));
+        expectInView(tester, label);
+        centers.add(tester.getCenter(label).dy);
+        // Shrunk to its part of the row, a word is no smaller than on a phone without large text.
+        expect(tester.getRect(label).height, greaterThanOrEqualTo(11.5), reason: '$locale $word');
+      }
+      // In one row; a word that is shrunk stands a little higher.
+      expect(centers, everyElement(closeTo(centers.first, 4)), reason: '$locale');
       await tester.pumpWidget(const SizedBox());
     }
   });
