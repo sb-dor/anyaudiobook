@@ -43,6 +43,10 @@ const String _voicesAddress = String.fromEnvironment('VOICE_BASE_URL');
 /// The voice that is chosen: not the one a new install starts with.
 const int _voice = 3;
 
+/// The limit of a wait for sentences to be made and read: an emulator can take half a minute to make
+/// one.
+const Duration _timeToRead = Duration(minutes: 3);
+
 const String _title = 'Quillhaven Ferry';
 
 const List<String> _firstParagraph = <String>[
@@ -130,7 +134,7 @@ void main() {
     final heard = app.hearing();
     await app.tap(find.text(words.bookStartListening));
     // When the fourth sentence begins, three were read to their ends.
-    await app.until(() => heard.length > 3, 'three sentences', within: const Duration(minutes: 3));
+    await app.until(() => heard.length > 3, 'three sentences', within: _timeToRead);
     expect(heard, _sentences.take(heard.length));
     expect(app.voicesAskedFor, <int>{_voice});
     await app.until(() => app.marked() == heard.last, 'the mark at the sentence that is read');
@@ -143,7 +147,11 @@ void main() {
         matching: find.bySemanticsLabel(words.listeningNextParagraph),
       ),
     );
-    await app.until(() => heard.contains(_secondParagraph.first), 'the next paragraph');
+    await app.until(
+      () => heard.contains(_secondParagraph.first),
+      'the next paragraph',
+      within: _timeToRead,
+    );
     // Until the jump took effect the sentence before it may have ended. The end of the paragraph is
     // three sentences away: heard, it was the voice that came here by itself.
     expect(heard, isNot(contains(_firstParagraph.last)), reason: 'the button jumps');
@@ -180,7 +188,11 @@ void main() {
     await app.until(() => sheet.evaluate().isEmpty, 'the end of the sheet');
     // The voice goes on by itself, and away from the sentence of the jump and of the note: only a
     // place that is saved while it reads is the one where it is left.
-    await app.until(() => heard.contains(_secondParagraph[1]), 'the sentence after the note');
+    await app.until(
+      () => heard.contains(_secondParagraph[1]),
+      'the sentence after the note',
+      within: _timeToRead,
+    );
     await app.tap(app.playButton(words.listeningPause));
     await app.until(() => app.shows(app.playButton(words.listeningPlay)), 'the pause');
     expect(app.status, NarrationStatus.paused);
@@ -207,12 +219,12 @@ void main() {
     await app.until(
       () => heardAgain.length > 1,
       'the second sentence in the book opened again',
-      within: const Duration(minutes: 2),
+      within: _timeToRead,
     );
     expect(heardAgain, _sentences.skip(_sentences.indexOf(left!)).take(heardAgain.length));
     expect(app.voicesAskedFor, <int>{_voice});
     await app.until(() => app.marked() == heardAgain.last, 'the mark in the book opened again');
-  }, timeout: const Timeout(Duration(minutes: 12)));
+  }, timeout: const Timeout(Duration(minutes: 20)));
 }
 
 /// Gives the app a new folder for all it keeps, and settings of its own, until the test ends.
