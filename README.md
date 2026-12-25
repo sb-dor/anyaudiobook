@@ -53,5 +53,6 @@ make help       # everything else
   - [Book reading](docs/book-reading.md): from a file to sentences.
   - [The voice test](docs/voice-test.md): what was measured, and the traps found.
   - [The design](docs/superpowers/specs/2026-12-24-audiobook-v1-design.md): what the first version should do.
+  - [How the project is run](docs/project-process.md): the boards in Notion and the path of a task (in Russian).
 - [AGENTS.md](AGENTS.md): the rules for the code, one file for each topic.
 - [CHANGELOG.md](CHANGELOG.md): what changed for the people who use the app.

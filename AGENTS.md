@@ -29,3 +29,4 @@ How the app itself works. Read the one that fits before changing that part, and 
 | Book files: what each format gives, limits, what the listener sees when a file cannot be read | `docs/book-reading.md` |
 | Speed of the voices, traps of the engine and the audio player, all measured | `docs/voice-test.md` |
 | What the first version should do, and why | `docs/superpowers/specs/2026-12-24-audiobook-v1-design.md` |
+| How the project is run: the Notion boards, sprints, the path of a task, releases (in Russian). Change it when the setup in Notion changes | `docs/project-process.md` |
