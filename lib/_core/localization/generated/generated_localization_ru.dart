@@ -545,6 +545,11 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
   String get listeningBackToVoice => 'Вернуться к голосу';
 
   @override
+  String listeningCurrentSentence(String sentence) {
+    return '$sentence (текущее предложение)';
+  }
+
+  @override
   String get listeningFailed =>
       'Несколько предложений подряд не удалось прочитать, поэтому голос остановился. Нажмите «Слушать», чтобы попробовать ещё раз.';
 
@@ -678,7 +683,7 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
 
   @override
   String voicesArrived(int done, int total) {
-    return '$done из $total МБ';
+    return '$done из $total МБ';
   }
 
   @override
@@ -709,17 +714,17 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
 
   @override
   String voicesNoSpacePhone(int size) {
-    return 'Для голосов нужно $size МБ. Освободите место на этом телефоне и попробуйте ещё раз. Всё, что уже загружено, сохранится.';
+    return 'Для голосов нужно $size МБ. Освободите место на этом телефоне и попробуйте ещё раз. Всё, что уже загружено, сохранится.';
   }
 
   @override
   String voicesNoSpaceTablet(int size) {
-    return 'Для голосов нужно $size МБ. Освободите место на этом планшете и попробуйте ещё раз. Всё, что уже загружено, сохранится.';
+    return 'Для голосов нужно $size МБ. Освободите место на этом планшете и попробуйте ещё раз. Всё, что уже загружено, сохранится.';
   }
 
   @override
   String voicesNoSpaceMac(int size) {
-    return 'Для голосов нужно $size МБ. Освободите место на этом Mac и попробуйте ещё раз. Всё, что уже загружено, сохранится.';
+    return 'Для голосов нужно $size МБ. Освободите место на этом Mac и попробуйте ещё раз. Всё, что уже загружено, сохранится.';
   }
 
   @override
@@ -802,7 +807,7 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
 
   @override
   String voicesDownload(int size) {
-    return 'Скачать голоса, $size МБ';
+    return 'Скачать голоса, $size МБ';
   }
 
   @override
@@ -824,17 +829,17 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
 
   @override
   String voicesUse(int size) {
-    return 'Голоса занимают $size МБ';
+    return 'Голоса занимают $size МБ';
   }
 
   @override
   String voicesDownloading(int done, int total) {
-    return 'Загружается: $done из $total МБ';
+    return 'Загружается: $done из $total МБ';
   }
 
   @override
   String voicesPaused(int done, int total) {
-    return 'Пауза: $done из $total МБ';
+    return 'Пауза: $done из $total МБ';
   }
 
   @override
@@ -848,7 +853,7 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
 
   @override
   String voicesRemoveText(int size) {
-    return 'Книги и заметки останутся. Чтобы снова слушать, голоса нужно будет скачать ещё раз, $size МБ.';
+    return 'Книги и заметки останутся. Чтобы снова слушать, голоса нужно будет скачать ещё раз, $size МБ.';
   }
 
   @override

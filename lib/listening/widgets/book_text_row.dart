@@ -1,3 +1,4 @@
+import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/listening/models/book_text_piece.dart';
 import 'package:anyaudiobook/listening/widgets/sentence_marks.dart';
 import 'package:flutter/foundation.dart' show setEquals;
@@ -153,6 +154,10 @@ class BookTextRowState extends State<BookTextRow> {
           for (final (at, sentence) in sentences.indexed)
             TextSpan(
               text: '${sentence.text}$joint',
+              // Found by a screen reader when it comes here; that the voice goes on is not told.
+              semanticsLabel: first + at == _own.spoken
+                  ? Localization.of(context).listeningCurrentSentence(sentence.text)
+                  : null,
               recognizer: _taps[at],
               style: switch (first + at) {
                 final it when it == _own.spoken => TextStyle(color: colors.spokenInk),

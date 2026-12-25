@@ -550,6 +550,11 @@ class GeneratedLocalizationEn extends GeneratedLocalization {
   String get listeningBackToVoice => 'Back to the voice';
 
   @override
+  String listeningCurrentSentence(String sentence) {
+    return '$sentence (current sentence)';
+  }
+
+  @override
   String get listeningFailed =>
       'Several sentences in a row could not be read aloud, so the voice has paused. Press Play to try again.';
 
@@ -678,7 +683,7 @@ class GeneratedLocalizationEn extends GeneratedLocalization {
 
   @override
   String voicesArrived(int done, int total) {
-    return '$done of $total MB';
+    return '$done of $total MB';
   }
 
   @override
@@ -707,17 +712,17 @@ class GeneratedLocalizationEn extends GeneratedLocalization {
 
   @override
   String voicesNoSpacePhone(int size) {
-    return 'The voices need $size MB. Free up some space on this phone, then try again. What has already arrived is kept.';
+    return 'The voices need $size MB. Free up some space on this phone, then try again. What has already arrived is kept.';
   }
 
   @override
   String voicesNoSpaceTablet(int size) {
-    return 'The voices need $size MB. Free up some space on this tablet, then try again. What has already arrived is kept.';
+    return 'The voices need $size MB. Free up some space on this tablet, then try again. What has already arrived is kept.';
   }
 
   @override
   String voicesNoSpaceMac(int size) {
-    return 'The voices need $size MB. Free up some space on this Mac, then try again. What has already arrived is kept.';
+    return 'The voices need $size MB. Free up some space on this Mac, then try again. What has already arrived is kept.';
   }
 
   @override
@@ -800,7 +805,7 @@ class GeneratedLocalizationEn extends GeneratedLocalization {
 
   @override
   String voicesDownload(int size) {
-    return 'Download voices, $size MB';
+    return 'Download voices, $size MB';
   }
 
   @override
@@ -821,17 +826,17 @@ class GeneratedLocalizationEn extends GeneratedLocalization {
 
   @override
   String voicesUse(int size) {
-    return 'Voices use $size MB';
+    return 'Voices use $size MB';
   }
 
   @override
   String voicesDownloading(int done, int total) {
-    return 'Downloading: $done of $total MB';
+    return 'Downloading: $done of $total MB';
   }
 
   @override
   String voicesPaused(int done, int total) {
-    return 'Paused: $done of $total MB';
+    return 'Paused: $done of $total MB';
   }
 
   @override
@@ -845,7 +850,7 @@ class GeneratedLocalizationEn extends GeneratedLocalization {
 
   @override
   String voicesRemoveText(int size) {
-    return 'Your books and notes stay. To listen again, you will need to download the voices again, $size MB.';
+    return 'Your books and notes stay. To listen again, you will need to download the voices again, $size MB.';
   }
 
   @override

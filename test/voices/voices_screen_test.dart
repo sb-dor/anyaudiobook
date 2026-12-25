@@ -72,7 +72,7 @@ void main() {
 
   testWidgets('Remove asks first, and leaves the books and the sample that plays', (tester) async {
     await open(tester);
-    expect(find.text('Voices use 145 MB'), findsOneWidget);
+    expect(find.text('Voices use 145\u00a0MB'), findsOneWidget);
     await tap(tester, find.byTooltip('Hear June'));
 
     await tap(tester, find.text('Remove'));
@@ -81,14 +81,14 @@ void main() {
     expect(voices.calls, isEmpty);
     await tap(tester, find.text('Cancel'));
     expect(voices.calls, isEmpty);
-    expect(find.text('Voices use 145 MB'), findsOneWidget);
+    expect(find.text('Voices use 145\u00a0MB'), findsOneWidget);
 
     await tap(tester, find.text('Remove'));
     await tap(tester, find.text('Remove').last);
     await settleDownload(tester);
     expect(voices.calls, ['remove']);
-    expect(find.text('Voices use 145 MB'), findsNothing);
-    expect(find.text('Download voices, 145 MB'), findsOneWidget);
+    expect(find.text('Voices use 145\u00a0MB'), findsNothing);
+    expect(find.text('Download voices, 145\u00a0MB'), findsOneWidget);
     // The samples belong to the app, not to what was removed.
     expect(samples.playing, isTrue);
 
@@ -107,7 +107,7 @@ void main() {
       find.text('The voices were not removed: something went wrong. Try again.'),
       findsOneWidget,
     );
-    expect(find.text('Voices use 145 MB'), findsOneWidget);
+    expect(find.text('Voices use 145\u00a0MB'), findsOneWidget);
   });
 
   testWidgets('the terms can be read here also when the voices are there', (tester) async {
@@ -144,19 +144,19 @@ void main() {
     expect(find.textContaining('Their terms of use'), findsNothing);
     expect(find.text('Remove'), findsNothing);
 
-    await tap(tester, find.text('Download voices, 145 MB'));
+    await tap(tester, find.text('Download voices, 145\u00a0MB'));
     expect(voices.calls, ['download']);
     expect(find.byType(VoiceDownloadScreen), findsOneWidget);
 
     voices.finish();
     await settleDownload(tester);
     expect(find.byType(VoicesScreen), findsOneWidget);
-    expect(find.text('Voices use 145 MB'), findsOneWidget);
+    expect(find.text('Voices use 145\u00a0MB'), findsOneWidget);
   });
 
   for (final (paused, text) in const [
-    (false, 'Downloading: 58 of 145 MB'),
-    (true, 'Paused: 58 of 145 MB'),
+    (false, 'Downloading: 58 of 145\u00a0MB'),
+    (true, 'Paused: 58 of 145\u00a0MB'),
   ]) {
     testWidgets('a download is told and leads to its screen, ${paused ? 'paused' : 'running'}', (
       tester,
@@ -166,7 +166,7 @@ void main() {
         ..left = UnfinishedDownload(done: 58000000, paused: paused);
       await open(tester);
       expect(find.text(text), findsOneWidget);
-      expect(find.text('Download voices, 145 MB'), findsNothing);
+      expect(find.text('Download voices, 145\u00a0MB'), findsNothing);
 
       final calls = List.of(voices.calls);
       await tap(tester, find.text('Show download'));
@@ -199,7 +199,7 @@ void main() {
     await tap(tester, find.text('Voices').last);
     expect(find.byTooltip('Hear June'), findsOneWidget);
     await tap(tester, find.byTooltip('Hear June'));
-    await tap(tester, find.text('Download voices, 145 MB'));
+    await tap(tester, find.text('Download voices, 145\u00a0MB'));
     expect(samples.playing, isFalse);
   });
 
@@ -208,7 +208,11 @@ void main() {
   ) async {
     await open(tester, size: const Size(951, 669));
     const half = 951 / 2;
-    for (final text in ['Hello, I’m Nora. Shall we open a book?', 'Voices use 145 MB', 'Remove']) {
+    for (final text in [
+      'Hello, I’m Nora. Shall we open a book?',
+      'Voices use 145\u00a0MB',
+      'Remove',
+    ]) {
       expect(tester.getRect(find.text(text)).right, lessThan(half), reason: text);
     }
     for (final name in ['Nora', 'June', 'Leo']) {
@@ -259,14 +263,14 @@ void main() {
 
           await reach('Русский');
           await reach(russian ? 'Лео' : 'Leo');
-          await reach(russian ? 'Голоса занимают 145 МБ' : 'Voices use 145 MB');
+          await reach(russian ? 'Голоса занимают 145\u00a0МБ' : 'Voices use 145\u00a0MB');
           await reach(russian ? 'Удалить' : 'Remove');
 
           await tap(tester, find.text(russian ? 'Удалить' : 'Remove'));
           expect(tester.takeException(), isNull);
           await tap(tester, find.text(russian ? 'Удалить' : 'Remove').last);
           await settleDownload(tester);
-          await reach(russian ? 'Скачать голоса, 145 МБ' : 'Download voices, 145 MB');
+          await reach(russian ? 'Скачать голоса, 145\u00a0МБ' : 'Download voices, 145\u00a0MB');
         });
       }
     }

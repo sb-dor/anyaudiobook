@@ -425,7 +425,7 @@ void main() {
         expect(find.bySemanticsLabel('Play'), findsNothing);
         expect(find.text('Speed'), findsNothing);
 
-        final download = find.text('Download voices, 145 MB');
+        final download = find.text('Download voices, 145\u00a0MB');
         await tester.ensureVisible(download);
         await tester.tap(download);
         await settle(tester);
@@ -493,7 +493,7 @@ void main() {
         voices.directory = null;
         listening.books[1] = listeningBook(1, chapters: 60, place: 100);
         await open(tester);
-        await tester.tap(find.text('Download voices, 145 MB'));
+        await tester.tap(find.text('Download voices, 145\u00a0MB'));
         await settle(tester);
         await tester.binding.handlePopRoute();
         await settle(tester);

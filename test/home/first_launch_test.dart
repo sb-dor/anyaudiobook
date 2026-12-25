@@ -58,7 +58,7 @@ void main() {
     expect(find.text('Who should read to you?'), findsOneWidget);
     expect(find.text('Free. All ten come together, so you can switch later.'), findsOneWidget);
 
-    await tap(tester, find.text('Download voices, 145 MB'));
+    await tap(tester, find.text('Download voices, 145\u00a0MB'));
     await launch(tester);
     expect(find.byType(VoiceChoiceScreen), findsNothing);
     expect(find.byType(LibraryScreen), findsOneWidget);
@@ -70,7 +70,7 @@ void main() {
     expect(settings().defaultVoice, 5);
     expect(settings().voiceChosen, isFalse);
 
-    await tap(tester, find.text('Download voices, 145 MB'));
+    await tap(tester, find.text('Download voices, 145\u00a0MB'));
     expect(settings().voiceChosen, isTrue);
     expect(voices.calls, <String>['download']);
     expect(find.text('Oscar is on the way'), findsOneWidget);
@@ -86,7 +86,7 @@ void main() {
     tester,
   ) async {
     await launch(tester);
-    await tap(tester, find.text('Download voices, 145 MB'));
+    await tap(tester, find.text('Download voices, 145\u00a0MB'));
     await tap(tester, find.byTooltip('Close'));
 
     expect(find.byType(LibraryScreen), findsOneWidget);
@@ -100,7 +100,7 @@ void main() {
     // Closed before the download was asked for: the choice is still to be made, from Oscar.
     await launch(tester);
     expect(find.byType(VoiceChoiceScreen), findsOneWidget);
-    await tap(tester, find.text('Download voices, 145 MB'));
+    await tap(tester, find.text('Download voices, 145\u00a0MB'));
     expect(find.text('Oscar is on the way'), findsOneWidget);
 
     // Closed during the download.
@@ -114,7 +114,7 @@ void main() {
   testWidgets('voices that are there already need no download', (tester) async {
     voices.directory = '/support/voices/supertonic-3';
     await launch(tester);
-    await tap(tester, find.text('Download voices, 145 MB'));
+    await tap(tester, find.text('Download voices, 145\u00a0MB'));
 
     expect(find.byType(VoiceDownloadScreen), findsNothing);
     expect(find.byType(LibraryScreen), findsOneWidget);
@@ -175,7 +175,7 @@ void main() {
     await tap(tester, find.byTooltip('Hear Nora'));
     expect(samples.playing, isTrue);
 
-    await tap(tester, find.text('Download voices, 145 MB'));
+    await tap(tester, find.text('Download voices, 145\u00a0MB'));
     expect(samples.playing, isFalse);
   });
 
@@ -202,7 +202,7 @@ void main() {
 
       expectInView(tester, find.text('Leo'));
       expectInView(tester, find.text('Who should read to you?'));
-      expectInView(tester, find.text('Download voices, 145 MB'));
+      expectInView(tester, find.text('Download voices, 145\u00a0MB'));
     });
 
     for (final size in const [
@@ -224,7 +224,7 @@ void main() {
             ('Русский', 'Русский'),
             ('Nora', 'Нора'),
             ('Leo', 'Лео'),
-            ('Download voices, 145 MB', 'Скачать голоса, 145 МБ'),
+            ('Download voices, 145\u00a0MB', 'Скачать голоса, 145\u00a0МБ'),
           ]) {
             final text = russian ? ru : en;
             await tester.ensureVisible(find.text(text));
@@ -248,7 +248,7 @@ void main() {
           await launch(tester, size: null);
           expect(tester.takeException(), isNull);
           expectWholeWords(tester);
-          for (final text in ['Русский', 'Нора', 'Лео', 'Скачать голоса, 145 МБ']) {
+          for (final text in ['Русский', 'Нора', 'Лео', 'Скачать голоса, 145\u00a0МБ']) {
             await tester.ensureVisible(find.text(text));
             await tester.pump();
             expectInView(tester, find.text(text));

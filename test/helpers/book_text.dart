@@ -13,7 +13,7 @@ Iterable<RenderParagraph> _paragraphs(WidgetTester tester) =>
 /// Where [words] stand on the screen; `null` when the row with them is not built.
 Rect? bookTextRect(WidgetTester tester, String words) {
   for (final paragraph in _paragraphs(tester)) {
-    final start = paragraph.text.toPlainText().indexOf(words);
+    final start = paragraph.text.toPlainText(includeSemanticsLabels: false).indexOf(words);
     if (start < 0) continue;
     return paragraph
         .getBoxesForSelection(TextSelection(baseOffset: start, extentOffset: start + words.length))
@@ -29,7 +29,9 @@ List<String> bookTextOn(WidgetTester tester, Color color) => [
   for (final row in tester.widgetList<SentenceMarks>(find.byType(SentenceMarks)))
     for (final mark in row.marks)
       if (mark.color == color)
-        (row.child! as RichText).text.toPlainText().substring(mark.start, mark.end),
+        (row.child! as RichText).text
+            .toPlainText(includeSemanticsLabels: false)
+            .substring(mark.start, mark.end),
 ];
 
 /// Taps the middle of the first line of [words].

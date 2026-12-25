@@ -53,7 +53,7 @@ void main() {
     AppSettings settings = const AppSettings.defaults(),
   }) async {
     await openTab(tester, settings: settings);
-    await tap(tester, find.text('Download voices, 145 MB'));
+    await tap(tester, find.text('Download voices, 145\u00a0MB'));
   }
 
   Future<void> arrive(WidgetTester tester, int done) async {
@@ -64,10 +64,10 @@ void main() {
   testWidgets('the screen counts the megabytes of the chosen voice', (tester) async {
     await open(tester, settings: const AppSettings.defaults().copyWith(defaultVoice: 5));
     expect(find.text('Oscar is on the way'), findsOneWidget);
-    expect(find.text('0 of 145 MB'), findsOneWidget);
+    expect(find.text('0 of 145\u00a0MB'), findsOneWidget);
 
     await arrive(tester, 58999999);
-    expect(find.text('58 of 145 MB'), findsOneWidget);
+    expect(find.text('58 of 145\u00a0MB'), findsOneWidget);
     final bar = tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator));
     expect(bar.value, moreOrLessEquals(.406, epsilon: .001));
     expect(find.bySemanticsLabel('40 percent downloaded'), findsOneWidget);
@@ -79,11 +79,11 @@ void main() {
 
     await tap(tester, find.text('Pause'));
     expect(find.text('Pause'), findsNothing);
-    expect(find.text('58 of 145 MB'), findsOneWidget);
+    expect(find.text('58 of 145\u00a0MB'), findsOneWidget);
 
     await tap(tester, find.text('Resume'));
     expect(find.text('Pause'), findsOneWidget);
-    expect(find.text('58 of 145 MB'), findsOneWidget);
+    expect(find.text('58 of 145\u00a0MB'), findsOneWidget);
     expect(voices.calls, <String>['download', 'pause', 'resume']);
   });
 
@@ -104,7 +104,7 @@ void main() {
     await settleDownload(tester);
 
     expect(find.byType(VoiceDownloadScreen), findsNothing);
-    expect(find.text('Download voices, 145 MB'), findsNothing);
+    expect(find.text('Download voices, 145\u00a0MB'), findsNothing);
   });
 
   testWidgets('the end of the download leaves the book that is being added', (tester) async {
@@ -173,7 +173,7 @@ void main() {
     expect(find.byType(VoiceDownloadScreen), findsNothing);
 
     await tap(tester, find.text('Show download'));
-    expect(find.text('58 of 145 MB'), findsOneWidget);
+    expect(find.text('58 of 145\u00a0MB'), findsOneWidget);
     expect(voices.calls, <String>['download']);
   });
 
@@ -181,7 +181,7 @@ void main() {
     voices.left = const UnfinishedDownload(done: 58000000, paused: true);
     await openTab(tester);
     await tap(tester, find.text('Show download'));
-    expect(find.text('58 of 145 MB'), findsOneWidget);
+    expect(find.text('58 of 145\u00a0MB'), findsOneWidget);
     expect(find.text('Resume'), findsOneWidget);
     expect(voices.downloads, 0);
   });
@@ -190,7 +190,7 @@ void main() {
     (
       VoiceDownloadProblem.noSpace,
       'Not enough space',
-      'The voices need 145 MB. Free up some space on this phone, then try again. '
+      'The voices need 145\u00a0MB. Free up some space on this phone, then try again. '
           'What has already arrived is kept.',
     ),
     (
@@ -221,7 +221,7 @@ void main() {
 
       await tap(tester, find.text('Try again'));
       expect(voices.downloads, 2);
-      expect(find.text('0 of 145 MB'), findsOneWidget);
+      expect(find.text('0 of 145\u00a0MB'), findsOneWidget);
       debugDefaultTargetPlatformOverride = null;
     });
   }
@@ -235,7 +235,9 @@ void main() {
         await tap(
           tester,
           find.text(
-            locale.languageCode == 'ru' ? 'Скачать голоса, 145 МБ' : 'Download voices, 145 MB',
+            locale.languageCode == 'ru'
+                ? 'Скачать голоса, 145\u00a0МБ'
+                : 'Download voices, 145\u00a0MB',
           ),
         );
         await arrive(tester, 58000000);

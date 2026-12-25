@@ -1115,6 +1115,12 @@ abstract class GeneratedLocalization {
   /// **'Back to the voice'**
   String get listeningBackToVoice;
 
+  /// What a screen reader says for the sentence the voice is at.
+  ///
+  /// In en, this message translates to:
+  /// **'{sentence} (current sentence)'**
+  String listeningCurrentSentence(String sentence);
+
   /// No description provided for @listeningFailed.
   ///
   /// In en, this message translates to:
@@ -1316,7 +1322,7 @@ abstract class GeneratedLocalization {
   /// No description provided for @voicesArrived.
   ///
   /// In en, this message translates to:
-  /// **'{done} of {total} MB'**
+  /// **'{done} of {total} MB'**
   String voicesArrived(int done, int total);
 
   /// No description provided for @voicesArrivedPercent.
@@ -1352,19 +1358,19 @@ abstract class GeneratedLocalization {
   /// No description provided for @voicesNoSpacePhone.
   ///
   /// In en, this message translates to:
-  /// **'The voices need {size} MB. Free up some space on this phone, then try again. What has already arrived is kept.'**
+  /// **'The voices need {size} MB. Free up some space on this phone, then try again. What has already arrived is kept.'**
   String voicesNoSpacePhone(int size);
 
   /// No description provided for @voicesNoSpaceTablet.
   ///
   /// In en, this message translates to:
-  /// **'The voices need {size} MB. Free up some space on this tablet, then try again. What has already arrived is kept.'**
+  /// **'The voices need {size} MB. Free up some space on this tablet, then try again. What has already arrived is kept.'**
   String voicesNoSpaceTablet(int size);
 
   /// No description provided for @voicesNoSpaceMac.
   ///
   /// In en, this message translates to:
-  /// **'The voices need {size} MB. Free up some space on this Mac, then try again. What has already arrived is kept.'**
+  /// **'The voices need {size} MB. Free up some space on this Mac, then try again. What has already arrived is kept.'**
   String voicesNoSpaceMac(int size);
 
   /// No description provided for @voicesStoppedTitle.
@@ -1508,7 +1514,7 @@ abstract class GeneratedLocalization {
   /// No description provided for @voicesDownload.
   ///
   /// In en, this message translates to:
-  /// **'Download voices, {size} MB'**
+  /// **'Download voices, {size} MB'**
   String voicesDownload(int size);
 
   /// No description provided for @voicesFree.
@@ -1544,19 +1550,19 @@ abstract class GeneratedLocalization {
   /// No description provided for @voicesUse.
   ///
   /// In en, this message translates to:
-  /// **'Voices use {size} MB'**
+  /// **'Voices use {size} MB'**
   String voicesUse(int size);
 
   /// No description provided for @voicesDownloading.
   ///
   /// In en, this message translates to:
-  /// **'Downloading: {done} of {total} MB'**
+  /// **'Downloading: {done} of {total} MB'**
   String voicesDownloading(int done, int total);
 
   /// No description provided for @voicesPaused.
   ///
   /// In en, this message translates to:
-  /// **'Paused: {done} of {total} MB'**
+  /// **'Paused: {done} of {total} MB'**
   String voicesPaused(int done, int total);
 
   /// No description provided for @voicesShowDownload.
@@ -1580,7 +1586,7 @@ abstract class GeneratedLocalization {
   /// No description provided for @voicesRemoveText.
   ///
   /// In en, this message translates to:
-  /// **'Your books and notes stay. To listen again, you will need to download the voices again, {size} MB.'**
+  /// **'Your books and notes stay. To listen again, you will need to download the voices again, {size} MB.'**
   String voicesRemoveText(int size);
 
   /// No description provided for @voicesNotRemoved.

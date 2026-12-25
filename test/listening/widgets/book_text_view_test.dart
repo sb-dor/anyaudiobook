@@ -2,7 +2,9 @@ import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/listening/models/listening_book.dart';
 import 'package:anyaudiobook/listening/widgets/book_text_row.dart';
 import 'package:anyaudiobook/listening/widgets/book_text_view.dart';
-import 'package:flutter/semantics.dart' show SemanticsAction;
+import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
+import 'package:flutter/semantics.dart' show SemanticsAction, SemanticsNode;
+import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/ui.dart' show AppColors, AppThemeData;
@@ -46,13 +48,20 @@ void main() {
     Set<int> noted = const <int>{},
     Size window = const Size(390, 600),
     ThemeData? theme,
+    Locale locale = const Locale('en'),
   }) async {
     setWindow(tester, window);
     await tester.pumpWidget(
       MaterialApp(
         theme: theme ?? AppThemeData.light(),
-        localizationsDelegates: const <LocalizationsDelegate<Object?>>[Localization.delegate],
+        localizationsDelegates: const <LocalizationsDelegate<Object?>>[
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+          Localization.delegate,
+        ],
         supportedLocales: Localization.supportedLocales,
+        locale: locale,
         home: Scaffold(
           body: ListenableBuilder(
             listenable: Listenable.merge([sentence, size]),
@@ -565,6 +574,37 @@ void main() {
     );
     expect(direction(), TextDirection.ltr);
   });
+
+  for (final (locale, now) in const [
+    (Locale('en'), 'current sentence'),
+    (Locale('ru'), 'текущее предложение'),
+  ]) {
+    testWidgets('a screen reader finds the sentence of the voice in $locale, without being told '
+        'of a new one', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final book = bookOf([
+        ['One.', 'Two.'],
+        ['Three.'],
+      ]);
+      await pump(tester, book, locale: locale);
+      SemanticsNode node(String sentence) =>
+          find.semantics.byLabel(RegExp('^$sentence')).evaluate().single;
+      List<String> labels() => [
+        for (final sentence in ['One.', 'Two.', 'Three.']) node(sentence).label.trim(),
+      ];
+      expect(labels(), ['One. ($now)', 'Two.', 'Three.']);
+      final nodes = [node('One.').id, node('Two.').id];
+      await read(tester, 1);
+      expect(labels(), ['One.', 'Two. ($now)', 'Three.']);
+      await read(tester, 2);
+      expect(labels(), ['One.', 'Two.', 'Three. ($now)']);
+      // The focus of the screen reader stays where it is, and nothing is said.
+      expect([node('One.').id, node('Two.').id], nodes);
+      expect(node('Three.').flagsCollection.isLiveRegion, isFalse);
+      expect(tester.takeAnnouncements(), isEmpty);
+      semantics.dispose();
+    });
+  }
 
   testWidgets('a screen reader reads sentence by sentence and can start at one', (tester) async {
     final semantics = tester.ensureSemantics();
