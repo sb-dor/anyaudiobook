@@ -42,13 +42,13 @@ class _ChaptersPaneState extends State<ChaptersPane> {
   int _fingers = 0;
 
   /// The chapter that was read before the list was to move, until it has moved or was left alone.
-  int? _left;
+  int? _readBefore;
 
   @override
   void didUpdateWidget(ChaptersPane oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.current == oldWidget.current) return;
-    _left ??= oldWidget.current;
+    _readBefore ??= oldWidget.current;
     _followAfterLayout();
   }
 
@@ -77,7 +77,7 @@ class _ChaptersPaneState extends State<ChaptersPane> {
   }
 
   void _followAfterLayout() {
-    if (_left == null) return;
+    if (_readBefore == null) return;
     WidgetsBinding.instance
       ..addPostFrameCallback((_) => _follow())
       ..ensureVisualUpdate();
@@ -87,10 +87,10 @@ class _ChaptersPaneState extends State<ChaptersPane> {
   /// scrolled away from the one before looks for something there, and is left alone.
   void _follow() {
     final position = _position;
-    final left = _left;
+    final before = _readBefore;
     if (!mounted || position == null || before == null) return;
     if (_fingers > 0 || position.isScrollingNotifier.value) return;
-    _left = null;
+    _readBefore = null;
     if (!_isInSight(before)) return;
     position.jumpTo(math.min(math.max(0, _showing(position.pixels)), position.maxScrollExtent));
   }
