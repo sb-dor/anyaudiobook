@@ -506,7 +506,7 @@ void main() {
               // Without the keyboard also as on a computer, which has none on the screen.
               for (final inset in writes ? <double>[0, keyboard] : const <double>[0]) {
                 tester.view.viewInsets = FakeViewPadding(bottom: inset);
-                await settle(tester);
+                await tester.pumpAndSettle(); // the field scrolls once it is there
                 final box = tester
                     .state<EditableTextState>(find.byType(EditableText))
                     .renderEditable;

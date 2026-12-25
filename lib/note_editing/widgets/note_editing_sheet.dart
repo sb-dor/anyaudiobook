@@ -109,7 +109,7 @@ class _NoteEditingSheetState extends State<NoteEditingSheet> with RestorationMix
       _isFilled.value = true;
     }
     _onChanged();
-    // With the keyboard the field itself brings the cursor into sight.
+    // A field with the focus brings the cursor into sight by itself.
     if (state.data.note?.id == null || widget.startsWriting) return;
     WidgetsBinding.instance.addPostFrameCallback((_) => _showText());
   }
