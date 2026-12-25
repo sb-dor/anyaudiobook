@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../helpers/folds.dart';
 import '../helpers/fonts.dart';
+import '../helpers/in_view.dart';
 import '../helpers/pages.dart';
 import '../helpers/sizes.dart';
 
@@ -78,6 +79,21 @@ void main() {
       expectClearOfFold(tester, feature.bounds);
     });
   });
+
+  for (final (page, button) in const [
+    ('the download', 'Add a book'),
+    ('a book to check', 'Add to library'),
+  ]) {
+    testWidgets('the button of $page stands below a fold that runs across', (tester) async {
+      const size = Size(883, 852);
+      setLargeText(tester, size, const Locale('en'), scale: 1);
+      tester.view.displayFeatures = [foldAcross(size)];
+      await pages[page]!(PageRun(tester, const Locale('en')));
+
+      expect(tester.getRect(find.text(button)).top, greaterThan(size.height / 2));
+      expectInView(tester, find.text(button));
+    });
+  }
 
   testWidgets('the licences use the whole window over a flat fold without a gap', (tester) async {
     const size = Size(852, 883);

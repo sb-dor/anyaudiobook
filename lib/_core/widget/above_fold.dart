@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 /// Less than this below the fold has no room for a button.
 const double _minActionsHeight = 72;
 
-/// A tab's page over a fold that runs across: the content above it, where it scrolls, and what is
-/// done with it below, by the tabs. Nothing stands on the [fold] itself.
+/// A page over a fold that runs across: the content above it, where it scrolls, and what is done
+/// with it below, by the thumbs and the tabs. Nothing stands on the [fold] itself.
 ///
 /// It fills the page from the top of the window, and keeps clear of the system's insets.
 class AboveFold extends StatelessWidget {
