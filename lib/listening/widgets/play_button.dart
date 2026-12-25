@@ -28,14 +28,14 @@ class PlayButton extends StatelessWidget {
       BlocSelector<
         ListeningBloc,
         ListeningState,
-        ({bool enabled, bool canPause, bool waits, int sentence})
+        ({bool enabled, bool canPause, bool waits, int jumps})
       >(
         bloc: bloc,
         selector: (state) => (
           enabled: state.data.book != null && state.data.hasVoices,
           canPause: state.data.canPause,
           waits: state.data.status == NarrationStatus.preparing,
-          sentence: state.data.sentence,
+          jumps: state.data.jumps,
         ),
         builder: (context, now) {
           final localization = Localization.of(context);
@@ -47,39 +47,39 @@ class PlayButton extends StatelessWidget {
                   now.canPause ? const ListeningEvent.pause() : const ListeningEvent.play(),
                 )
               : null;
-          return Semantics(
-            container: true,
-            button: true,
-            enabled: now.enabled,
-            label: label,
-            onTap: onPressed,
-            excludeSemantics: true,
-            child: Opacity(
-              opacity: now.enabled ? 1 : .4,
-              child: SizedBox.square(
-                dimension: size,
-                child: Material(
-                  color: context.colors.voice,
-                  shape: const CircleBorder(),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: onPressed,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: <Widget>[
-                        PlayerIcon(
-                          now.canPause ? PlayerIcons.pause : PlayerIcons.play,
-                          size: size * (now.canPause ? .47 : .5),
-                          strokeWidth: 3.4,
-                          color: ink,
-                        ),
-                        _WaitRing(
-                          waits: now.waits,
-                          sentence: now.sentence,
-                          size: size - 8,
-                          color: ink,
-                        ),
-                      ],
+          return _Wait(
+            waits: now.waits,
+            jumps: now.jumps,
+            builder: (context, isLong) => Semantics(
+              container: true,
+              button: true,
+              enabled: now.enabled,
+              label: label,
+              value: isLong ? localization.listeningPreparing : null,
+              onTap: onPressed,
+              excludeSemantics: true,
+              child: Opacity(
+                opacity: now.enabled ? 1 : .4,
+                child: SizedBox.square(
+                  dimension: size,
+                  child: Material(
+                    color: context.colors.voice,
+                    shape: const CircleBorder(),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: onPressed,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: <Widget>[
+                          PlayerIcon(
+                            now.canPause ? PlayerIcons.pause : PlayerIcons.play,
+                            size: size * (now.canPause ? .47 : .5),
+                            strokeWidth: 3.4,
+                            color: ink,
+                          ),
+                          if (isLong) _WaitRing(size: size - 8, color: ink),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -90,28 +90,25 @@ class PlayButton extends StatelessWidget {
       );
 }
 
-/// Turns once the voice is waited for longer than [_patience]. Every jump begins the wait anew, with
-/// [_patienceAfterJump], so that no ring flashes at ten quick taps.
-class _WaitRing extends StatefulWidget {
-  const _WaitRing({
-    required this.waits,
-    required this.sentence,
-    required this.size,
-    required this.color,
-  });
+/// Tells [builder] whether the voice has been waited for longer than [_patience]. Every jump begins
+/// the wait anew, with [_patienceAfterJump], so that no ring flashes at ten quick taps.
+class _Wait extends StatefulWidget {
+  const _Wait({required this.waits, required this.jumps, required this.builder});
 
   final bool waits;
-  final int sentence;
-  final double size;
-  final Color color;
+
+  /// See [ListeningData.jumps].
+  final int jumps;
+
+  final Widget Function(BuildContext context, bool isLong) builder;
 
   @override
-  State<_WaitRing> createState() => _WaitRingState();
+  State<_Wait> createState() => _WaitState();
 }
 
-class _WaitRingState extends State<_WaitRing> {
+class _WaitState extends State<_Wait> {
   Timer? _timer;
-  bool _shown = false;
+  bool _isLong = false;
 
   @override
   void initState() {
@@ -120,13 +117,13 @@ class _WaitRingState extends State<_WaitRing> {
   }
 
   @override
-  void didUpdateWidget(_WaitRing oldWidget) {
+  void didUpdateWidget(_Wait oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!widget.waits) {
       _timer?.cancel();
-      _shown = false;
-    } else if (widget.sentence != oldWidget.sentence) {
-      if (!_shown) _wait(_patienceAfterJump);
+      _isLong = false;
+    } else if (widget.jumps != oldWidget.jumps) {
+      if (!_isLong) _wait(_patienceAfterJump);
     } else if (!oldWidget.waits) {
       _wait(_patience);
     }
@@ -140,20 +137,28 @@ class _WaitRingState extends State<_WaitRing> {
 
   void _wait(Duration time) {
     _timer?.cancel();
-    _timer = Timer(time, () => setState(() => _shown = true));
+    _timer = Timer(time, () => setState(() => _isLong = true));
   }
 
   @override
-  Widget build(BuildContext context) => _shown
-      ? RepaintBoundary(
-          child: SizedBox.square(
-            dimension: widget.size,
-            child: CircularProgressIndicator(
-              strokeWidth: 3,
-              color: widget.color,
-              backgroundColor: Colors.transparent,
-            ),
-          ),
-        )
-      : const SizedBox.shrink();
+  Widget build(BuildContext context) => widget.builder(context, _isLong);
+}
+
+class _WaitRing extends StatelessWidget {
+  const _WaitRing({required this.size, required this.color});
+
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: SizedBox.square(
+      dimension: size,
+      child: CircularProgressIndicator(
+        strokeWidth: 3,
+        color: color,
+        backgroundColor: Colors.transparent,
+      ),
+    ),
+  );
 }

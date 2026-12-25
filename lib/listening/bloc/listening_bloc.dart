@@ -119,6 +119,10 @@ abstract class ListeningData with _$ListeningData {
     /// Whether the book has played since it was opened, or waits for the end of a call to, and so is
     /// on the lock screen.
     required bool onLockScreen,
+
+    /// How often the listener has jumped while the voice was wanted. It begins later after a jump
+    /// than when it only waits for a sentence to be ready.
+    required int jumps,
   }) = _ListeningData;
 
   const ListeningData._();
@@ -134,6 +138,7 @@ abstract class ListeningData with _$ListeningData {
     goesOnAfterCall: false,
     pausesAfterSentence: false,
     onLockScreen: false,
+    jumps: 0,
   );
 
   /// Whether the listener has asked for the voice, also while a sentence is being prepared.
@@ -526,10 +531,12 @@ final class ListeningBloc extends Bloc<ListeningEvent, ListeningState> {
   }
 
   void _jump(int sentence, Emitter<ListeningState> emit) {
-    if (state.data.book == null) return;
+    final data = state.data;
+    if (data.book == null) return;
     _narrator.jumpTo(sentence);
+    final jumps = _isWanted(_narrator.state.status) ? data.jumps + 1 : data.jumps;
     // The narrator has forgotten the pause, and is told again if it is still time.
-    _follow(state.data.copyWith(pausesAfterSentence: false), emit, jumped: true);
+    _follow(data.copyWith(pausesAfterSentence: false, jumps: jumps), emit, jumped: true);
   }
 
   void _changeBook(ListeningBook book, Emitter<ListeningState> emit) {

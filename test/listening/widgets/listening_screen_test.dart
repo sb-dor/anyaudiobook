@@ -2,14 +2,15 @@ import 'package:anyaudiobook/_core/navigation/app_navigator.dart';
 import 'package:anyaudiobook/_core/navigation/app_pages.dart';
 import 'package:anyaudiobook/initialization/models/dependencies.dart';
 import 'package:anyaudiobook/library/widgets/library_screen.dart';
-import 'package:anyaudiobook/listening/bloc/listening_bloc.dart';
 import 'package:anyaudiobook/listening/models/listening_book.dart';
 import 'package:anyaudiobook/listening/models/sleep_timer.dart';
 import 'package:anyaudiobook/listening/widgets/book_text_view.dart';
 import 'package:anyaudiobook/listening/widgets/listening_screen.dart';
 import 'package:anyaudiobook/narration/data/book_narrator.dart';
+import 'package:anyaudiobook/narration/data/sound_session.dart';
 import 'package:anyaudiobook/settings/models/app_settings.dart';
 import 'package:anyaudiobook/voice_download/widgets/voice_download_screen.dart';
+import 'package:flutter/semantics.dart' show SemanticsData;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/ui.dart' show AppColors;
@@ -29,11 +30,13 @@ void main() {
 
   late FakeNarrator narrator;
   late FakeListeningRepository listening;
+  late FakeSoundSession sound;
   late FakeVoiceDownloadRepository voices;
   late Dependencies dependencies;
 
   setUp(() {
     narrator = FakeNarrator();
+    sound = FakeSoundSession();
     listening = FakeListeningRepository([listeningBook(1, chapters: 12, place: 5)]);
     voices = FakeVoiceDownloadRepository(directory: '/voices');
   });
@@ -53,6 +56,7 @@ void main() {
       voices: voices,
       narrator: narrator,
       listening: listening,
+      sound: sound,
     );
     AppNavigator.rootOf(tester.element(find.byType(LibraryScreen)))!
         .show(ListeningPage(book, play: play));
@@ -189,23 +193,100 @@ void main() {
       expect(ring, findsNothing);
     });
 
-    testWidgets('Pause is there while the book waits for the end of a call', (tester) async {
+    testWidgets('a voice that runs dry by itself is waited for 0.3 s, not longer', (tester) async {
       await open(tester);
-      final bloc = dependencies.listeningBloc;
+      await read(tester, 5);
+      // The narrator tells of the next sentence and of the wait in one.
+      narrator.show(6, NarrationStatus.preparing);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(ring, findsNothing);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(ring, findsOneWidget);
+      // One sentence cannot be spoken: the wait is still the same.
+      narrator.show(7, NarrationStatus.preparing);
+      await tester.pump();
+      await tester.pump();
+      expect(ring, findsOneWidget);
+    });
+
+    testWidgets('so is Play at the end of the book, and after a jump while paused', (tester) async {
+      Future<void> expectRingAfterPlay() async {
+        await tap(tester, 'Play');
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(ring, findsOneWidget);
+        await tap(tester, 'Pause');
+      }
+
+      await open(tester);
+      narrator.show(47, NarrationStatus.finished);
+      await tester.pump();
+      await tester.pump();
+      await expectRingAfterPlay();
+      await tap(tester, 'Next sentence');
+      await expectRingAfterPlay();
+    });
+
+    testWidgets('a jump during a wait begins it anew', (tester) async {
+      await open(tester);
+      await tap(tester, 'Play');
+      await tester.pump(const Duration(milliseconds: 250));
+      await tap(tester, 'Next sentence');
+      await tester.pump(const Duration(milliseconds: 550));
+      expect(ring, findsNothing);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(ring, findsOneWidget);
+    });
+
+    testWidgets('a screen reader finds the wait in the button, without being told of it', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await open(tester);
+      SemanticsData button() =>
+          tester.getSemantics(find.bySemanticsLabel('Pause')).getSemanticsData();
+      await tap(tester, 'Play');
+      expect(button().value, isEmpty);
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(button().value, 'Getting the voice ready');
+      expect(button().flagsCollection.isLiveRegion, isFalse);
+      expect(tester.takeAnnouncements(), isEmpty);
+      narrator.sound();
+      await tester.pump();
+      await tester.pump();
+      expect(button().value, isEmpty);
+      semantics.dispose();
+    });
+
+    testWidgets('a call pauses the voice, and Pause then keeps it from going on', (tester) async {
+      await open(tester);
       await tap(tester, 'Play');
       narrator.sound();
-      // What the bloc does when a call begins.
-      // ignore: invalid_use_of_visible_for_testing_member
-      bloc.emit(
-        ListeningState.idle(
-          data: bloc.state.data.copyWith(goesOnAfterCall: true, status: NarrationStatus.paused),
-        ),
-      );
-      await tester.pump();
+      sound.interrupt(SoundInterruption.began);
+      await settle(tester);
+      expect(narrator.state.status, NarrationStatus.paused);
+      expect(dependencies.listeningBloc.state.data.goesOnAfterCall, isTrue);
       expect(find.bySemanticsLabel('Pause'), findsOneWidget);
+
       await tap(tester, 'Pause');
-      expect(bloc.state.data.goesOnAfterCall, isFalse);
       expect(find.bySemanticsLabel('Play'), findsOneWidget);
+      sound.interrupt(SoundInterruption.over);
+      await settle(tester);
+      expect(narrator.state.status, NarrationStatus.paused);
+      expect(find.bySemanticsLabel('Play'), findsOneWidget);
+    });
+
+    testWidgets('left alone, the voice goes on after the call', (tester) async {
+      await open(tester);
+      await tap(tester, 'Play');
+      narrator.sound();
+      sound.interrupt(SoundInterruption.began);
+      await settle(tester);
+      sound.interrupt(SoundInterruption.over);
+      await settle(tester);
+      expect(narrator.state.status, NarrationStatus.preparing);
+      expect(find.bySemanticsLabel('Pause'), findsOneWidget);
     });
 
     testWidgets('three failures in a row are told, and Play tries again', (tester) async {

@@ -372,6 +372,25 @@ void main() {
     });
   });
 
+  listening('counts the jumps while the voice is wanted, which it begins later after', (rig) {
+    rig
+      ..playBook()
+      ..ends(2);
+    expect(rig.data.jumps, 0);
+    rig
+      ..add(const ListeningEvent.nextSentence())
+      ..add(const ListeningEvent.jumpTo(8));
+    expect(rig.data.jumps, 2);
+    rig.narrator.show(9, NarrationStatus.preparing);
+    rig.async.flushMicrotasks();
+    expect(rig.data.jumps, 2);
+    rig
+      ..add(const ListeningEvent.pause())
+      ..add(const ListeningEvent.nextSentence())
+      ..add(const ListeningEvent.play());
+    expect(rig.data.jumps, 2);
+  });
+
   group('a call', () {
     listening('pauses what plays, and it goes on afterwards', (rig) {
       rig

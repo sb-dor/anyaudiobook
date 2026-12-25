@@ -54,6 +54,7 @@ Future<Dependencies> pumpApp(
   FakeListeningRepository? listening,
   FakeNarrator? narrator,
   FakeMediaControls? controls,
+  FakeSoundSession? sound,
 }) async {
   // The queue of the app: one event at a time in each bloc.
   final transformer = Bloc.transformer;
@@ -76,6 +77,7 @@ Future<Dependencies> pumpApp(
     repository: listening,
     narrator: narrator,
     controls: controls,
+    sound: sound,
     speed: bloc.state.data.speed,
   );
   _closeAfterTest(listeningBloc);

@@ -1379,7 +1379,9 @@ mixin _$ListeningData {
  bool get goesOnAfterCall;/// Whether the narrator has been told to pause after this sentence.
  bool get pausesAfterSentence;/// Whether the book has played since it was opened, or waits for the end of a call to, and so is
 /// on the lock screen.
- bool get onLockScreen;
+ bool get onLockScreen;/// How often the listener has jumped while the voice was wanted. It begins later after a jump
+/// than when it only waits for a sentence to be ready.
+ int get jumps;
 /// Create a copy of ListeningData
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1391,20 +1393,20 @@ $ListeningDataCopyWith<ListeningData> get copyWith => _$ListeningDataCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as ListeningData;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ListeningData&&(identical(other.book, _this.book) || other.book == _this.book)&&(identical(other.sentence, _this.sentence) || other.sentence == _this.sentence)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.speed, _this.speed) || other.speed == _this.speed)&&(identical(other.sleepTimer, _this.sleepTimer) || other.sleepTimer == _this.sleepTimer)&&(identical(other.lettersPerSecond, _this.lettersPerSecond) || other.lettersPerSecond == _this.lettersPerSecond)&&(identical(other.hasVoices, _this.hasVoices) || other.hasVoices == _this.hasVoices)&&(identical(other.goesOnAfterCall, _this.goesOnAfterCall) || other.goesOnAfterCall == _this.goesOnAfterCall)&&(identical(other.pausesAfterSentence, _this.pausesAfterSentence) || other.pausesAfterSentence == _this.pausesAfterSentence)&&(identical(other.onLockScreen, _this.onLockScreen) || other.onLockScreen == _this.onLockScreen));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ListeningData&&(identical(other.book, _this.book) || other.book == _this.book)&&(identical(other.sentence, _this.sentence) || other.sentence == _this.sentence)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.speed, _this.speed) || other.speed == _this.speed)&&(identical(other.sleepTimer, _this.sleepTimer) || other.sleepTimer == _this.sleepTimer)&&(identical(other.lettersPerSecond, _this.lettersPerSecond) || other.lettersPerSecond == _this.lettersPerSecond)&&(identical(other.hasVoices, _this.hasVoices) || other.hasVoices == _this.hasVoices)&&(identical(other.goesOnAfterCall, _this.goesOnAfterCall) || other.goesOnAfterCall == _this.goesOnAfterCall)&&(identical(other.pausesAfterSentence, _this.pausesAfterSentence) || other.pausesAfterSentence == _this.pausesAfterSentence)&&(identical(other.onLockScreen, _this.onLockScreen) || other.onLockScreen == _this.onLockScreen)&&(identical(other.jumps, _this.jumps) || other.jumps == _this.jumps));
 }
 
 
 @override
 int get hashCode {
   final _this = this as ListeningData;
-  return Object.hash(runtimeType,_this.book,_this.sentence,_this.status,_this.speed,_this.sleepTimer,_this.lettersPerSecond,_this.hasVoices,_this.goesOnAfterCall,_this.pausesAfterSentence,_this.onLockScreen);
+  return Object.hash(runtimeType,_this.book,_this.sentence,_this.status,_this.speed,_this.sleepTimer,_this.lettersPerSecond,_this.hasVoices,_this.goesOnAfterCall,_this.pausesAfterSentence,_this.onLockScreen,_this.jumps);
 }
 
 @override
 String toString() {
   final _this = this as ListeningData;
-  return 'ListeningData(book: ${_this.book}, sentence: ${_this.sentence}, status: ${_this.status}, speed: ${_this.speed}, sleepTimer: ${_this.sleepTimer}, lettersPerSecond: ${_this.lettersPerSecond}, hasVoices: ${_this.hasVoices}, goesOnAfterCall: ${_this.goesOnAfterCall}, pausesAfterSentence: ${_this.pausesAfterSentence}, onLockScreen: ${_this.onLockScreen})';
+  return 'ListeningData(book: ${_this.book}, sentence: ${_this.sentence}, status: ${_this.status}, speed: ${_this.speed}, sleepTimer: ${_this.sleepTimer}, lettersPerSecond: ${_this.lettersPerSecond}, hasVoices: ${_this.hasVoices}, goesOnAfterCall: ${_this.goesOnAfterCall}, pausesAfterSentence: ${_this.pausesAfterSentence}, onLockScreen: ${_this.onLockScreen}, jumps: ${_this.jumps})';
 }
 
 
@@ -1415,7 +1417,7 @@ abstract mixin class $ListeningDataCopyWith<$Res>  {
   factory $ListeningDataCopyWith(ListeningData value, $Res Function(ListeningData) _then) = _$ListeningDataCopyWithImpl;
 @useResult
 $Res call({
- ListeningBook? book, int sentence, NarrationStatus status, double speed, SleepTimer? sleepTimer, double lettersPerSecond, bool hasVoices, bool goesOnAfterCall, bool pausesAfterSentence, bool onLockScreen
+ ListeningBook? book, int sentence, NarrationStatus status, double speed, SleepTimer? sleepTimer, double lettersPerSecond, bool hasVoices, bool goesOnAfterCall, bool pausesAfterSentence, bool onLockScreen, int jumps
 });
 
 
@@ -1432,7 +1434,7 @@ class _$ListeningDataCopyWithImpl<$Res>
 
 /// Create a copy of ListeningData
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? book = freezed,Object? sentence = null,Object? status = null,Object? speed = null,Object? sleepTimer = freezed,Object? lettersPerSecond = null,Object? hasVoices = null,Object? goesOnAfterCall = null,Object? pausesAfterSentence = null,Object? onLockScreen = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? book = freezed,Object? sentence = null,Object? status = null,Object? speed = null,Object? sleepTimer = freezed,Object? lettersPerSecond = null,Object? hasVoices = null,Object? goesOnAfterCall = null,Object? pausesAfterSentence = null,Object? onLockScreen = null,Object? jumps = null,}) {
   return _then(ListeningData(
 book: freezed == book ? _self.book : book // ignore: cast_nullable_to_non_nullable
 as ListeningBook?,sentence: null == sentence ? _self.sentence : sentence // ignore: cast_nullable_to_non_nullable
@@ -1444,7 +1446,8 @@ as double,hasVoices: null == hasVoices ? _self.hasVoices : hasVoices // ignore: 
 as bool,goesOnAfterCall: null == goesOnAfterCall ? _self.goesOnAfterCall : goesOnAfterCall // ignore: cast_nullable_to_non_nullable
 as bool,pausesAfterSentence: null == pausesAfterSentence ? _self.pausesAfterSentence : pausesAfterSentence // ignore: cast_nullable_to_non_nullable
 as bool,onLockScreen: null == onLockScreen ? _self.onLockScreen : onLockScreen // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,jumps: null == jumps ? _self.jumps : jumps // ignore: cast_nullable_to_non_nullable
+as int,
   ));
 }
 
@@ -1529,10 +1532,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ListeningBook? book,  int sentence,  NarrationStatus status,  double speed,  SleepTimer? sleepTimer,  double lettersPerSecond,  bool hasVoices,  bool goesOnAfterCall,  bool pausesAfterSentence,  bool onLockScreen)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ListeningBook? book,  int sentence,  NarrationStatus status,  double speed,  SleepTimer? sleepTimer,  double lettersPerSecond,  bool hasVoices,  bool goesOnAfterCall,  bool pausesAfterSentence,  bool onLockScreen,  int jumps)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ListeningData() when $default != null:
-return $default(_that.book,_that.sentence,_that.status,_that.speed,_that.sleepTimer,_that.lettersPerSecond,_that.hasVoices,_that.goesOnAfterCall,_that.pausesAfterSentence,_that.onLockScreen);case _:
+return $default(_that.book,_that.sentence,_that.status,_that.speed,_that.sleepTimer,_that.lettersPerSecond,_that.hasVoices,_that.goesOnAfterCall,_that.pausesAfterSentence,_that.onLockScreen,_that.jumps);case _:
   return orElse();
 
 }
@@ -1550,10 +1553,10 @@ return $default(_that.book,_that.sentence,_that.status,_that.speed,_that.sleepTi
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ListeningBook? book,  int sentence,  NarrationStatus status,  double speed,  SleepTimer? sleepTimer,  double lettersPerSecond,  bool hasVoices,  bool goesOnAfterCall,  bool pausesAfterSentence,  bool onLockScreen)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ListeningBook? book,  int sentence,  NarrationStatus status,  double speed,  SleepTimer? sleepTimer,  double lettersPerSecond,  bool hasVoices,  bool goesOnAfterCall,  bool pausesAfterSentence,  bool onLockScreen,  int jumps)  $default,) {final _that = this;
 switch (_that) {
 case _ListeningData():
-return $default(_that.book,_that.sentence,_that.status,_that.speed,_that.sleepTimer,_that.lettersPerSecond,_that.hasVoices,_that.goesOnAfterCall,_that.pausesAfterSentence,_that.onLockScreen);case _:
+return $default(_that.book,_that.sentence,_that.status,_that.speed,_that.sleepTimer,_that.lettersPerSecond,_that.hasVoices,_that.goesOnAfterCall,_that.pausesAfterSentence,_that.onLockScreen,_that.jumps);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1570,10 +1573,10 @@ return $default(_that.book,_that.sentence,_that.status,_that.speed,_that.sleepTi
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ListeningBook? book,  int sentence,  NarrationStatus status,  double speed,  SleepTimer? sleepTimer,  double lettersPerSecond,  bool hasVoices,  bool goesOnAfterCall,  bool pausesAfterSentence,  bool onLockScreen)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ListeningBook? book,  int sentence,  NarrationStatus status,  double speed,  SleepTimer? sleepTimer,  double lettersPerSecond,  bool hasVoices,  bool goesOnAfterCall,  bool pausesAfterSentence,  bool onLockScreen,  int jumps)?  $default,) {final _that = this;
 switch (_that) {
 case _ListeningData() when $default != null:
-return $default(_that.book,_that.sentence,_that.status,_that.speed,_that.sleepTimer,_that.lettersPerSecond,_that.hasVoices,_that.goesOnAfterCall,_that.pausesAfterSentence,_that.onLockScreen);case _:
+return $default(_that.book,_that.sentence,_that.status,_that.speed,_that.sleepTimer,_that.lettersPerSecond,_that.hasVoices,_that.goesOnAfterCall,_that.pausesAfterSentence,_that.onLockScreen,_that.jumps);case _:
   return null;
 
 }
@@ -1585,7 +1588,7 @@ return $default(_that.book,_that.sentence,_that.status,_that.speed,_that.sleepTi
 
 
 class _ListeningData extends ListeningData {
-  const _ListeningData({required this.book, required this.sentence, required this.status, required this.speed, required this.sleepTimer, required this.lettersPerSecond, required this.hasVoices, required this.goesOnAfterCall, required this.pausesAfterSentence, required this.onLockScreen}): super._();
+  const _ListeningData({required this.book, required this.sentence, required this.status, required this.speed, required this.sleepTimer, required this.lettersPerSecond, required this.hasVoices, required this.goesOnAfterCall, required this.pausesAfterSentence, required this.onLockScreen, required this.jumps}): super._();
   
 
 /// `null` when none is open.
@@ -1608,6 +1611,9 @@ class _ListeningData extends ListeningData {
 /// Whether the book has played since it was opened, or waits for the end of a call to, and so is
 /// on the lock screen.
 @override final  bool onLockScreen;
+/// How often the listener has jumped while the voice was wanted. It begins later after a jump
+/// than when it only waits for a sentence to be ready.
+@override final  int jumps;
 
 /// Create a copy of ListeningData
 /// with the given fields replaced by the non-null parameter values.
@@ -1619,18 +1625,18 @@ _$ListeningDataCopyWith<_ListeningData> get copyWith => __$ListeningDataCopyWith
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ListeningData&&(identical(other.book, book) || other.book == book)&&(identical(other.sentence, sentence) || other.sentence == sentence)&&(identical(other.status, status) || other.status == status)&&(identical(other.speed, speed) || other.speed == speed)&&(identical(other.sleepTimer, sleepTimer) || other.sleepTimer == sleepTimer)&&(identical(other.lettersPerSecond, lettersPerSecond) || other.lettersPerSecond == lettersPerSecond)&&(identical(other.hasVoices, hasVoices) || other.hasVoices == hasVoices)&&(identical(other.goesOnAfterCall, goesOnAfterCall) || other.goesOnAfterCall == goesOnAfterCall)&&(identical(other.pausesAfterSentence, pausesAfterSentence) || other.pausesAfterSentence == pausesAfterSentence)&&(identical(other.onLockScreen, onLockScreen) || other.onLockScreen == onLockScreen));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ListeningData&&(identical(other.book, book) || other.book == book)&&(identical(other.sentence, sentence) || other.sentence == sentence)&&(identical(other.status, status) || other.status == status)&&(identical(other.speed, speed) || other.speed == speed)&&(identical(other.sleepTimer, sleepTimer) || other.sleepTimer == sleepTimer)&&(identical(other.lettersPerSecond, lettersPerSecond) || other.lettersPerSecond == lettersPerSecond)&&(identical(other.hasVoices, hasVoices) || other.hasVoices == hasVoices)&&(identical(other.goesOnAfterCall, goesOnAfterCall) || other.goesOnAfterCall == goesOnAfterCall)&&(identical(other.pausesAfterSentence, pausesAfterSentence) || other.pausesAfterSentence == pausesAfterSentence)&&(identical(other.onLockScreen, onLockScreen) || other.onLockScreen == onLockScreen)&&(identical(other.jumps, jumps) || other.jumps == jumps));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,book,sentence,status,speed,sleepTimer,lettersPerSecond,hasVoices,goesOnAfterCall,pausesAfterSentence,onLockScreen);
+    return Object.hash(runtimeType,book,sentence,status,speed,sleepTimer,lettersPerSecond,hasVoices,goesOnAfterCall,pausesAfterSentence,onLockScreen,jumps);
 }
 
 @override
 String toString() {
-    return 'ListeningData(book: $book, sentence: $sentence, status: $status, speed: $speed, sleepTimer: $sleepTimer, lettersPerSecond: $lettersPerSecond, hasVoices: $hasVoices, goesOnAfterCall: $goesOnAfterCall, pausesAfterSentence: $pausesAfterSentence, onLockScreen: $onLockScreen)';
+    return 'ListeningData(book: $book, sentence: $sentence, status: $status, speed: $speed, sleepTimer: $sleepTimer, lettersPerSecond: $lettersPerSecond, hasVoices: $hasVoices, goesOnAfterCall: $goesOnAfterCall, pausesAfterSentence: $pausesAfterSentence, onLockScreen: $onLockScreen, jumps: $jumps)';
 }
 
 
@@ -1641,7 +1647,7 @@ abstract mixin class _$ListeningDataCopyWith<$Res> implements $ListeningDataCopy
   factory _$ListeningDataCopyWith(_ListeningData value, $Res Function(_ListeningData) _then) = __$ListeningDataCopyWithImpl;
 @override @useResult
 $Res call({
- ListeningBook? book, int sentence, NarrationStatus status, double speed, SleepTimer? sleepTimer, double lettersPerSecond, bool hasVoices, bool goesOnAfterCall, bool pausesAfterSentence, bool onLockScreen
+ ListeningBook? book, int sentence, NarrationStatus status, double speed, SleepTimer? sleepTimer, double lettersPerSecond, bool hasVoices, bool goesOnAfterCall, bool pausesAfterSentence, bool onLockScreen, int jumps
 });
 
 
@@ -1658,7 +1664,7 @@ class __$ListeningDataCopyWithImpl<$Res>
 
 /// Create a copy of ListeningData
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? book = freezed,Object? sentence = null,Object? status = null,Object? speed = null,Object? sleepTimer = freezed,Object? lettersPerSecond = null,Object? hasVoices = null,Object? goesOnAfterCall = null,Object? pausesAfterSentence = null,Object? onLockScreen = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? book = freezed,Object? sentence = null,Object? status = null,Object? speed = null,Object? sleepTimer = freezed,Object? lettersPerSecond = null,Object? hasVoices = null,Object? goesOnAfterCall = null,Object? pausesAfterSentence = null,Object? onLockScreen = null,Object? jumps = null,}) {
   return _then(_ListeningData(
 book: freezed == book ? _self.book : book // ignore: cast_nullable_to_non_nullable
 as ListeningBook?,sentence: null == sentence ? _self.sentence : sentence // ignore: cast_nullable_to_non_nullable
@@ -1670,7 +1676,8 @@ as double,hasVoices: null == hasVoices ? _self.hasVoices : hasVoices // ignore: 
 as bool,goesOnAfterCall: null == goesOnAfterCall ? _self.goesOnAfterCall : goesOnAfterCall // ignore: cast_nullable_to_non_nullable
 as bool,pausesAfterSentence: null == pausesAfterSentence ? _self.pausesAfterSentence : pausesAfterSentence // ignore: cast_nullable_to_non_nullable
 as bool,onLockScreen: null == onLockScreen ? _self.onLockScreen : onLockScreen // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,jumps: null == jumps ? _self.jumps : jumps // ignore: cast_nullable_to_non_nullable
+as int,
   ));
 }
 
