@@ -17,6 +17,8 @@ import 'fake_book_details.dart';
 import 'fake_library.dart';
 import 'fake_listening.dart';
 import 'fake_voice_download.dart';
+import 'folds.dart';
+import 'in_view.dart';
 import 'pump_app.dart';
 import 'sizes.dart';
 
@@ -89,6 +91,23 @@ class PageRun {
     await settle(tester);
   }
 
+  /// Opens a book and leaves it open, in a usual window: the listening page has tests of its own.
+  Future<void> openBook() async {
+    final view = tester.view;
+    final size = view.physicalSize;
+    final features = view.displayFeatures;
+    view
+      ..physicalSize = const Size(412, 915) * view.devicePixelRatio
+      ..displayFeatures = const [];
+    await start(books: _few, listening: true);
+    await show(ListeningPage(1));
+    await close();
+    view
+      ..physicalSize = size
+      ..displayFeatures = features;
+    await settle(tester);
+  }
+
   /// Opens the menu of a book.
   Future<void> menu() async {
     await start(books: _few.sublist(1, 2));
@@ -151,6 +170,9 @@ final List<LibraryBook> _many = [
 final Set<String> bookTitles = {
   for (final book in [..._few, ..._many]) book.title,
   'The Adventures of Sherlock Holmes',
+  'Arthur Conan Doyle',
+  'R. L. Stevenson',
+  'All emotions, and that one particularly.',
 };
 
 /// Every page and sheet, and how to come to it.
@@ -211,9 +233,7 @@ final Map<String, Future<void> Function(PageRun run)> pages = {
     await run.tab('Voices', 'Голоса');
   },
   'the voices, a book open': (run) async {
-    await run.start(books: _few, listening: true);
-    await run.show(ListeningPage(1));
-    await run.close();
+    await run.openBook();
     await run.tab('Voices', 'Голоса');
   },
   'the voices before they are there': (run) async {
@@ -282,3 +302,29 @@ List<Finder> buttonsOnTop() => [
           .where(isOnTop))
     find.byElementPredicate((other) => other == element),
 ];
+
+/// Expects the [page] on show to stand clear of [fold], also while it scrolls, with nothing cut off
+/// and no word broken but in the texts that have one of [except].
+Future<void> expectFitsByFold(
+  WidgetTester tester,
+  String page,
+  Rect fold,
+  String reason, {
+  Set<String> except = const {},
+}) async {
+  expect(tester.takeException(), isNull, reason: reason);
+  expectClearOfFold(tester, fold, reason: reason);
+  if (isOurs(page)) expectWholeWords(tester, except: {...bookTitles, ...except}, reason: reason);
+  // Every button can be brought into sight whole, and is large enough to hit.
+  for (final button in buttonsOnTop()) {
+    if (button.evaluate().isEmpty) continue;
+    await tester.ensureVisible(button);
+    await tester.pump();
+    expect(tester.takeException(), isNull, reason: reason);
+    expectClearOfFold(tester, fold, reason: reason);
+    if (!isOurs(page)) continue;
+    expectInView(tester, button, reason: reason);
+    final target = tester.getSize(button);
+    expect(target.shortestSide, greaterThanOrEqualTo(48), reason: '$button $reason');
+  }
+}

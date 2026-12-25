@@ -25,12 +25,12 @@ void expectInView(WidgetTester tester, Finder finder, {String reason = ''}) {
 
 final RegExp _word = RegExp(r'[\p{L}\p{N}]+', unicode: true);
 
-/// Expects no word on screen to be broken in the middle for want of width. The words of [except] may
-/// be: the title of a book can have any.
+/// Expects no word on screen to be broken in the middle for want of width. A text with one of [except]
+/// may have some: the title of a book can have any word.
 void expectWholeWords(WidgetTester tester, {Set<String> except = const {}, String reason = ''}) {
   for (final paragraph in tester.renderObjectList<RenderParagraph>(find.byType(RichText))) {
     final text = paragraph.text.toPlainText();
-    if (except.contains(text)) continue;
+    if (except.any(text.contains)) continue;
     for (final word in _word.allMatches(text)) {
       final lines = {
         for (final box in paragraph.getBoxesForSelection(

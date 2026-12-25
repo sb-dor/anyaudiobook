@@ -9,7 +9,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../helpers/folds.dart';
 import '../helpers/fonts.dart';
-import '../helpers/in_view.dart';
 import '../helpers/pages.dart';
 import '../helpers/sizes.dart';
 
@@ -106,18 +105,7 @@ void main() {
               setLargeText(tester, size, locale, scale: scale);
               tester.view.displayFeatures = [feature];
               await open(PageRun(tester, locale));
-              expect(tester.takeException(), isNull, reason: reason);
-              expectClearOfFold(tester, feature.bounds, reason: reason);
-              if (isOurs(page)) expectWholeWords(tester, except: bookTitles, reason: reason);
-              // Nor while it scrolls, and every button can be brought into sight whole.
-              for (final button in buttonsOnTop()) {
-                if (button.evaluate().isEmpty) continue;
-                await tester.ensureVisible(button);
-                await tester.pump();
-                expect(tester.takeException(), isNull, reason: reason);
-                expectClearOfFold(tester, feature.bounds, reason: reason);
-                if (isOurs(page)) expectInView(tester, button, reason: reason);
-              }
+              await expectFitsByFold(tester, page, feature.bounds, reason);
             }
           });
         }
