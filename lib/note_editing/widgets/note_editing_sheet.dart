@@ -5,6 +5,7 @@ import 'package:anyaudiobook/_core/widget/discard_question.dart';
 import 'package:anyaudiobook/initialization/widget/dependencies_scope.dart';
 import 'package:anyaudiobook/listening/bloc/listening_bloc.dart';
 import 'package:anyaudiobook/listening/widgets/text_direction_of.dart';
+import 'package:anyaudiobook/note_deletion/widgets/note_deletion_config_widget.dart';
 import 'package:anyaudiobook/note_editing/bloc/note_editing_bloc.dart';
 import 'package:anyaudiobook/note_editing/models/note_draft.dart';
 import 'package:anyaudiobook/notes/widgets/note_quote.dart';
@@ -105,6 +106,11 @@ class _NoteEditingSheetState extends State<NoteEditingSheet> with RestorationMix
     if (discard && mounted) Navigator.pop(context);
   }
 
+  Future<void> _delete(int id) async {
+    final isDeleted = await NoteDeletionConfigWidget.show(context, id);
+    if (isDeleted && mounted) Navigator.pop(context);
+  }
+
   void _save() =>
       context.read<NoteEditingBloc>().add(NoteEditingEvent.save(_text.value.text.trim()));
 
@@ -146,6 +152,10 @@ class _NoteEditingSheetState extends State<NoteEditingSheet> with RestorationMix
                   written: written,
                   isBusy: isBusy,
                   startsWriting: widget.startsWriting,
+                  onDelete: switch (note.id) {
+                    final id? when !isBusy => () => _delete(id),
+                    _ => null,
+                  },
                 ),
                 null when data.error != null => const _NotRead(),
                 // The words come within a frame or two: nothing to wait for on screen.
@@ -275,6 +285,7 @@ class _Note extends StatelessWidget {
     required this.written,
     required this.isBusy,
     required this.startsWriting,
+    required this.onDelete,
   });
 
   final String quote;
@@ -282,6 +293,9 @@ class _Note extends StatelessWidget {
   final _Written written;
   final bool isBusy;
   final bool startsWriting;
+
+  /// `null` for a new note, and while it is being saved.
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -333,6 +347,18 @@ class _Note extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: _Failure(localization.noteTooLong(length, noteMaxLength)),
+          ),
+        if (onDelete != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: UiButton.secondary(
+                icon: Icons.delete_outline,
+                label: localization.deleteButton,
+                onPressed: onDelete,
+              ),
+            ),
           ),
       ],
     );

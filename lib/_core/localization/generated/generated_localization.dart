@@ -1271,6 +1271,42 @@ abstract class GeneratedLocalization {
   /// **'Keep writing'**
   String get noteKeepWriting;
 
+  /// No description provided for @noteDeleteQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this note?'**
+  String get noteDeleteQuestion;
+
+  /// No description provided for @noteDeleteText.
+  ///
+  /// In en, this message translates to:
+  /// **'What you wrote will be gone. The book stays as it is.'**
+  String get noteDeleteText;
+
+  /// No description provided for @noteNotDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'The note was not deleted: something went wrong. Try again.'**
+  String get noteNotDeleted;
+
+  /// No description provided for @notePlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play from here'**
+  String get notePlay;
+
+  /// No description provided for @noteChapterTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapter {number}, {title}'**
+  String noteChapterTitle(int number, String title);
+
+  /// No description provided for @notesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No notes yet. Press “Note” while you listen to write about the sentence you hear.'**
+  String get notesEmpty;
+
   /// No description provided for @sleepTitle.
   ///
   /// In en, this message translates to:

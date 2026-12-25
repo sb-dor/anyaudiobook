@@ -641,6 +641,27 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
   String get noteKeepWriting => 'Писать дальше';
 
   @override
+  String get noteDeleteQuestion => 'Удалить эту заметку?';
+
+  @override
+  String get noteDeleteText => 'Написанное вами исчезнет. Книга останется как есть.';
+
+  @override
+  String get noteNotDeleted => 'Заметка не удалена: что-то пошло не так. Попробуйте ещё раз.';
+
+  @override
+  String get notePlay => 'Слушать отсюда';
+
+  @override
+  String noteChapterTitle(int number, String title) {
+    return 'Глава $number, $title';
+  }
+
+  @override
+  String get notesEmpty =>
+      'Заметок пока нет. Нажмите «Заметка» во время чтения, чтобы записать мысль о предложении, которое слышите.';
+
+  @override
   String get sleepTitle => 'Остановить чтение';
 
   @override

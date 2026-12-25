@@ -646,6 +646,27 @@ class GeneratedLocalizationEn extends GeneratedLocalization {
   String get noteKeepWriting => 'Keep writing';
 
   @override
+  String get noteDeleteQuestion => 'Delete this note?';
+
+  @override
+  String get noteDeleteText => 'What you wrote will be gone. The book stays as it is.';
+
+  @override
+  String get noteNotDeleted => 'The note was not deleted: something went wrong. Try again.';
+
+  @override
+  String get notePlay => 'Play from here';
+
+  @override
+  String noteChapterTitle(int number, String title) {
+    return 'Chapter $number, $title';
+  }
+
+  @override
+  String get notesEmpty =>
+      'No notes yet. Press “Note” while you listen to write about the sentence you hear.';
+
+  @override
   String get sleepTitle => 'Stop reading after';
 
   @override
