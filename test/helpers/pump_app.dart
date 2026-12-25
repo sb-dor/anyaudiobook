@@ -17,6 +17,7 @@ import 'fake_book_deletion.dart';
 import 'fake_book_details.dart';
 import 'fake_library.dart';
 import 'fake_listening.dart';
+import 'fake_notes.dart';
 import 'fake_preferences.dart';
 import 'fake_sample_player.dart';
 import 'fake_saved_places.dart';
@@ -60,6 +61,7 @@ Future<Dependencies> pumpApp(
   FakeSamplePlayer? samples,
   FakeListeningRepository? listening,
   FakeSavedPlacesRepository? savedPlaces,
+  FakeNotes? notes,
   IBookNarrator? narrator,
   FakeMediaControls? controls,
   FakeSoundSession? sound,
@@ -90,6 +92,7 @@ Future<Dependencies> pumpApp(
     speed: bloc.state.data.speed,
   );
   _closeAfterTest(listeningBloc);
+  final allNotes = notes ?? FakeNotes();
   final dependencies = Dependencies()
     ..settingsBloc = bloc
     ..voiceDownloadBloc = voiceDownloadBloc
@@ -100,6 +103,9 @@ Future<Dependencies> pumpApp(
     ..bookDetailsRepository = details ?? FakeBookDetailsRepository()
     ..bookDeletionRepository = deletion ?? FakeBookDeletionRepository()
     ..savedPlacesRepository = savedPlaces ?? FakeSavedPlacesRepository()
+    ..notesRepository = allNotes
+    ..noteEditingRepository = allNotes
+    ..noteDeletionRepository = allNotes
     ..samplePlayer = samples ?? FakeSamplePlayer();
   final scaler =
       textScaler ??

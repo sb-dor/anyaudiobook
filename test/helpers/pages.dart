@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:anyaudiobook/_core/navigation/app_navigator.dart';
 import 'package:anyaudiobook/_core/navigation/app_pages.dart';
 import 'package:anyaudiobook/book_adding/models/book_adding_progress.dart';
 import 'package:anyaudiobook/home/widgets/home_screen.dart';
 import 'package:anyaudiobook/library/models/library_book.dart';
 import 'package:anyaudiobook/library/widgets/library_screen.dart';
+import 'package:anyaudiobook/note_deletion/widgets/note_deletion_config_widget.dart';
+import 'package:anyaudiobook/note_editing/widgets/note_editing_config_widget.dart';
+import 'package:anyaudiobook/notes/models/book_note.dart';
 import 'package:anyaudiobook/voice_download/data/voice_download_repository.dart';
 import 'package:anyaudiobook/voice_download/models/voice_download_problem.dart';
 import 'package:book_reader/book_reader.dart';
@@ -16,6 +21,7 @@ import 'fake_book_adding.dart';
 import 'fake_book_details.dart';
 import 'fake_library.dart';
 import 'fake_listening.dart';
+import 'fake_notes.dart';
 import 'fake_voice_download.dart';
 import 'folds.dart';
 import 'in_view.dart';
@@ -47,6 +53,7 @@ class PageRun {
     bool listening = false,
     Exception? libraryFailure,
     FakeBookDetailsRepository? details,
+    FakeNotes? notes,
   }) async {
     // Another start, not a rebuild of the same app.
     await tester.pumpWidget(const SizedBox.shrink());
@@ -58,6 +65,7 @@ class PageRun {
       adding: adding,
       picker: FakeBookFilePicker(),
       details: details,
+      notes: notes,
       listening: listening ? FakeListeningRepository([listeningBook(1)]) : null,
     );
   }
@@ -92,14 +100,14 @@ class PageRun {
   }
 
   /// Opens a book and leaves it open, in a usual window: the listening page has tests of its own.
-  Future<void> openBook() async {
+  Future<void> openBook({FakeNotes? notes}) async {
     final view = tester.view;
     final size = view.physicalSize;
     final features = view.displayFeatures;
     view
       ..physicalSize = const Size(412, 915) * view.devicePixelRatio
       ..displayFeatures = const [];
-    await start(books: _few, listening: true);
+    await start(books: _few, listening: true, notes: notes);
     await show(ListeningPage(1));
     await close();
     view
@@ -115,6 +123,19 @@ class PageRun {
     await tester.ensureVisible(book);
     await tester.pump();
     await tester.longPress(book);
+    await settle(tester);
+  }
+
+  /// Opens the notes, or the sheet with the note about [sentence] over them.
+  Future<void> notes({int? sentence}) async {
+    await start(notes: FakeNotes(_notes));
+    await tab('Notes', 'Заметки');
+    if (sentence == null) return;
+    NoteEditingConfigWidget.show(
+      tester.element(find.byType(HomeScreen)),
+      bookId: 1,
+      sentence: sentence,
+    );
     await settle(tester);
   }
 
@@ -164,6 +185,24 @@ final List<LibraryBook> _few = [
 final List<LibraryBook> _many = [
   for (var i = 1; i < 40; i++)
     libraryBook(i, title: 'Book number $i', openedAt: i == 1 ? DateTime(2026) : null),
+];
+
+const String _quote = 'In his eyes she eclipses and predominates the whole of her sex.';
+
+final List<BookNote> _notes = [
+  for (var sentence = 1; sentence < 4; sentence++)
+    bookNote(
+      sentence,
+      quote: _quote,
+      content: 'Watson says this first, then spends the chapter explaining it.',
+    ),
+  bookNote(
+    2,
+    bookId: 2,
+    bookTitle: 'Treasure Island',
+    quote: _quote * 8,
+    content: 'So he does. ' * 60,
+  ),
 ];
 
 /// Words of the books, not of the app.
@@ -266,9 +305,34 @@ final Map<String, Future<void> Function(PageRun run)> pages = {
     await run.show(const LicencesPage());
     await run.tap(find.text('Supertonic 3').last);
   },
-  'the notes': (run) async {
+  'no notes': (run) async {
     await run.start();
     await run.tab('Notes', 'Заметки');
+  },
+  'notes that failed': (run) async {
+    await run.start(notes: FakeNotes()..watchFailure = Exception('database'));
+    await run.tab('Notes', 'Заметки');
+  },
+  'the notes': (run) => run.notes(),
+  'the notes, a book open': (run) async {
+    await run.openBook(notes: FakeNotes(_notes));
+    await run.tab('Notes', 'Заметки');
+  },
+  'a new note': (run) => run.notes(sentence: 0),
+  'a note to edit': (run) => run.notes(sentence: 2),
+  'the question before a note is given up': (run) async {
+    await run.notes(sentence: 0);
+    await run.tester.enterText(find.byType(TextField), 'So he does.');
+    await run.tester.pump();
+    await run.tester.binding.handlePopRoute();
+    await settle(run.tester);
+  },
+  'the question before a note is deleted': (run) async {
+    await run.notes();
+    unawaited(
+      NoteDeletionConfigWidget.show(run.tester.element(find.byType(HomeScreen)), _notes.first.id),
+    );
+    await settle(run.tester);
   },
 };
 

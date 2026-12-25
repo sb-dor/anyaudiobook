@@ -305,6 +305,12 @@ events are added in this version. **(call)**
 - Contents, with Chapters and Saved places, is a sheet over the player, not a page of its own.
 - Where a pane or a column shows the notes, all saved places of the book stand under them, each with
   its chapter, below the title "Saved places in this book".
+- A sentence has one note as the listener meets it: "Note" on a sentence that has one opens it.
+- Editing and deleting a note: a tap on a note opens it in the sheet of "New note", with "Delete";
+  beside the list "Edit" stands between "Play from here" and "Delete", and the chosen note has a
+  border of ink. With a fold that runs across, the note stands below it.
+- Closing the sheet with text that is not saved asks first. Over the keyboard in a low window Save
+  stands beside the title, and the rest scrolls.
 
 ## Proof that it works
 

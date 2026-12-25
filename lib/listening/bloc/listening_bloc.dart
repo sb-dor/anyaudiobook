@@ -27,6 +27,12 @@ sealed class ListeningEvent with _$ListeningEvent {
   /// Pauses, and does not go on after a call either.
   const factory ListeningEvent.pause() = _Listening$PauseEvent;
 
+  /// Pauses while the listener writes.
+  const factory ListeningEvent.waitForWriting() = _Listening$WaitForWritingEvent;
+
+  /// The listener has written: goes on if that is what the voice waited for.
+  const factory ListeningEvent.written() = _Listening$WrittenEvent;
+
   /// Goes to the next sentence; nowhere from the last one.
   const factory ListeningEvent.nextSentence() = _Listening$NextSentenceEvent;
 
@@ -113,6 +119,10 @@ abstract class ListeningData with _$ListeningData {
     /// Whether a call has paused the voice, which goes on after it.
     required bool goesOnAfterCall,
 
+    /// Whether the voice has paused for the listener to write, and goes on after that. Anything else
+    /// that plays or pauses ends this: it is what the listener wished last.
+    required bool goesOnAfterWriting,
+
     /// Whether the narrator has been told to pause after this sentence.
     required bool pausesAfterSentence,
 
@@ -136,6 +146,7 @@ abstract class ListeningData with _$ListeningData {
     lettersPerSecond: _usualLettersPerSecond,
     hasVoices: false,
     goesOnAfterCall: false,
+    goesOnAfterWriting: false,
     pausesAfterSentence: false,
     onLockScreen: false,
     jumps: 0,
@@ -194,6 +205,8 @@ final class ListeningBloc extends Bloc<ListeningEvent, ListeningState> {
         final _Listening$OpenEvent event => _listening$OpenEvent(event, emit),
         final _Listening$PlayEvent event => _listening$PlayEvent(event, emit),
         final _Listening$PauseEvent event => _listening$PauseEvent(event, emit),
+        final _Listening$WaitForWritingEvent event => _listening$WaitForWritingEvent(event, emit),
+        final _Listening$WrittenEvent event => _listening$WrittenEvent(event, emit),
         final _Listening$NextSentenceEvent event => _listening$NextSentenceEvent(event, emit),
         final _Listening$PreviousSentenceEvent event => _listening$PreviousSentenceEvent(
           event,
@@ -289,6 +302,26 @@ final class ListeningBloc extends Bloc<ListeningEvent, ListeningState> {
     _Listening$PauseEvent event,
     Emitter<ListeningState> emit,
   ) async => _pause(emit);
+
+  /// Pauses for a while.
+  Future<void> _listening$WaitForWritingEvent(
+    _Listening$WaitForWritingEvent event,
+    Emitter<ListeningState> emit,
+  ) async {
+    // The voice may have stopped by itself just before.
+    _follow(state.data, emit);
+    if (!state.data.canPause) return;
+    _pause(emit);
+    emit(ListeningState.idle(data: state.data.copyWith(goesOnAfterWriting: true)));
+  }
+
+  /// Goes on after the while.
+  Future<void> _listening$WrittenEvent(
+    _Listening$WrittenEvent event,
+    Emitter<ListeningState> emit,
+  ) async {
+    if (state.data.goesOnAfterWriting) await _play(emit);
+  }
 
   /// Goes to the next sentence.
   Future<void> _listening$NextSentenceEvent(
@@ -396,7 +429,12 @@ final class ListeningBloc extends Bloc<ListeningEvent, ListeningState> {
       hasVoices
           ? data
           // A Play button on the lock screen would do nothing.
-          : data.copyWith(goesOnAfterCall: false, pausesAfterSentence: false, onLockScreen: false),
+          : data.copyWith(
+              goesOnAfterCall: false,
+              goesOnAfterWriting: false,
+              pausesAfterSentence: false,
+              onLockScreen: false,
+            ),
       emit,
     );
     if (!hasVoices) await _sound.release(SoundUser.book);
@@ -479,7 +517,8 @@ final class ListeningBloc extends Bloc<ListeningEvent, ListeningState> {
       case SoundInterruption.over:
         if (state.data.goesOnAfterCall) await _play(emit);
       case SoundInterruption.lost:
-        if (_sounds(state.data)) _pause(emit);
+        // While the listener writes, too: the voice would go on where nobody expects it.
+        if (_sounds(state.data) || state.data.goesOnAfterWriting) _pause(emit);
     }
   }
 
@@ -490,7 +529,7 @@ final class ListeningBloc extends Bloc<ListeningEvent, ListeningState> {
   ) async => _follow(state.data, emit);
 
   Future<void> _play(Emitter<ListeningState> emit) async {
-    final data = state.data;
+    final data = state.data.copyWith(goesOnAfterWriting: false);
     if (data.book == null || !data.hasVoices || data.isPlaying) return;
     // Before the first sentence is ready: a call is told only to who has the sound.
     switch (await _sound.take(SoundUser.book)) {
@@ -514,6 +553,7 @@ final class ListeningBloc extends Bloc<ListeningEvent, ListeningState> {
     _follow(
       data.copyWith(
         goesOnAfterCall: false,
+        goesOnAfterWriting: false,
         pausesAfterSentence: false,
         sleepTimer: slept ? null : data.sleepTimer,
       ),
@@ -620,6 +660,7 @@ final class ListeningBloc extends Bloc<ListeningEvent, ListeningState> {
       status: NarrationStatus.paused,
       sleepTimer: data.sleepTimer is SleepAfter && !isTimeUp ? data.sleepTimer : null,
       goesOnAfterCall: false,
+      goesOnAfterWriting: false,
       pausesAfterSentence: false,
       onLockScreen: false,
     );

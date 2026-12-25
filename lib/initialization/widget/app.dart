@@ -26,6 +26,9 @@ class App extends StatelessWidget {
       onGenerateTitle: (context) => Localization.of(context).appTitle,
       debugShowCheckedModeBanner: false,
 
+      // Android may end the app in the background: a note that is being written comes back.
+      restorationScopeId: 'app',
+
       // Localizations
       localizationsDelegates: const <LocalizationsDelegate<Object?>>[
         GlobalMaterialLocalizations.delegate,

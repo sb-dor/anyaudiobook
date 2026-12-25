@@ -1,10 +1,11 @@
 import 'package:anyaudiobook/_core/localization/localization.dart';
+import 'package:anyaudiobook/_core/widget/not_read.dart';
 import 'package:anyaudiobook/listening/widgets/player_icon.dart';
 import 'package:anyaudiobook/saved_places/bloc/saved_places_bloc.dart';
 import 'package:anyaudiobook/saved_places/models/saved_place.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:ui/ui.dart' show AppColorsContext, AppFonts, UiButton;
+import 'package:ui/ui.dart' show AppColorsContext, AppFonts;
 
 /// How a saved place looks.
 enum SavedPlaceLook {
@@ -37,7 +38,11 @@ class SavedPlacesSliver extends StatelessWidget {
     buildWhen: (previous, state) =>
         previous.data.places != state.data.places || previous.data.error != state.data.error,
     builder: (context, state) => switch (state.data.places) {
-      null when state.data.error != null => const SliverToBoxAdapter(child: _NotRead()),
+      null when state.data.error != null => SliverToBoxAdapter(
+        child: NotRead(
+          onTryAgain: () => context.read<SavedPlacesBloc>().add(const SavedPlacesEvent.load()),
+        ),
+      ),
       null => const SliverToBoxAdapter(),
       [] => const SliverToBoxAdapter(child: _HowToSave()),
       final places => SliverList.separated(
@@ -178,7 +183,7 @@ class _ChapterOf extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Text(
-    Localization.of(context).savedPlaceChapter(place.chapter),
+    Localization.of(context).chapterNumber(place.chapter),
     style: TextStyle(fontSize: 13, height: 1.4, color: context.colors.muted),
   );
 }
@@ -191,30 +196,4 @@ class _HowToSave extends StatelessWidget {
     Localization.of(context).savedPlacesEmpty,
     style: TextStyle(fontSize: 15, height: 1.45, color: context.colors.muted),
   );
-}
-
-class _NotRead extends StatelessWidget {
-  const _NotRead();
-
-  @override
-  Widget build(BuildContext context) {
-    final localization = Localization.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 12,
-      children: <Widget>[
-        Semantics(
-          liveRegion: true,
-          child: Text(
-            localization.somethingWentWrong,
-            style: TextStyle(fontSize: 15, height: 1.45, color: context.colors.muted),
-          ),
-        ),
-        UiButton.secondary(
-          label: localization.tryAgainButton,
-          onPressed: () => context.read<SavedPlacesBloc>().add(const SavedPlacesEvent.load()),
-        ),
-      ],
-    );
-  }
 }

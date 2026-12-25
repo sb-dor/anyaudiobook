@@ -85,6 +85,7 @@ void main() {
                     'Предыдущее предложение',
                     'Слушать',
                     'Следующий абзац',
+                    'Заметка',
                     'Сохранить место',
                     'Главы и сохранённые места',
                   ]
@@ -93,6 +94,7 @@ void main() {
                     'Previous sentence',
                     'Play',
                     'Next paragraph',
+                    'Note',
                     'Save place',
                     'Chapters and saved places',
                   ]) {

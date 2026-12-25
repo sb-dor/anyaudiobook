@@ -7,6 +7,9 @@ import 'package:anyaudiobook/book_details/data/book_details_repository.dart';
 import 'package:anyaudiobook/initialization/widget/dependencies_scope.dart';
 import 'package:anyaudiobook/library/data/library_repository.dart';
 import 'package:anyaudiobook/listening/bloc/listening_bloc.dart';
+import 'package:anyaudiobook/note_deletion/data/note_deletion_repository.dart';
+import 'package:anyaudiobook/note_editing/data/note_editing_repository.dart';
+import 'package:anyaudiobook/notes/data/notes_repository.dart';
 import 'package:anyaudiobook/saved_places/data/saved_places_repository.dart';
 import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
 import 'package:anyaudiobook/voice_download/bloc/voice_download_bloc.dart';
@@ -64,6 +67,15 @@ class Dependencies {
 
   /// The sentences marked to come back to.
   late final ISavedPlacesRepository savedPlacesRepository;
+
+  /// The notes, to look at.
+  late final INotesRepository notesRepository;
+
+  /// Writes notes.
+  late final INoteEditingRepository noteEditingRepository;
+
+  /// Deletes notes.
+  late final INoteDeletionRepository noteDeletionRepository;
 
   /// The open book and the voice that reads it, on whatever screen the user is.
   late final ListeningBloc listeningBloc;

@@ -85,9 +85,18 @@ Future<void> _check(
   if (hasFoldDown) expectPaneWhole(tester, ru: ru, reason: 'the notes');
   for (final label
       in ru
-          ? ['Предыдущий абзац', 'Слушать', 'Следующий абзац', 'Сохранить место']
-          : ['Previous paragraph', 'Play', 'Next paragraph', 'Save place']) {
+          ? ['Предыдущий абзац', 'Слушать', 'Следующий абзац']
+          : ['Previous paragraph', 'Play', 'Next paragraph']) {
     expectInView(tester, find.bySemanticsLabel(label));
+  }
+  for (final label in ru ? ['Заметка', 'Сохранить место'] : ['Note', 'Save place']) {
+    final tool = find.bySemanticsLabel(label);
+    // The strip at the right scrolls where it is too low for all that stands in it.
+    if (tester.view.physicalSize.height / tester.view.devicePixelRatio < 508) {
+      await tester.ensureVisible(tool);
+      await settle(tester);
+    }
+    expectInView(tester, tool);
   }
   if (tester.any(playerPaneSwitch)) {
     await tester.tap(find.text(ru ? 'Главы' : 'Chapters'));

@@ -589,7 +589,7 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
   String get savedPlaceNotSaved => 'Не сохранено';
 
   @override
-  String savedPlaceChapter(int number) {
+  String chapterNumber(int number) {
     return 'Глава $number';
   }
 
@@ -600,6 +600,66 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
   @override
   String get savedPlaceNotChanged =>
       'Сохранённые места не изменились: что-то пошло не так. Попробуйте ещё раз.';
+
+  @override
+  String get note => 'Заметка';
+
+  @override
+  String get noteNew => 'Новая заметка';
+
+  @override
+  String get noteEdit => 'Изменить заметку';
+
+  @override
+  String get noteText => 'Ваша заметка';
+
+  @override
+  String noteVoiceWaits(String voice) {
+    return '$voice ждёт, пока вы пишете.';
+  }
+
+  @override
+  String noteTooLong(int count, int limit) {
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+    final intl.NumberFormat limitNumberFormat = intl.NumberFormat.decimalPattern(localeName);
+    final String limitString = limitNumberFormat.format(limit);
+
+    return 'Слишком длинно: $countString из $limitString знаков.';
+  }
+
+  @override
+  String get noteSave => 'Сохранить заметку';
+
+  @override
+  String get noteNotSaved => 'Заметка не сохранена: что-то пошло не так. Попробуйте ещё раз.';
+
+  @override
+  String get noteDiscardQuestion => 'Удалить этот текст?';
+
+  @override
+  String get noteKeepWriting => 'Писать дальше';
+
+  @override
+  String get noteDeleteQuestion => 'Удалить эту заметку?';
+
+  @override
+  String get noteDeleteText => 'Написанное вами исчезнет. Книга останется как есть.';
+
+  @override
+  String get noteNotDeleted => 'Заметка не удалена: что-то пошло не так. Попробуйте ещё раз.';
+
+  @override
+  String get notePlay => 'Слушать отсюда';
+
+  @override
+  String noteChapterTitle(int number, String title) {
+    return 'Глава $number, $title';
+  }
+
+  @override
+  String get notesEmpty =>
+      'Заметок пока нет. Нажмите «Заметка» во время чтения, чтобы записать мысль о предложении, которое слышите.';
 
   @override
   String get sleepTitle => 'Остановить чтение';

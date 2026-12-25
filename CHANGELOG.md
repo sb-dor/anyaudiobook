@@ -61,6 +61,10 @@ changed for them, not which files changed. See `docs/rules/configuration.md`, "C
   scroll behind the bar at the bottom.
 - In small windows with large text no button is cut off and no word of the app is broken.
 - On a Mac the window can be made no smaller than the pages need.
+- Notes: write what you think about the sentence you hear. The voice waits while you write, and goes
+  on afterwards if it was reading. The sentence is marked blue in the book, and the Notes tab lists
+  all notes by book, to change, to delete, or to listen on from there. What you type is not lost by
+  turning or folding the device, nor when Android ends the app in the background.
 
 ## [1.0.0] - 2026-12-24
 

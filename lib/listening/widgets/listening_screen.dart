@@ -10,8 +10,9 @@ import 'package:anyaudiobook/listening/widgets/listening_layout_view.dart';
 import 'package:anyaudiobook/listening/widgets/notes_pane.dart';
 import 'package:anyaudiobook/listening/widgets/player_icon.dart';
 import 'package:anyaudiobook/listening/widgets/reading_look_sheet.dart';
-import 'package:anyaudiobook/listening/widgets/text_direction_of.dart';
 import 'package:anyaudiobook/narration/data/book_narrator.dart';
+import 'package:anyaudiobook/notes/bloc/notes_bloc.dart';
+import 'package:anyaudiobook/notes/models/book_note.dart';
 import 'package:anyaudiobook/saved_places/bloc/saved_places_bloc.dart';
 import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
 import 'package:anyaudiobook/settings/models/app_settings.dart';
@@ -99,11 +100,7 @@ class _ListeningScreenState extends State<ListeningScreen> {
               },
               notes: (padding) => switch (book) {
                 null => const SizedBox.shrink(),
-                _ => NotesPane(
-                  padding: padding,
-                  textDirection: textDirectionOf(book),
-                  onPlaceOpened: _text.goTo,
-                ),
+                _ => NotesPane(bloc: bloc, book: book, onOpened: _text.goTo, padding: padding),
               },
               download: now.hasVoices ? null : const VoiceDownloadStatus(),
               pane: _pane,
@@ -138,14 +135,17 @@ class _Text extends StatelessWidget {
     builder: (context, size) => BlocSelector<ListeningBloc, ListeningState, int>(
       bloc: bloc,
       selector: (state) => state.data.sentence,
-      builder: (context, sentence) => BookTextView(
-        controller: controller,
-        book: book,
-        sentence: sentence,
-        noted: const <int>{},
-        textSize: AppSettings.readingSizes[size],
-        padding: padding,
-        onSentenceTap: (sentence) => bloc.add(ListeningEvent.jumpTo(sentence)),
+      builder: (context, sentence) => BlocSelector<NotesBloc, NotesState, List<BookNote>?>(
+        selector: (state) => state.data.notes,
+        builder: (context, notes) => BookTextView(
+          controller: controller,
+          book: book,
+          sentence: sentence,
+          noted: <int>{...?notes?.map((note) => note.sentence)},
+          textSize: AppSettings.readingSizes[size],
+          padding: padding,
+          onSentenceTap: (sentence) => bloc.add(ListeningEvent.jumpTo(sentence)),
+        ),
       ),
     ),
   );

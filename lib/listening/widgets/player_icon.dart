@@ -38,6 +38,9 @@ enum PlayerIcons {
     [(4, 12), (20, 12)],
     [(4, 18), (14, 18)],
   ]),
+  note([
+    [(4, 20), (5, 15.5), (16, 4.5), (19.5, 8), (8.5, 19), (4, 20)],
+  ]),
   place([_bookmark]),
   placeSaved([_bookmark]),
   check([

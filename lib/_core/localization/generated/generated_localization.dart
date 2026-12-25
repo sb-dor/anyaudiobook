@@ -1193,11 +1193,11 @@ abstract class GeneratedLocalization {
   /// **'Not saved'**
   String get savedPlaceNotSaved;
 
-  /// No description provided for @savedPlaceChapter.
+  /// No description provided for @chapterNumber.
   ///
   /// In en, this message translates to:
   /// **'Chapter {number}'**
-  String savedPlaceChapter(int number);
+  String chapterNumber(int number);
 
   /// No description provided for @savedPlacesEmpty.
   ///
@@ -1210,6 +1210,102 @@ abstract class GeneratedLocalization {
   /// In en, this message translates to:
   /// **'Your saved places were not changed: something went wrong. Try again.'**
   String get savedPlaceNotChanged;
+
+  /// No description provided for @note.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get note;
+
+  /// No description provided for @noteNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New note'**
+  String get noteNew;
+
+  /// No description provided for @noteEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit note'**
+  String get noteEdit;
+
+  /// No description provided for @noteText.
+  ///
+  /// In en, this message translates to:
+  /// **'Your note'**
+  String get noteText;
+
+  /// No description provided for @noteVoiceWaits.
+  ///
+  /// In en, this message translates to:
+  /// **'{voice} waits while you write.'**
+  String noteVoiceWaits(String voice);
+
+  /// No description provided for @noteTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Too long: {count} of {limit} characters.'**
+  String noteTooLong(int count, int limit);
+
+  /// No description provided for @noteSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save note'**
+  String get noteSave;
+
+  /// No description provided for @noteNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The note was not saved: something went wrong. Try again.'**
+  String get noteNotSaved;
+
+  /// No description provided for @noteDiscardQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard what you wrote?'**
+  String get noteDiscardQuestion;
+
+  /// No description provided for @noteKeepWriting.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep writing'**
+  String get noteKeepWriting;
+
+  /// No description provided for @noteDeleteQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this note?'**
+  String get noteDeleteQuestion;
+
+  /// No description provided for @noteDeleteText.
+  ///
+  /// In en, this message translates to:
+  /// **'What you wrote will be gone. The book stays as it is.'**
+  String get noteDeleteText;
+
+  /// No description provided for @noteNotDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'The note was not deleted: something went wrong. Try again.'**
+  String get noteNotDeleted;
+
+  /// No description provided for @notePlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play from here'**
+  String get notePlay;
+
+  /// No description provided for @noteChapterTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapter {number}, {title}'**
+  String noteChapterTitle(int number, String title);
+
+  /// No description provided for @notesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No notes yet. Press “Note” while you listen to write about the sentence you hear.'**
+  String get notesEmpty;
 
   /// No description provided for @sleepTitle.
   ///
