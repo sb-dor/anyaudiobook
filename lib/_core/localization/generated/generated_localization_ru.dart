@@ -722,7 +722,7 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
       'Изменения не сохранены: что-то пошло не так. Попробуйте ещё раз.';
 
   @override
-  String get discardTitle => 'Не сохранять изменения?';
+  String get discardTitle => 'Сбросить правки?';
 
   @override
   String get discardKeep => 'Вернуться к книге';

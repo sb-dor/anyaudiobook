@@ -268,6 +268,15 @@ final Map<String, Future<void> Function(PageRun run)> pages = {
     await run.details();
     await run.tap(find.text(run.russian ? 'Голос' : 'Voice'));
   },
+  'the question before changes of a book are given up': (run) async {
+    await run.details();
+    await run.tap(find.text('R. L. Stevenson').last);
+    await run.tester.enterText(find.byType(TextField), 'Arthur Conan Doyle');
+    await run.tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle(run.tester);
+    await run.tester.binding.handlePopRoute();
+    await settle(run.tester);
+  },
   'the first launch': (run) => run.start(firstLaunch: true, voices: FakeVoiceDownloadRepository()),
   'the voices': (run) async {
     await run.start();
