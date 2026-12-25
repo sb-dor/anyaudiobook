@@ -190,10 +190,7 @@ InitializationStep voicesStep({
   final folder = await _folder(supportDirectory);
   final bloc = dependencies.voiceDownloadBloc = VoiceDownloadBloc(
     repository: VoiceDownloadRepositoryImpl(
-      downloader: BackgroundFileDownloader(
-        supportDirectory: folder,
-        partialFolder: partialVoicesFolder,
-      ),
+      downloader: BackgroundFileDownloader(supportDirectory: folder, folder: voicesRoot),
       preferences: dependencies.sharedPreferences,
       supportDirectory: folder,
       baseUrl: Config.voiceBaseUrl,

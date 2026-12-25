@@ -4,12 +4,14 @@ import 'package:anyaudiobook/_core/navigation/app_navigator.dart';
 import 'package:anyaudiobook/_core/navigation/app_pages.dart';
 import 'package:anyaudiobook/home/widgets/home_tabs.dart';
 import 'package:anyaudiobook/library/widgets/library_screen.dart';
+import 'package:anyaudiobook/voice_download/data/voice_download_repository.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/ui.dart' show AppColors;
 
 import '../helpers/fake_library.dart';
+import '../helpers/fake_voice_download.dart';
 import '../helpers/pump_app.dart';
 
 const Size _phone = Size(390, 844);
@@ -51,6 +53,30 @@ Future<bool> _backLeavesApp(WidgetTester tester) async {
 BuildContext _insideTab(WidgetTester tester, String title) => tester.element(_title(title));
 
 void main() {
+  testWidgets('a download hears of the app leaving the front and coming back', (tester) async {
+    addTearDown(() => tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
+    final voices = FakeVoiceDownloadRepository(
+      left: const UnfinishedDownload(done: 0, paused: false),
+    );
+    await pumpApp(tester, voices: voices);
+    expect(voices.calls, <String>['download']);
+
+    // At the first sign: once the app is in the background, iOS puts off what it asks for.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pumpAndSettle();
+    expect(voices.calls, <String>['download', 'handOver']);
+
+    <AppLifecycleState>[
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ].forEach(tester.binding.handleAppLifecycleStateChanged);
+    await tester.pumpAndSettle();
+    expect(voices.calls.last, 'lookAgain');
+  });
+
   group('the tabs', () {
     testWidgets('sit at the bottom of a phone', (tester) async {
       setWindow(tester, _phone);

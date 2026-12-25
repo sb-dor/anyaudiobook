@@ -80,7 +80,7 @@ to the owner with the screens as "ten free voices, English and Russian".
 - Engine: `sherpa_onnx` 2.0.4 or later. Versions before 2.0.0 bundled GPL code (espeak-ng); 2.0.0
   removed it. Do not go below 2.0.0.
 - Files, from `https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4/<file>`
-  (a fixed revision; the server supports resuming):
+  (a fixed revision; the server gives any part of a file):
 
 | File | Bytes | SHA-256 |
 |---|---|---|
@@ -93,7 +93,11 @@ to the owner with the screens as "ten free voices, English and Russian".
 | `tts.json` | 8253 | `42078d3aef1cd43ab43021f3c54f47d2d75ceb4e75f627f118890128b06a0d09` |
 
   Total 145,295,768 bytes, shown as "145 MB". **(call)** Separate files instead of the 129 MB
-  archive: no slow unpacking on the phone, and each file resumes and is checked on its own.
+  archive: no slow unpacking on the phone, and each file is checked on its own.
+- A file is fetched in pieces of 2 MB. Finished pieces are kept whatever happens to the app, the
+  connection or the disk; only those on their way are fetched again: up to 3 on Android, 6 on iOS.
+  iOS gets all that are left when the app leaves the front, or it would hardly go on without it.
+  Until the end of that download a pause or a swipe-away on iOS can cost more.
 - A file counts as present only after its size and SHA-256 match. A mismatch deletes that file and
   downloads it again once; a second mismatch is an error with "Try again".
 - Stored in `<application support>/voices/supertonic-3/`, left out of iCloud and Android backups.

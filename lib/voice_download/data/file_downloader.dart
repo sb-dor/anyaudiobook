@@ -1,31 +1,28 @@
 /// Downloads files that go on arriving while the app is in the background or closed.
 abstract interface class IFileDownloader {
-  /// Downloads [from] to the file [to], a path with `/` below the app's support folder, and tells
-  /// how far it is. The stream closes once the whole file stands there, and stays silent while
-  /// paused.
+  /// Downloads [from], a file of [bytes], to the file [to], a path with `/` below the app's support
+  /// folder, and tells how many bytes are here. The stream closes once the whole file stands there,
+  /// and after a [stop].
   ///
   /// What arrived of the file before, in this run of the app or an earlier one, is not fetched
-  /// again. Cancelling the subscription only stops the telling.
+  /// again, but for the last few megabytes. Cancelling the subscription only stops the telling.
   ///
-  /// The stream fails with a [FileDownloadException].
-  Stream<FileProgress> download(Uri from, {required String to});
+  /// The stream fails with a [FileDownloadException], or with the error of the system.
+  Stream<int> download(Uri from, {required String to, required int bytes});
 
-  /// Holds every file on its way until [resume], also over a restart of the app. A [download] asked
-  /// for later goes on with all of them.
-  Future<void> pause();
+  /// Stops every file on its way. What arrived of them stays for the next [download].
+  Future<void> stop();
 
-  Future<void> resume();
+  /// Gives the system all that is still to come: the app leaves the front, and may not run for long.
+  void handOver();
 
-  /// Stops every file on its way and deletes what arrived of it; their streams close.
-  Future<void> cancel();
-}
+  /// Makes sure that what is on its way still is, and asks anew for what is not. The downloader does so
+  /// by itself when nothing has been heard for a while; this is for the app coming back to the front.
+  void lookAgain();
 
-/// How far a file is.
-final class FileProgress {
-  const FileProgress(this.fraction);
-
-  /// From 0 to 1.
-  final double fraction;
+  /// Whether the device has room for more. The systems do not always say that a full storage was
+  /// what stopped a file.
+  bool get hasRoom;
 }
 
 /// A file did not arrive. Names neither the file nor its address.
