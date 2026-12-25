@@ -26,7 +26,8 @@ screens for simple phones, foldables, iPhone Duo and larger.
 
 - Scanned PDFs (text recognition), copy-protected books, Kindle files (MOBI, AZW).
 - Accounts, sync, cloud voices, sharing, exporting audio.
-- Pictures, tables and footnote popups from the book. Text only.
+- Pictures, the grid of a table and footnote popups from the book. Text only: the cells of a table are
+  read one after another.
 - Windows, Linux and web builds. **(call)** The audio package has no built-in Windows or Linux
   support, and the web has no room for local voices and files. "Computer" means macOS.
 
@@ -42,7 +43,8 @@ screens for simple phones, foldables, iPhone Duo and larger.
 
 - `docs/rules/` applies: feature folders, bloc, constructor-injected dependencies, drift,
   English and Russian strings, no code generation edits.
-- Flutter 3.50.2, Dart 3.14.2, iOS 15+, Android at Flutter's minimum.
+- Flutter 3.50.3 or later: 3.50.2 can end the app on Android on the way back from the file picker
+  (flutter/flutter 197137). Dart 3.14.2, iOS 15+, Android at Flutter's minimum.
 - Flutter reports folds (`MediaQuery.displayFeatures`) on Android only. iPhone Duo support is an
   open pull request (flutter/flutter 193025, open on 2026-12-24).
 
@@ -120,7 +122,8 @@ reading of the licence, not legal advice; have it checked before a store release
 ## Reading a book file
 
 One function per format turns a file into the same thing: title, author, language, chapters, and
-in each chapter paragraphs of sentences.
+in each chapter paragraphs of sentences. EPUB, FB2 and DOCX name their title and author. TXT and PDF
+give neither: the book is called by its file's name, and the listener may write the author.
 
 - **EPUB**: chapters from the table of contents, falling back to the reading order; text from the
   headings, paragraphs and list items. `META-INF/encryption.xml` that covers more than fonts means
@@ -135,7 +138,8 @@ in each chapter paragraphs of sentences.
   otherwise one chapter.
 - **PDF**: text per page. Lines joined into paragraphs, words split by a hyphen at a line end
   rejoined, lines that repeat at the top or bottom of most pages (headers, page numbers) dropped.
-  Chapters from the outline, otherwise one chapter.
+  Footnotes are read after the paragraph they belong to. Chapters from the outline, otherwise one
+  chapter.
 - A book without usable chapters longer than 2,000 sentences is cut into "Part 1", "Part 2" at
   paragraph ends. **(call)**
 - The format comes from the file's content first and its extension second.
@@ -275,9 +279,10 @@ The other pages by a fold that counts:
 - **Fold down.** Library: one book as a card on the left, "Other books" on the right. Voices and
   the first launch: the title, the sample and the buttons on the left, the voices on the right. All
   other pages, sheets, dialogs and messages stand on one side.
-- A half has room for a page from a width of 150, and 120 more times the text scale. Where one of the
-  two has less, all of the page stands on one side: the left, unless only the right has room, or
-  neither has and the right is wider.
+- A half has room for a page from a width of 150, and 120 more times the text scale. The Library's
+  right half needs less for its covers: 100, and the same for the text. Where one of the two has less,
+  all of the page stands on one side: the left, unless only the right has room, or neither has and the
+  right is wider.
 - Before any book was opened, the card on the left is the newest book, with "Start listening" and
   without a quote. Without a fold there is no such card.
 
