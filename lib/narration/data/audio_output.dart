@@ -51,11 +51,15 @@ const int _heardToKeep = 2;
 /// back: 0.1 seconds of silence before it.
 const Duration _timeToArrive = Duration(milliseconds: 100);
 
-/// So long after a file began, or should have ended, the player is asked whether it moves. A healthy
-/// one on a Mac has moved after about 50 ms.
-const Duration _timeToMove = Duration(milliseconds: 500);
+/// So long after a file began the player is asked whether it moves. A healthy one has moved after
+/// about 50 ms on a Mac and on the iPhone simulator, and after about 100 ms at the first file.
+const Duration _timeToMove = Duration(milliseconds: 200);
 
-/// So often it is started at one file before that file counts as refused.
+/// So long after that it is asked again.
+const Duration _timeBetweenTries = Duration(milliseconds: 600);
+
+/// So often it is started at one file before that file counts as refused. All of them take 2.6
+/// seconds: a slow start, with Bluetooth for one, is not a refused file.
 const int _triesToMove = 5;
 
 /// So many files in a row at which it stands end the playing: then it is not the files.
@@ -328,12 +332,17 @@ final class AudioOutput implements IAudioOutput {
     final queue = _queue;
     final index = event.currentIndex;
     if (_changing || queue.isOver || index == null || index >= queue.pieces.length) return;
-    _onAnnounced(queue, queue.pieces[index]);
+    final piece = queue.pieces[index];
+    _onAnnounced(queue, piece);
     switch (event.processingState) {
       case ProcessingState.ready:
-        final sentence = queue.pieces[index].sentence;
-        // A file without length: on macOS and iOS the player sees only now that it cannot play it.
+        final sentence = piece.sentence;
+        // A file of no length: on macOS and iOS the player sees only now that it cannot play it.
         if (event.duration == Duration.zero) return;
+        // Android comes to every file with the state of the one before. If it cannot play this one, or
+        // has not looked into it yet, the length is missing and another state follows at once.
+        if (event.duration == null && _untilArrived != null) return;
+        queue.begun = piece;
         // Not backwards either: when a file is added just as another ends, the player on macOS
         // goes back to the ended one for a moment.
         if (!_player.playing || sentence <= queue.told) return;
@@ -341,7 +350,14 @@ final class AudioOutput implements IAudioOutput {
         _started.add(sentence);
       case ProcessingState.completed:
         queue.standing.clear();
-        _goOnAfter(queue, index);
+        // Android can pass over a file that is added in the moment the last one ends. It is whole, but
+        // was not heard.
+        final isPassedOver =
+            event.duration == null &&
+            !identical(piece, queue.begun) &&
+            !identical(piece, queue.passedOver);
+        if (isPassedOver) queue.passedOver = piece;
+        _goOnAfter(queue, isPassedOver ? index - 1 : index);
       case ProcessingState.idle || ProcessingState.loading || ProcessingState.buffering:
     }
   }
@@ -353,6 +369,7 @@ final class AudioOutput implements IAudioOutput {
     _arrived();
     _untilArrived = Timer(_timeToArrive, () {
       _arrived();
+      _look(); // a length may still be missing
       unawaited(_enqueue(() => _giveNext(queue)).onError<Object>(_onError));
     });
   }
@@ -405,11 +422,12 @@ final class AudioOutput implements IAudioOutput {
     });
   }
 
-  /// A short file is asked for only when it should be over: it may end in the middle of the asking.
-  /// So is one about which the player gave no answer.
+  /// When the player gave no answer, it is asked again only when the file should be over.
   Duration get _timeUntilAsked {
+    if (_timesAsked == 0) return _timeToMove;
+    if (_hasAnswered) return _timeBetweenTries;
     final length = (_player.playbackEvent.duration ?? Duration.zero) * (1 / _player.speed);
-    return length < _timeToMove * 2 || !_hasAnswered ? length + _timeToMove : _timeToMove;
+    return length + _timeBetweenTries;
   }
 
   /// Starts the player again, which one that plays does not notice, and looks whether it has moved
@@ -537,6 +555,10 @@ final class _Queue {
 
   /// The file the player last told to be at.
   _Piece? announced;
+
+  /// The file that last began to sound, and the one that last ended without having begun.
+  _Piece? begun;
+  _Piece? passedOver;
 
   /// Whether the player has nothing of it to sound: before the first piece, and after the last.
   bool isOver = true;

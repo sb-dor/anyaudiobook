@@ -103,7 +103,8 @@ void main() {
 
   /// Adds a file in the very moment the one before it ends, once for each of [lengths] of that one:
   /// the player on macOS stood still for good after some of these. The moment is a few milliseconds
-  /// wide, so each round comes closer to it: earlier when it was too late.
+  /// wide, so each round comes closer to it: earlier when it was too late. On Android some were told
+  /// as started and passed over: each must take its time.
   Future<void> addInTheMoment(Iterable<int> lengths) async {
     var offset = const Duration(milliseconds: 110);
     for (final (round, milliseconds) in lengths.indexed) {
@@ -116,12 +117,16 @@ void main() {
       await output.started.first;
       await Future<void>.delayed(length + offset);
       final late = events.contains('dry');
+      final sounding = Stopwatch();
+      final started = output.started.listen((_) => sounding.start());
       final over = output.ranDry.first;
       unawaited(output.add(1, next));
       offset += Duration(milliseconds: late ? -1 : 1);
 
       await over.timeout(const Duration(seconds: 5), onTimeout: () => fail('Stands in $round'));
+      unawaited(started.cancel());
       expect(events.where((event) => event != 'dry'), ['0', '1']);
+      expect(sounding.elapsedMilliseconds, greaterThan(150), reason: 'Passed over in $round');
     }
     expect(errors, isEmpty);
   }

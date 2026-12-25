@@ -3,13 +3,17 @@ import 'dart:io';
 
 import 'package:anyaudiobook/listening/bloc/listening_bloc.dart';
 import 'package:anyaudiobook/listening/models/sleep_timer.dart';
+import 'package:anyaudiobook/narration/data/audio_output.dart';
 import 'package:anyaudiobook/narration/data/book_narrator.dart';
 import 'package:anyaudiobook/narration/data/sound_session.dart';
 import 'package:bloc/bloc.dart';
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:just_audio/just_audio.dart';
 
+import '../helpers/fake_audio_player.dart';
 import '../helpers/fake_listening.dart';
 import '../helpers/fake_narration.dart';
 
@@ -20,10 +24,16 @@ const SleepTimer _chapter = SleepAtChapterEnd();
 /// The bloc with the real narrator, between a voice and a player that do what the test says. The
 /// chapters have four sentences: the first one ends with sentence 3.
 class _Rig {
-  _Rig(this.async, Directory folder, {required this.timeToStart, int place = 0}) {
+  _Rig(
+    this.async,
+    this.folder, {
+    required this.timeToStart,
+    int place = 0,
+    IAudioOutput? realOutput,
+  }) {
     output.timeToStart = timeToStart;
     narrator = BookNarrator(
-      output: output,
+      output: realOutput ?? output,
       speechMaker: (voices) => maker = FakeSpeechMaker(voices, folder),
       activity: FakeWorkActivity(),
       onError: (error, _) => errors.add(error),
@@ -43,6 +53,14 @@ class _Rig {
   }
 
   final FakeAsync async;
+  final Directory folder;
+
+  /// The files of the sentences, in the order they were made.
+  List<String> get files {
+    int number(String path) => int.parse(path.split('/').last.split('.').first);
+    return [for (final file in folder.listSync()) file.path]
+      ..sort((a, b) => number(a).compareTo(number(b)));
+  }
 
   /// What the player needs before a sentence sounds in the silence.
   final Duration timeToStart;
@@ -469,6 +487,73 @@ void main() {
         ..add(const ListeningEvent.play())
         ..sounds();
       expect(rig.output.heard, [1]);
+    });
+  });
+
+  // With the real output as well. Android comes to such a file as if it played it: `ready`, only without
+  // a length. It gives up at once or after about two seconds.
+  group('files that the player on Android cannot play', () {
+    void onAndroid(
+      String name,
+      void Function(_Rig rig, FakeAudioPlayer player, List<(int, NarrationStatus)> shown) body,
+    ) {
+      test(name, () {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        final folder = Directory.systemTemp.createTempSync('listening_narrator_test');
+        addTearDown(() => folder.deleteSync(recursive: true));
+        fakeAsync((async) {
+          final player = FakeAudioPlayer();
+          final output = AudioOutput(player: player, onError: (_, _) {});
+          final rig = _Rig(async, folder, timeToStart: Duration.zero, realOutput: output);
+          final shown = <(int, NarrationStatus)>[];
+          rig.bloc.stream.listen((state) => shown.add((state.data.sentence, state.data.status)));
+          rig
+            ..add(const ListeningEvent.open(1, play: true))
+            ..make();
+          expect(rig.at, (0, NarrationStatus.playing));
+          body(rig, player, shown);
+          rig.close();
+          unawaited(output.close());
+          async.flushMicrotasks();
+          expect(async.pendingTimers, isEmpty);
+        });
+      });
+    }
+
+    /// The player comes to the file at [index], and gives up.
+    void meetBroken(_Rig rig, FakeAudioPlayer player, int index) {
+      player.become(ProcessingState.ready, index, duration: null);
+      rig.async.flushMicrotasks();
+      player.become(ProcessingState.buffering, index, duration: null);
+      rig.async.elapse(const Duration(seconds: 2));
+      player.refuse(index);
+      rig.async.flushMicrotasks();
+      rig.make();
+    }
+
+    onAndroid('one: neither marked nor saved, and the one after it is read', (rig, player, shown) {
+      meetBroken(rig, player, 1);
+
+      expect(rig.at, (2, NarrationStatus.playing));
+      expect(shown.map((state) => state.$1), isNot(contains(1)));
+      expect(rig.repository.saved, isNot(contains('1: 1')));
+      expect(rig.repository.saved.last, '1: 2');
+    });
+
+    onAndroid('three in a row: failed at the first of them', (rig, player, shown) {
+      // The next two are refused when they are loaded.
+      player.gone.addAll([for (final file in rig.files.skip(2).take(2)) file]);
+      meetBroken(rig, player, 1);
+
+      expect(rig.at, (1, NarrationStatus.failed));
+      expect(player.playing, isFalse);
+      final read = [
+        for (final (sentence, status) in shown)
+          if (status == NarrationStatus.playing) sentence,
+      ];
+      expect(read.toSet().difference({0}), isEmpty);
+      expect(rig.repository.saved.toSet().difference({'1: 0', '1: 1'}), isEmpty);
     });
   });
 
