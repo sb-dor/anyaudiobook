@@ -1,8 +1,10 @@
 # Anyaudiobook
 
-An app that reads your own books aloud: PDF, EPUB, FB2, DOCX and TXT. The voices work on the device, so the app
-sends your books nowhere (the system's own backup may hold your library), and once the voices are downloaded no
-internet is needed. It runs on Android, iOS and macOS.
+**Turn any book you own into an audiobook, on your own device.** Add a PDF, EPUB, FB2, DOCX or TXT file, choose
+a voice, and listen. The voices are free and work on the device: once they are downloaded no internet is needed,
+and the app sends your books nowhere (the system's own backup may hold your library).
+
+A Flutter app for Android, iOS and macOS, in English and Russian.
 
 <p>
   <img src="docs/images/library.png" width="195" alt="The library: the book to go on with, and the other books below it">
@@ -18,6 +20,20 @@ On a device that folds, the pages change with the fold:
   <img src="docs/images/duo-open.png" height="250" alt="The library on an open iPhone Duo: the book to go on with at the left, the other books at the right">
   <img src="docs/images/foldable-half-open.png" height="250" alt="The player on a half-open Android foldable: the text at the left, the notes and buttons at the right">
 </p>
+
+## What it does
+
+- **Ten voices, heard before the download.** Each has a sample in English and in Russian. One download of about
+  145 MB brings all ten, and they read 31 languages.
+- **Move as you read:** back and forward by a sentence or a paragraph, or tap a sentence to go on from there. The
+  text follows the voice.
+- **Your place is kept**, to the sentence. You can save other places too.
+- **Notes** on the sentence you hear, all in one list, each with the way back to its place.
+- **Listening like any audiobook:** with the screen off, from the lock screen and headphones, at five speeds, with
+  a sleep timer.
+- **Every kind of screen:** phones, foldables, the iPhone Duo, tablets and the Mac, by day and by night.
+
+The first version is ready but not in the stores yet; [the changelog](CHANGELOG.md) has everything it does.
 
 ## Start
 
