@@ -260,6 +260,24 @@ closed and open, phone sideways), otherwise at the bottom. No text or button cro
 fold that counts. Tabs: right edge when controls would be there; a left rail
 when width ≥ 600; otherwise a bottom bar. With a fold that runs across and counts,
 the tabs are a bottom bar at every size, since a rail or a side strip would cross it.
+A bottom bar divides at a fold that runs down: as many tabs on each side as its share of the width has
+room for, two and one with the fold in the middle. A rail or a strip that such a fold would cross
+gives way to that bar.
+
+The other pages by a fold that counts:
+
+- **Fold across.** Library, Voices, the first launch and the pages with buttons at the end (adding a
+  book, the download) stand above the fold and scroll there; their buttons and the tabs stand below
+  it. Where the part above is less than 240 high and the part below is higher, all of the page
+  stands below. Pages without such buttons, sheets and dialogs take one part by the same rule.
+- **Fold down.** Library: one book as a card on the left, "Other books" on the right. Voices and
+  the first launch: the title, the sample and the buttons on the left, the voices on the right. All
+  other pages, sheets, dialogs and messages stand on one side.
+- A half has room for a page from a width of 150, and 120 more times the text scale. Where one of the
+  two has less, all of the page stands on one side: the left, unless only the right has room, or
+  neither has and the right is wider.
+- Before any book was opened, the card on the left is the newest book, with "Start listening" and
+  without a quote. Without a fold there is no such card.
 
 The iPhone Duo half-folded gets the plain tall layout, which already puts controls on the lower
 half, and picks up the fold layout by itself once Flutter reports the fold. **(call)**

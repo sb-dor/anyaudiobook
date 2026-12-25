@@ -50,6 +50,9 @@ changed for them, not which files changed. See `docs/rules/configuration.md`, "C
 - On Notes and Voices a small bar shows the book being read, and pauses it.
 - On a phone folded halfway nothing stands on the fold on any page: the books and the voices are on
   the upper half with their buttons below, or each half has its own part.
+- By a fold that runs down the tabs at the bottom stand on both sides of it, none on the fold; the list
+  of voices keeps its place when a phone is folded or unfolded; and the Tab key and a screen reader go
+  through one half of a page before the other.
 - On a low screen with large text a voice can be seen and heard before the voices are downloaded.
 - On a phone held sideways the pages reach the edges of the screen, also beside the camera, and lists
   scroll behind the bar at the bottom.
