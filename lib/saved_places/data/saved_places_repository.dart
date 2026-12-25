@@ -8,8 +8,8 @@ abstract interface class ISavedPlacesRepository {
   /// The places in the book [bookId], in its order. Comes again after every change.
   Stream<List<SavedPlace>> watch(int bookId);
 
-  /// Marks [sentence] of the book [bookId], or takes its mark away. Does nothing when there is no
-  /// such sentence.
+  /// Marks [sentence] of the book [bookId], or takes its mark away. Fails when it did neither: there
+  /// is no such sentence.
   Future<void> toggle(int bookId, int sentence);
 }
 
@@ -70,5 +70,7 @@ final class SavedPlacesRepositoryImpl implements ISavedPlacesRepository {
             savedPlaces.createdAt: now,
           },
         );
+    final added = await _database.customSelect('SELECT changes() AS added').getSingle();
+    if (added.read<int>('added') == 0) throw StateError('No place was saved');
   });
 }

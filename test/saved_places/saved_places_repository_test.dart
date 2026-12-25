@@ -80,10 +80,22 @@ void main() {
     await places.cancel();
   });
 
-  test('a sentence the book does not have is not saved', () async {
-    await repository.toggle(emma, 40);
-    await repository.toggle(77, 0);
+  test('a sentence the book does not have is not saved, and that is a failure', () async {
+    await expectLater(repository.toggle(emma, 40), throwsStateError);
+    await expectLater(repository.toggle(77, 0), throwsStateError);
     expect(await database.select(database.savedPlaces).get(), isEmpty);
+  });
+
+  test('a mark the database silently leaves out is a failure', () async {
+    await repository.toggle(emma, 1);
+    await database.customStatement('''
+      CREATE TRIGGER ignore BEFORE INSERT ON saved_places
+      BEGIN SELECT RAISE(IGNORE); END
+    ''');
+    await expectLater(repository.toggle(emma, 3), throwsStateError);
+    expect(await saved(emma), <int>[1]);
+    await repository.toggle(emma, 1);
+    expect(await saved(emma), isEmpty);
   });
 
   test('a deleted book takes its places along, and the question before it knows of them', () async {

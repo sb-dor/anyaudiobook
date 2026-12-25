@@ -374,46 +374,34 @@ void main() {
       expectInView(tester, find.descendant(of: sheet, matching: find.text('Chapter 41')));
     });
 
-    for (final (from, windows) in <(Size, List<(Size, Rect?)>)>[
-      (
-        _phone,
-        const [
-          (Size(951, 669), null),
-          (Size(411, 960), Rect.fromLTWH(0, 480, 411, 0)),
-          (Size(1180, 820), null),
-          (Size(844, 390), null),
-        ],
-      ),
-      (
-        const Size(669, 951),
-        const [
-          (Size(669, 951), Rect.fromLTWH(334, 0, 0, 951)),
-          (Size(951, 669), Rect.fromLTWH(475, 0, 0, 669)),
-        ],
-      ),
-    ]) {
-      testWidgets('the sheet opened in $from stays when the window changes its shape, and works', (
-        tester,
-      ) async {
-        player.places.places[7] = savedPlace(7);
-        await player.open(tester, from);
-        await openSaved(tester);
-        final place = find.descendant(of: sheet, matching: find.text('Sentence 7.'));
-        for (final (size, fold) in windows) {
-          setWindow(tester, size);
-          tester.view.displayFeatures = [if (fold != null) halfOpenFold(fold)];
-          await settle(tester);
-          expect(tester.takeException(), isNull, reason: '$size');
-          expectInView(tester, place);
-          if (fold != null) expectClearOf(tester, fold);
-        }
-        await tester.tap(place);
+    testWidgets('the open sheet stays when the window changes its shape, and works', (
+      tester,
+    ) async {
+      player.places.places[7] = savedPlace(7);
+      await player.open(tester, _phone);
+      await openSaved(tester);
+      final place = find.descendant(of: sheet, matching: find.text('Sentence 7.'));
+      for (final (size, fold) in const <(Size, Rect?)>[
+        (Size(951, 669), null),
+        (Size(951, 669), Rect.fromLTWH(475, 0, 0, 669)),
+        (Size(411, 960), Rect.fromLTWH(0, 480, 411, 0)),
+        (Size(669, 951), Rect.fromLTWH(334, 0, 0, 951)),
+        (Size(1180, 820), null),
+        (Size(844, 390), null),
+      ]) {
+        setWindow(tester, size);
+        tester.view.displayFeatures = [if (fold != null) halfOpenFold(fold)];
         await settle(tester);
-        expect(sheet, findsNothing);
-        expect(player.narrator.state.sentence, 7);
-        expectAtVoice(tester, 7);
-      });
-    }
+        expect(tester.takeException(), isNull, reason: '$size');
+        expectInView(tester, place);
+        if (fold != null) expectClearOf(tester, fold);
+      }
+      await tester.tap(place);
+      await settle(tester);
+      expect(sheet, findsNothing);
+      expect(player.narrator.state.sentence, 7);
+      expectAtVoice(tester, 7);
+    });
   });
 
   for (final size in const [Size(951, 669), Size(832, 750), Size(1180, 820), Size(1440, 900)]) {
