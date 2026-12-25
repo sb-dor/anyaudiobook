@@ -20,3 +20,12 @@ Before changing code, read the rules in `docs/rules/` that apply to the task. Th
 - `docs/rules/web.md` — Flutter web: canvas renderers, the semantics tree, search engines and what belongs in plain HTML, and driving the app from Playwright or Puppeteer.
 - `docs/rules/widgets.md` — Widget conventions: ListenableBuilder, super.key, what goes in a screen's file, UI state in data controllers.
 <!-- /flutter_code_agent:rules -->
+
+How the app itself works. Read the one that fits before changing that part, and change it with the code:
+
+| Topic | File |
+|---|---|
+| Reading aloud: narrator, audio output, player page, sleep timer, download of the voices | `docs/listening.md` |
+| Book files: what each format gives, limits, what the listener sees when a file cannot be read | `docs/book-reading.md` |
+| Speed of the voices, traps of the engine and the audio player, all measured | `docs/voice-test.md` |
+| What the first version should do, and why | `docs/superpowers/specs/2026-12-24-audiobook-v1-design.md` |

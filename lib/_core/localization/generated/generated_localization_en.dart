@@ -10,7 +10,7 @@ class GeneratedLocalizationEn extends GeneratedLocalization {
   GeneratedLocalizationEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appTitle => 'anyaudiobook';
+  String get appTitle => 'Anyaudiobook';
 
   @override
   String get libraryTitle => 'Library';

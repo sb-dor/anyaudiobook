@@ -65,6 +65,8 @@ changed for them, not which files changed. See `docs/rules/configuration.md`, "C
   on afterwards if it was reading. The sentence is marked blue in the book, and the Notes tab lists
   all notes by book, to change, to delete, or to listen on from there. What you type is not lost by
   turning or folding the device, nor when Android ends the app in the background.
+- The app is called Anyaudiobook, with a capital letter, also under its icon and among the recent apps on
+  Android, and in the window and the menus on a Mac.
 
 ## [1.0.0] - 2026-12-24
 

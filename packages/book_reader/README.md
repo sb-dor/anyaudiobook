@@ -34,17 +34,25 @@ closed) is left out.
 
 ## Choices the formats leave open
 
+The rules all formats share, and what the listener gets, are in `docs/book-reading.md` at the root of the
+repository.
+
 - EPUB chapters are the top level of the table of contents. A level with a single line is a
   wrapper, and a part with more than 80,000 characters is read by the chapters listed under it.
-  Pages marked `linear="no"` are left out unless the table points at them. Without a table, or
-  with one that cannot be read, each page is a chapter.
+  Pages marked `linear="no"` are left out unless the table points at them or all are marked so.
+  Without a table, or with one that cannot be read, each page is a chapter.
 - FB2 chapters are the top sections; when there is only one that holds several, the sections in
   it. Text before the first section is a chapter; text after a section belongs to it. A body
   title that only says the book's name and author is not read; another one opens the first chapter
   that has text.
-- DOCX chapters start at the paragraphs of the first heading level, or of a style based on it.
+- DOCX chapters start at the paragraphs of the first heading level, known by the name of the style in
+  several languages, by a style based on it, or by the outline level of the paragraph. Text deleted or
+  moved away with changes tracked is not read.
 - TXT chapters start at lines like "Chapter 1" or "Глава 1". Lines are joined into paragraphs only
-  when the whole file looks hard-wrapped and blank lines part it.
+  when the whole file looks hard-wrapped (most of them 50 to 90 characters long) and blank lines part
+  it. A heading with no text under it, as in a list of contents, is left out.
+- TXT is read as UTF-8 or UTF-16 by its byte order mark, else as UTF-8, else as Windows-1251. FB2 and
+  the other XML files may also declare an encoding, such as KOI8-R (`lib/src/text_decoding.dart`).
 - PDF lines are joined into paragraphs. A paragraph breaks at a gap over one and a half line
   pitches, at an indent, around larger type and rows of stars, and at a page or column end after a
   short line that ends a sentence. An indented quotation, its lines open-ended or three and more in
@@ -73,7 +81,6 @@ closed) is left out.
 - The PDF rules are in `lib/src/pdf_*.dart`, a file for each step, `pdf_book.dart` in front.
 - A chapter's title is said once: headings under it that make it, or use it up piece by piece
   from its start or end, are not read again (the cases are tabled in `test/raw_book_test.dart`).
-- A long book with text in one chapter only is cut into parts.
 
 ## Commands
 
