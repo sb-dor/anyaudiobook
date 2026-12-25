@@ -11,6 +11,14 @@ internet is needed. It runs on Android, iOS and macOS.
   <img src="docs/images/notes-dark.png" width="195" alt="The notes of all books, in the dark theme">
 </p>
 
+On a device that folds, the pages change with the fold:
+
+<p>
+  <img src="docs/images/duo-folded.png" height="250" alt="The library on a folded iPhone Duo">
+  <img src="docs/images/duo-open.png" height="250" alt="The library on an open iPhone Duo: the book to go on with at the left, the other books at the right">
+  <img src="docs/images/foldable-half-open.png" height="250" alt="The player on a half-open Android foldable: the text at the left, the notes and buttons at the right">
+</p>
+
 ## Start
 
 You need Flutter 3.50.4. `pubspec.yaml` refuses anything older than 3.50.3, because 3.50.2 can end the app on
