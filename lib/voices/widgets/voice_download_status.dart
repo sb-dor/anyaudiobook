@@ -12,7 +12,10 @@ import 'package:ui/ui.dart' show AppColorsContext, UiButton;
 /// The download of the voices while they are not on this device: the offer, or how far it is with a
 /// button that shows it. Nothing once they are there.
 class VoiceDownloadStatus extends StatelessWidget {
-  const VoiceDownloadStatus({super.key});
+  const VoiceDownloadStatus({this.hasTerms = true, super.key});
+
+  /// Whether the offer has its terms with it.
+  final bool hasTerms;
 
   void _show(BuildContext context) => AppNavigator.rootOf(context)?.show(const VoiceDownloadPage());
 
@@ -25,6 +28,7 @@ class VoiceDownloadStatus extends StatelessWidget {
       builder: (context, state) => switch (state.data) {
         VoicesReady() => const SizedBox.shrink(),
         VoicesMissing() => VoiceDownloadOffer(
+          hasTerms: hasTerms,
           onDownload: () {
             bloc.add(const VoiceDownloadEvent.start());
             _show(context);
