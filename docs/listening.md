@@ -162,6 +162,9 @@ Book text never goes into a log or an error. `SpeechException` says only what ki
 engine's debug output stays off, because it prints the text. One rare message of the engine cannot be
 switched off: see "What the app must respect" in [the voice test](voice-test.md).
 
+The title of the book is another matter: the lock screen and the notification show it, so the system has it.
+iOS writes it into its own log, from its media code in the app's process and in others.
+
 ## Known limits
 
 - At a speed other than 1 the player pauses about 0.1 s between two files on Apple systems, also between the
@@ -174,9 +177,26 @@ switched off: see "What the app must respect" in [the voice test](voice-test.md)
 
 ## Checked on devices
 
-Not done yet. The results belong here, each with the device, the system and the date: a whole chapter with
-the screen off, a screen reader, airplane mode, ten minutes at double speed, and a search of the logs for
-book text.
+`integration_test/first_book_test.dart` (see "Tests"), debug builds, 25 December 2026. No real phone was among
+them:
+
+| Device | System | Result |
+|---|---|---|
+| A Mac with an M3 Pro | macOS 26 | Passed, about 11 s |
+| iPhone 17e, **simulator** | iOS 27.3 | Passed, 14 s |
+| `anyaudiobook_phone_16k`, **emulator** with memory pages of 16 KB | Android 17 | Passed, 1 min 58 s |
+
+The complete log of each run, the system's lines too, was searched for the book's title, its sentences, the
+text of the note and the name of the file. Nothing was found on macOS and Android. On iOS there was only the
+title, in 60 lines of the system's media code (see "Privacy"), and in none that the app writes.
+
+Still open, for a real phone. The results belong here, each with the device, the system and the date:
+
+- a whole chapter with the screen off;
+- a screen reader;
+- airplane mode;
+- ten minutes at double speed;
+- a search of the logs for book text after these.
 
 ## Tests
 
@@ -186,3 +206,21 @@ with the fakes in `test/helpers/`. `integration_test/audio_output_test.dart` and
 needs the voices downloaded there; without them the tests that speak are skipped. A change to
 the output needs the first of them on Android **and** on an Apple system: the player behaves differently on
 each.
+
+`integration_test/first_book_test.dart` goes through the whole app with the real voices: the choice of a voice,
+their download, a book from a file, listening, a note, and the same place after the app is opened again. It
+gets the voices from a server you start, with the seven files in one folder; without an address it is skipped:
+
+```bash
+python3 -m http.server 8941 --bind 127.0.0.1 --directory <folder with the files>
+flutter test integration_test/first_book_test.dart -d macos --no-uninstall \
+  --dart-define=VOICE_BASE_URL=http://127.0.0.1:8941
+```
+
+- The iOS simulator uses the same address. For the Android emulator this computer is `http://10.0.2.2:8941`.
+- **Without `--no-uninstall`, `flutter test` removes the app from a phone, a simulator or an emulator when it
+  is done**, with the books and voices that were in it.
+- The test keeps its files in a temporary folder of its own and its settings in memory, so the library of an
+  app in use is not touched. It plays without sound.
+- It fetches the voices with a plain download, as the system's download service writes only to the app's real
+  folder. The download in the background is therefore not covered. The file picker is replaced too.
