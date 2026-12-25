@@ -16,7 +16,7 @@ class FakeSavedPlacesRepository implements ISavedPlacesRepository {
   FakeSavedPlacesRepository([Iterable<int> sentences = const <int>[]])
     : places = <int, SavedPlace>{for (final sentence in sentences) sentence: savedPlace(sentence)};
 
-  final StreamController<void> _changes = StreamController<void>.broadcast(onCancel: () async {});
+  final Set<StreamController<List<SavedPlace>>> _watchers = <StreamController<List<SavedPlace>>>{};
 
   final Map<int, SavedPlace> places;
 
@@ -29,16 +29,29 @@ class FakeSavedPlacesRepository implements ISavedPlacesRepository {
   /// Fails every look at the places while set.
   Exception? watchFailure;
 
-  bool get isListenedTo => _changes.hasListener;
+  bool get isListenedTo => _watchers.isNotEmpty;
 
   List<SavedPlace> get _sorted =>
       places.values.toList()..sort((a, b) => a.sentence.compareTo(b.sentence));
 
   @override
-  Stream<List<SavedPlace>> watch(int bookId) async* {
-    if (watchFailure case final Exception failure) throw failure;
-    yield _sorted;
-    yield* _changes.stream.map((_) => _sorted);
+  Stream<List<SavedPlace>> watch(int bookId) {
+    final controller = StreamController<List<SavedPlace>>();
+    controller
+      ..onListen = () {
+        _watchers.add(controller);
+        if (watchFailure case final Exception failure) {
+          controller.addError(failure);
+        } else {
+          controller.add(_sorted);
+        }
+      }
+      // Async, so that the future of a cancel belongs to the zone of the test, which runs it.
+      ..onCancel = () async {
+        _watchers.remove(controller);
+        unawaited(controller.close());
+      };
+    return controller.stream;
   }
 
   @override
@@ -46,6 +59,8 @@ class FakeSavedPlacesRepository implements ISavedPlacesRepository {
     if (failure case final Exception failure) throw failure;
     toggled.add('$bookId: $sentence');
     if (places.remove(sentence) == null) places[sentence] = savedPlace(sentence);
-    _changes.add(null);
+    for (final watcher in _watchers) {
+      watcher.add(_sorted);
+    }
   }
 }

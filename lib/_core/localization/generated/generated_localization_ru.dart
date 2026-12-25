@@ -568,6 +568,42 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
   String get listeningOnPause => 'На паузе';
 
   @override
+  String get listeningContents => 'Главы и сохранённые места';
+
+  @override
+  String get savedPlaces => 'Сохранённые места';
+
+  @override
+  String get savedPlaceSave => 'Сохранить';
+
+  @override
+  String get savedPlaceSaved => 'Сохранено';
+
+  @override
+  String get savedPlaceLabel => 'Сохранить место';
+
+  @override
+  String get savedPlaceNotSaved => 'Не сохранено';
+
+  @override
+  String savedPlaceQuote(String quote) {
+    return 'Сохранённое место: «$quote»';
+  }
+
+  @override
+  String savedPlaceChapter(int number) {
+    return 'Глава $number';
+  }
+
+  @override
+  String get savedPlacesEmpty =>
+      'Сохранённых мест пока нет. Нажмите «Сохранить» во время чтения, чтобы потом вернуться к этому предложению.';
+
+  @override
+  String get savedPlaceNotChanged =>
+      'Сохранённые места не изменились: что-то пошло не так. Попробуйте ещё раз.';
+
+  @override
   String get sleepTitle => 'Остановить чтение';
 
   @override

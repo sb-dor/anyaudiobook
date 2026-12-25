@@ -7,7 +7,8 @@ import 'package:anyaudiobook/listening/widgets/sentence_controls.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/ui.dart' show AppColorsContext;
 
-/// The buttons one above another at the right edge, with the tools beside them in a low window.
+/// The buttons one above another at the right edge, with the tools beside them in a low window. In a
+/// higher one only what marks the text stands under them; the other tools are elsewhere.
 class ListeningRightStrip extends StatelessWidget {
   const ListeningRightStrip({required this.low, this.hasTools = true, super.key});
 
@@ -62,10 +63,13 @@ class ListeningRightStrip extends StatelessWidget {
                         ),
                       ],
                     )
-                  : const Align(
-                      alignment: Alignment.topCenter,
-                      widthFactor: 1,
-                      child: SentenceControls(direction: Axis.vertical),
+                  : const Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      spacing: 8,
+                      children: <Widget>[
+                        SentenceControls(direction: Axis.vertical),
+                        ListeningTools(direction: Axis.vertical, shown: ToolsShown.marks),
+                      ],
                     ),
             ),
           ),

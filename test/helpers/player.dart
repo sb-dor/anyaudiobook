@@ -18,6 +18,7 @@ import 'package:ui/ui.dart' show SegmentedSwitch;
 import 'book_text.dart';
 import 'fake_library.dart';
 import 'fake_listening.dart';
+import 'fake_saved_places.dart';
 import 'fake_voice_download.dart';
 import 'in_view.dart';
 import 'pump_app.dart';
@@ -30,6 +31,7 @@ class PlayerHarness {
     listeningBook(1, chapters: 60, place: 101),
   ]);
   final FakeVoiceDownloadRepository voices = FakeVoiceDownloadRepository(directory: '/voices');
+  final FakeSavedPlacesRepository places = FakeSavedPlacesRepository();
   late Dependencies dependencies;
 
   Future<void> open(WidgetTester tester, Size window, {DisplayFeature? fold}) async {
@@ -41,6 +43,7 @@ class PlayerHarness {
       voices: voices,
       narrator: narrator,
       listening: listening,
+      savedPlaces: places,
     );
     AppNavigator.rootOf(tester.element(find.byType(LibraryScreen, skipOffstage: false)))!
         .show(ListeningPage(1));
@@ -167,6 +170,7 @@ void expectPaneWhole(WidgetTester tester, {required bool ru, String? reason}) {
               'Следующий абзац',
               'Таймер',
               'Голос',
+              'Сохранить место',
             ]
           : const [
               'Previous paragraph',
@@ -176,6 +180,7 @@ void expectPaneWhole(WidgetTester tester, {required bool ru, String? reason}) {
               'Next paragraph',
               'Timer',
               'Voice',
+              'Save place',
             ]) {
     expectInView(tester, find.bySemanticsLabel(label));
   }

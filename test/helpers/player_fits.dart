@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'book_text.dart';
+import 'fake_saved_places.dart';
 import 'fonts.dart';
 import 'in_view.dart';
 import 'player.dart';
@@ -17,6 +18,8 @@ import 'sizes.dart';
 // files run side by side.
 
 const List<double> _scales = <double>[1, 1.3, 1.5];
+
+const String _longPlace = 'Гостиница стояла у самой дороги, и свет в её окнах был виден издалека.';
 
 /// Tests that every part of the player fits in every layout, without the voices and with them.
 void testPlayerFits(Locale locale) {
@@ -41,6 +44,7 @@ void testPlayerFits(Locale locale) {
       ) async {
         final semantics = tester.ensureSemantics();
         player.voices.directory = null;
+        player.places.places[3] = savedPlace(3, quote: _longPlace);
         setLargeText(tester, size, locale, scale: scale);
         await player.open(tester, size, fold: fold);
         expect(tester.takeException(), isNull);
@@ -74,14 +78,15 @@ Future<void> _check(
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
   }
 
+  final hasPane = tester.any(playerPaneSwitch);
   // Down the middle of a small window the halves are narrow.
   final hasFoldDown = fold != null && fold.height > fold.width;
   await look();
   if (hasFoldDown) expectPaneWhole(tester, ru: ru, reason: 'the notes');
   for (final label
       in ru
-          ? ['Предыдущий абзац', 'Слушать', 'Следующий абзац']
-          : ['Previous paragraph', 'Play', 'Next paragraph']) {
+          ? ['Предыдущий абзац', 'Слушать', 'Следующий абзац', 'Сохранить место']
+          : ['Previous paragraph', 'Play', 'Next paragraph', 'Save place']) {
     expectInView(tester, find.bySemanticsLabel(label));
   }
   if (tester.any(playerPaneSwitch)) {
@@ -93,6 +98,26 @@ Future<void> _check(
   player.narrator.show(101, NarrationStatus.failed);
   await settle(tester);
   await look();
+  // The chapters are in sight, or a button away.
+  final contents = find.bySemanticsLabel(
+    ru ? 'Главы и сохранённые места' : 'Chapters and saved places',
+  );
+  if (hasPane || tester.any(playerChapters)) {
+    expect(contents, findsNothing);
+  } else {
+    expectInView(tester, contents);
+    await tester.tap(contents);
+    await settle(tester);
+    await look();
+    expectInView(tester, find.descendant(of: playerChapters, matching: find.text('Chapter 26')));
+    await tester.tap(find.text(ru ? 'Сохранённые места' : 'Saved places'));
+    await settle(tester);
+    await look();
+    // In half of a low window only its first lines are.
+    expect(find.text(_longPlace).hitTestable(at: Alignment.topLeft), findsOneWidget);
+    await tester.tap(find.byTooltip(ru ? 'Закрыть' : 'Close'));
+    await settle(tester);
+  }
   for (final sheet in ru ? ['Таймер', 'Нора'] : ['Timer', 'Nora']) {
     await tester.tap(find.text(sheet));
     await settle(tester);

@@ -43,6 +43,7 @@ class ListeningLayoutView extends StatelessWidget {
   const ListeningLayoutView({
     required this.back,
     required this.title,
+    required this.contents,
     required this.look,
     required this.text,
     required this.message,
@@ -59,7 +60,10 @@ class ListeningLayoutView extends StatelessWidget {
 
   final Widget title;
 
-  /// The button after [title].
+  /// The button after [title] that shows the chapters where they have no place of their own.
+  final Widget contents;
+
+  /// The last button after [title].
   final Widget look;
 
   /// The text of the book. It is built in one place at a time and may keep its state by a
@@ -153,7 +157,7 @@ class _TextOnly extends StatelessWidget {
         parts: parts,
         header: header,
         text: text,
-        below: strip == _Strip.tall ? const _TimeAndTools() : null,
+        below: strip == _Strip.tall ? const _TimeAndTools(shown: ToolsShown.reading) : null,
       ),
     );
     if (strip != _Strip.none) {
@@ -237,7 +241,7 @@ class _TextAndPane extends StatelessWidget {
           child: SafeArea(
             top: false,
             right: false,
-            child: _Reading(parts: parts, header: header, text: text),
+            child: _Reading(parts: parts, hasContents: false, header: header, text: text),
           ),
         ),
         SizedBox(width: right - left),
@@ -340,7 +344,7 @@ class _SwitchingPane extends StatelessWidget {
                     ),
                   },
                 ),
-                if (!buttons) const _TimeAndTools(),
+                if (!buttons) _TimeAndTools(shown: low ? ToolsShown.all : ToolsShown.reading),
               ],
             ),
           ),
@@ -415,6 +419,7 @@ class _Columns extends StatelessWidget {
                   child: _Reading(
                     parts: parts,
                     hasBack: false,
+                    hasContents: false,
                     header: EdgeInsets.fromLTRB(32, _below(context, 24), 16, 4),
                     text: wide
                         ? const EdgeInsets.fromLTRB(48, 28, 48, 60)
@@ -533,6 +538,7 @@ class _Reading extends StatelessWidget {
     required this.header,
     required this.text,
     this.hasBack = true,
+    this.hasContents = true,
     this.below,
   });
 
@@ -545,6 +551,10 @@ class _Reading extends StatelessWidget {
   final EdgeInsets text;
 
   final bool hasBack;
+
+  /// Whether the button for the chapters is needed: nothing beside the text shows them.
+  final bool hasContents;
+
   final Widget? below;
 
   @override
@@ -558,6 +568,7 @@ class _Reading extends StatelessWidget {
           children: <Widget>[
             if (hasBack) parts.back,
             Expanded(child: parts.title),
+            if (hasContents) parts.contents,
             parts.look,
           ],
         ),
@@ -569,19 +580,22 @@ class _Reading extends StatelessWidget {
   );
 }
 
-/// What a tall strip has no room for.
+/// What a strip has no room for.
 class _TimeAndTools extends StatelessWidget {
-  const _TimeAndTools();
+  const _TimeAndTools({required this.shown});
+
+  /// The tools that are not in the strip.
+  final ToolsShown shown;
 
   @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.fromLTRB(16, 6, 16, 14),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 4,
       children: <Widget>[
-        ChapterTimeBar(),
-        ListeningTools(direction: Axis.horizontal),
+        const ChapterTimeBar(),
+        ListeningTools(direction: Axis.horizontal, shown: shown),
       ],
     ),
   );
@@ -602,7 +616,7 @@ class _Buttons extends StatelessWidget {
   @override
   Widget build(BuildContext context) => switch (download) {
     null => ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: maxHeight * 1.2),
+      constraints: BoxConstraints(maxHeight: maxHeight * 1.25),
       child: ListeningBottomPanel(look: look),
     ),
     final download => ConstrainedBox(

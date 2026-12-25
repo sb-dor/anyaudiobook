@@ -573,6 +573,42 @@ class GeneratedLocalizationEn extends GeneratedLocalization {
   String get listeningOnPause => 'Paused';
 
   @override
+  String get listeningContents => 'Chapters and saved places';
+
+  @override
+  String get savedPlaces => 'Saved places';
+
+  @override
+  String get savedPlaceSave => 'Save place';
+
+  @override
+  String get savedPlaceSaved => 'Saved';
+
+  @override
+  String get savedPlaceLabel => 'Save place';
+
+  @override
+  String get savedPlaceNotSaved => 'Not saved';
+
+  @override
+  String savedPlaceQuote(String quote) {
+    return 'Saved place: “$quote”';
+  }
+
+  @override
+  String savedPlaceChapter(int number) {
+    return 'Chapter $number';
+  }
+
+  @override
+  String get savedPlacesEmpty =>
+      'No saved places yet. Press “Save place” while you listen to come back to that sentence later.';
+
+  @override
+  String get savedPlaceNotChanged =>
+      'Your saved places were not changed: something went wrong. Try again.';
+
+  @override
   String get sleepTitle => 'Stop reading after';
 
   @override

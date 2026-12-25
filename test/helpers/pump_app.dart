@@ -19,6 +19,7 @@ import 'fake_library.dart';
 import 'fake_listening.dart';
 import 'fake_preferences.dart';
 import 'fake_sample_player.dart';
+import 'fake_saved_places.dart';
 import 'fake_voice_download.dart';
 
 /// Gives the test window a size in logical pixels, on a screen of the same size.
@@ -53,6 +54,7 @@ Future<Dependencies> pumpApp(
   FakeVoiceDownloadRepository? voices,
   FakeSamplePlayer? samples,
   FakeListeningRepository? listening,
+  FakeSavedPlacesRepository? savedPlaces,
   IBookNarrator? narrator,
   FakeMediaControls? controls,
   FakeSoundSession? sound,
@@ -91,6 +93,7 @@ Future<Dependencies> pumpApp(
     ..bookFilePicker = picker ?? FakeBookFilePicker(null)
     ..bookDetailsRepository = details ?? FakeBookDetailsRepository()
     ..bookDeletionRepository = deletion ?? FakeBookDeletionRepository()
+    ..savedPlacesRepository = savedPlaces ?? FakeSavedPlacesRepository()
     ..samplePlayer = samples ?? FakeSamplePlayer();
   await tester.pumpWidget(dependencies.inject(child: const App()));
   await tester.pumpAndSettle();

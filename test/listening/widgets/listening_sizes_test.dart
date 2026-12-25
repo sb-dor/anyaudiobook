@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/fake_library.dart';
 import '../../helpers/fake_listening.dart';
+import '../../helpers/fake_saved_places.dart';
 import '../../helpers/fake_voice_download.dart';
 import '../../helpers/fonts.dart';
 import '../../helpers/in_view.dart';
@@ -29,6 +30,9 @@ const List<Size> _windows = <Size>[
 void main() {
   setUpAll(loadAppFonts);
 
+  late FakeSavedPlacesRepository places;
+  setUp(() => places = FakeSavedPlacesRepository());
+
   Future<FakeNarrator> open(
     WidgetTester tester,
     Size window,
@@ -44,6 +48,7 @@ void main() {
       settings: const AppSettings.defaults().copyWith(speed: 1.25),
       voices: FakeVoiceDownloadRepository(directory: withVoices ? '/voices' : null),
       narrator: narrator,
+      savedPlaces: places,
       listening: FakeListeningRepository([
         listeningBook(
           1,
@@ -75,8 +80,22 @@ void main() {
         await expectFits(tester);
         for (final label
             in ru
-                ? ['Предыдущий абзац', 'Предыдущее предложение', 'Слушать', 'Следующий абзац']
-                : ['Previous paragraph', 'Previous sentence', 'Play', 'Next paragraph']) {
+                ? [
+                    'Предыдущий абзац',
+                    'Предыдущее предложение',
+                    'Слушать',
+                    'Следующий абзац',
+                    'Сохранить место',
+                    'Главы и сохранённые места',
+                  ]
+                : [
+                    'Previous paragraph',
+                    'Previous sentence',
+                    'Play',
+                    'Next paragraph',
+                    'Save place',
+                    'Chapters and saved places',
+                  ]) {
           expectInView(tester, find.bySemanticsLabel(label));
         }
         // Something is left for the text.
@@ -85,6 +104,24 @@ void main() {
 
         narrator.show(5, NarrationStatus.failed);
         await settle(tester);
+        await expectFits(tester);
+
+        await tester.tap(
+          find.bySemanticsLabel(ru ? 'Главы и сохранённые места' : 'Chapters and saved places'),
+        );
+        await settle(tester);
+        await expectFits(tester);
+        await tester.tap(find.text(ru ? 'Сохранённые места' : 'Saved places'));
+        await settle(tester);
+        // Without a place, and with one.
+        await expectFits(tester);
+        await places.toggle(1, 5);
+        await settle(tester);
+        expect(find.text('Sentence 5.'), findsOneWidget);
+        await expectFits(tester);
+        await tester.tap(find.byTooltip(ru ? 'Закрыть' : 'Close'));
+        await settle(tester);
+        // "Saved" takes its room, too.
         await expectFits(tester);
 
         for (final sheet in ru ? ['Таймер', 'Даниэль'] : ['Timer', 'Daniel']) {

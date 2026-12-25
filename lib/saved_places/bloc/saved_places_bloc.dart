@@ -71,7 +71,7 @@ sealed class SavedPlacesState with _$SavedPlacesState {
 
 /// The saved places of one book, kept up to date.
 final class SavedPlacesBloc extends Bloc<SavedPlacesEvent, SavedPlacesState> {
-  SavedPlacesBloc({required this._repository, required this._bookId})
+  SavedPlacesBloc({required this._repository, required this.bookId})
     : super(const SavedPlacesState.idle(data: SavedPlacesData.empty)) {
     on<SavedPlacesEvent>(
       (event, emit) => switch (event) {
@@ -84,7 +84,9 @@ final class SavedPlacesBloc extends Bloc<SavedPlacesEvent, SavedPlacesState> {
   }
 
   final ISavedPlacesRepository _repository;
-  final int _bookId;
+
+  /// The book the places are in.
+  final int bookId;
 
   StreamSubscription<List<SavedPlace>>? _places;
 
@@ -96,7 +98,7 @@ final class SavedPlacesBloc extends Bloc<SavedPlacesEvent, SavedPlacesState> {
     await _places?.cancel();
     emit(SavedPlacesState.processing(data: state.data.copyWith(error: null)));
     _places = _repository
-        .watch(_bookId)
+        .watch(bookId)
         .listen(
           (places) => add(SavedPlacesEvent.placesRead(places)),
           onError: (Object error, StackTrace stackTrace) =>
@@ -111,7 +113,7 @@ final class SavedPlacesBloc extends Bloc<SavedPlacesEvent, SavedPlacesState> {
   ) async {
     try {
       emit(SavedPlacesState.processing(data: state.data.copyWith(notChanged: false)));
-      await _repository.toggle(_bookId, event.sentence);
+      await _repository.toggle(bookId, event.sentence);
       emit(SavedPlacesState.successful(data: state.data));
     } on Object catch (error, stackTrace) {
       addError(error, stackTrace);
