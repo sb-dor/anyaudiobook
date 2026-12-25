@@ -56,13 +56,15 @@ extension ListeningEventPatterns on ListeningEvent {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( _Listening$OpenEvent value)?  open,TResult Function( _Listening$PlayEvent value)?  play,TResult Function( _Listening$PauseEvent value)?  pause,TResult Function( _Listening$NextSentenceEvent value)?  nextSentence,TResult Function( _Listening$PreviousSentenceEvent value)?  previousSentence,TResult Function( _Listening$NextParagraphEvent value)?  nextParagraph,TResult Function( _Listening$PreviousParagraphEvent value)?  previousParagraph,TResult Function( _Listening$JumpToEvent value)?  jumpTo,TResult Function( _Listening$SpeedChangedEvent value)?  speedChanged,TResult Function( _Listening$VoiceChangedEvent value)?  voiceChanged,TResult Function( _Listening$DefaultVoiceChangedEvent value)?  defaultVoiceChanged,TResult Function( _Listening$DetailsChangedEvent value)?  detailsChanged,TResult Function( _Listening$VoicesChangedEvent value)?  voicesChanged,TResult Function( _Listening$SleepTimerSetEvent value)?  sleepTimerSet,TResult Function( _Listening$CloseEvent value)?  close,TResult Function( _Listening$NarratedEvent value)?  narrated,TResult Function( _Listening$LengthHeardEvent value)?  lengthHeard,TResult Function( _Listening$ButtonPressedEvent value)?  buttonPressed,TResult Function( _Listening$InterruptedEvent value)?  interrupted,TResult Function( _Listening$SleepDueEvent value)?  sleepDue,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( _Listening$OpenEvent value)?  open,TResult Function( _Listening$PlayEvent value)?  play,TResult Function( _Listening$PauseEvent value)?  pause,TResult Function( _Listening$WaitForWritingEvent value)?  waitForWriting,TResult Function( _Listening$WrittenEvent value)?  written,TResult Function( _Listening$NextSentenceEvent value)?  nextSentence,TResult Function( _Listening$PreviousSentenceEvent value)?  previousSentence,TResult Function( _Listening$NextParagraphEvent value)?  nextParagraph,TResult Function( _Listening$PreviousParagraphEvent value)?  previousParagraph,TResult Function( _Listening$JumpToEvent value)?  jumpTo,TResult Function( _Listening$SpeedChangedEvent value)?  speedChanged,TResult Function( _Listening$VoiceChangedEvent value)?  voiceChanged,TResult Function( _Listening$DefaultVoiceChangedEvent value)?  defaultVoiceChanged,TResult Function( _Listening$DetailsChangedEvent value)?  detailsChanged,TResult Function( _Listening$VoicesChangedEvent value)?  voicesChanged,TResult Function( _Listening$SleepTimerSetEvent value)?  sleepTimerSet,TResult Function( _Listening$CloseEvent value)?  close,TResult Function( _Listening$NarratedEvent value)?  narrated,TResult Function( _Listening$LengthHeardEvent value)?  lengthHeard,TResult Function( _Listening$ButtonPressedEvent value)?  buttonPressed,TResult Function( _Listening$InterruptedEvent value)?  interrupted,TResult Function( _Listening$SleepDueEvent value)?  sleepDue,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case _Listening$OpenEvent() when open != null:
 return open(_that);case _Listening$PlayEvent() when play != null:
 return play(_that);case _Listening$PauseEvent() when pause != null:
-return pause(_that);case _Listening$NextSentenceEvent() when nextSentence != null:
+return pause(_that);case _Listening$WaitForWritingEvent() when waitForWriting != null:
+return waitForWriting(_that);case _Listening$WrittenEvent() when written != null:
+return written(_that);case _Listening$NextSentenceEvent() when nextSentence != null:
 return nextSentence(_that);case _Listening$PreviousSentenceEvent() when previousSentence != null:
 return previousSentence(_that);case _Listening$NextParagraphEvent() when nextParagraph != null:
 return nextParagraph(_that);case _Listening$PreviousParagraphEvent() when previousParagraph != null:
@@ -97,13 +99,15 @@ return sleepDue(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( _Listening$OpenEvent value)  open,required TResult Function( _Listening$PlayEvent value)  play,required TResult Function( _Listening$PauseEvent value)  pause,required TResult Function( _Listening$NextSentenceEvent value)  nextSentence,required TResult Function( _Listening$PreviousSentenceEvent value)  previousSentence,required TResult Function( _Listening$NextParagraphEvent value)  nextParagraph,required TResult Function( _Listening$PreviousParagraphEvent value)  previousParagraph,required TResult Function( _Listening$JumpToEvent value)  jumpTo,required TResult Function( _Listening$SpeedChangedEvent value)  speedChanged,required TResult Function( _Listening$VoiceChangedEvent value)  voiceChanged,required TResult Function( _Listening$DefaultVoiceChangedEvent value)  defaultVoiceChanged,required TResult Function( _Listening$DetailsChangedEvent value)  detailsChanged,required TResult Function( _Listening$VoicesChangedEvent value)  voicesChanged,required TResult Function( _Listening$SleepTimerSetEvent value)  sleepTimerSet,required TResult Function( _Listening$CloseEvent value)  close,required TResult Function( _Listening$NarratedEvent value)  narrated,required TResult Function( _Listening$LengthHeardEvent value)  lengthHeard,required TResult Function( _Listening$ButtonPressedEvent value)  buttonPressed,required TResult Function( _Listening$InterruptedEvent value)  interrupted,required TResult Function( _Listening$SleepDueEvent value)  sleepDue,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( _Listening$OpenEvent value)  open,required TResult Function( _Listening$PlayEvent value)  play,required TResult Function( _Listening$PauseEvent value)  pause,required TResult Function( _Listening$WaitForWritingEvent value)  waitForWriting,required TResult Function( _Listening$WrittenEvent value)  written,required TResult Function( _Listening$NextSentenceEvent value)  nextSentence,required TResult Function( _Listening$PreviousSentenceEvent value)  previousSentence,required TResult Function( _Listening$NextParagraphEvent value)  nextParagraph,required TResult Function( _Listening$PreviousParagraphEvent value)  previousParagraph,required TResult Function( _Listening$JumpToEvent value)  jumpTo,required TResult Function( _Listening$SpeedChangedEvent value)  speedChanged,required TResult Function( _Listening$VoiceChangedEvent value)  voiceChanged,required TResult Function( _Listening$DefaultVoiceChangedEvent value)  defaultVoiceChanged,required TResult Function( _Listening$DetailsChangedEvent value)  detailsChanged,required TResult Function( _Listening$VoicesChangedEvent value)  voicesChanged,required TResult Function( _Listening$SleepTimerSetEvent value)  sleepTimerSet,required TResult Function( _Listening$CloseEvent value)  close,required TResult Function( _Listening$NarratedEvent value)  narrated,required TResult Function( _Listening$LengthHeardEvent value)  lengthHeard,required TResult Function( _Listening$ButtonPressedEvent value)  buttonPressed,required TResult Function( _Listening$InterruptedEvent value)  interrupted,required TResult Function( _Listening$SleepDueEvent value)  sleepDue,}){
 final _that = this;
 switch (_that) {
 case _Listening$OpenEvent():
 return open(_that);case _Listening$PlayEvent():
 return play(_that);case _Listening$PauseEvent():
-return pause(_that);case _Listening$NextSentenceEvent():
+return pause(_that);case _Listening$WaitForWritingEvent():
+return waitForWriting(_that);case _Listening$WrittenEvent():
+return written(_that);case _Listening$NextSentenceEvent():
 return nextSentence(_that);case _Listening$PreviousSentenceEvent():
 return previousSentence(_that);case _Listening$NextParagraphEvent():
 return nextParagraph(_that);case _Listening$PreviousParagraphEvent():
@@ -134,13 +138,15 @@ return sleepDue(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( _Listening$OpenEvent value)?  open,TResult? Function( _Listening$PlayEvent value)?  play,TResult? Function( _Listening$PauseEvent value)?  pause,TResult? Function( _Listening$NextSentenceEvent value)?  nextSentence,TResult? Function( _Listening$PreviousSentenceEvent value)?  previousSentence,TResult? Function( _Listening$NextParagraphEvent value)?  nextParagraph,TResult? Function( _Listening$PreviousParagraphEvent value)?  previousParagraph,TResult? Function( _Listening$JumpToEvent value)?  jumpTo,TResult? Function( _Listening$SpeedChangedEvent value)?  speedChanged,TResult? Function( _Listening$VoiceChangedEvent value)?  voiceChanged,TResult? Function( _Listening$DefaultVoiceChangedEvent value)?  defaultVoiceChanged,TResult? Function( _Listening$DetailsChangedEvent value)?  detailsChanged,TResult? Function( _Listening$VoicesChangedEvent value)?  voicesChanged,TResult? Function( _Listening$SleepTimerSetEvent value)?  sleepTimerSet,TResult? Function( _Listening$CloseEvent value)?  close,TResult? Function( _Listening$NarratedEvent value)?  narrated,TResult? Function( _Listening$LengthHeardEvent value)?  lengthHeard,TResult? Function( _Listening$ButtonPressedEvent value)?  buttonPressed,TResult? Function( _Listening$InterruptedEvent value)?  interrupted,TResult? Function( _Listening$SleepDueEvent value)?  sleepDue,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( _Listening$OpenEvent value)?  open,TResult? Function( _Listening$PlayEvent value)?  play,TResult? Function( _Listening$PauseEvent value)?  pause,TResult? Function( _Listening$WaitForWritingEvent value)?  waitForWriting,TResult? Function( _Listening$WrittenEvent value)?  written,TResult? Function( _Listening$NextSentenceEvent value)?  nextSentence,TResult? Function( _Listening$PreviousSentenceEvent value)?  previousSentence,TResult? Function( _Listening$NextParagraphEvent value)?  nextParagraph,TResult? Function( _Listening$PreviousParagraphEvent value)?  previousParagraph,TResult? Function( _Listening$JumpToEvent value)?  jumpTo,TResult? Function( _Listening$SpeedChangedEvent value)?  speedChanged,TResult? Function( _Listening$VoiceChangedEvent value)?  voiceChanged,TResult? Function( _Listening$DefaultVoiceChangedEvent value)?  defaultVoiceChanged,TResult? Function( _Listening$DetailsChangedEvent value)?  detailsChanged,TResult? Function( _Listening$VoicesChangedEvent value)?  voicesChanged,TResult? Function( _Listening$SleepTimerSetEvent value)?  sleepTimerSet,TResult? Function( _Listening$CloseEvent value)?  close,TResult? Function( _Listening$NarratedEvent value)?  narrated,TResult? Function( _Listening$LengthHeardEvent value)?  lengthHeard,TResult? Function( _Listening$ButtonPressedEvent value)?  buttonPressed,TResult? Function( _Listening$InterruptedEvent value)?  interrupted,TResult? Function( _Listening$SleepDueEvent value)?  sleepDue,}){
 final _that = this;
 switch (_that) {
 case _Listening$OpenEvent() when open != null:
 return open(_that);case _Listening$PlayEvent() when play != null:
 return play(_that);case _Listening$PauseEvent() when pause != null:
-return pause(_that);case _Listening$NextSentenceEvent() when nextSentence != null:
+return pause(_that);case _Listening$WaitForWritingEvent() when waitForWriting != null:
+return waitForWriting(_that);case _Listening$WrittenEvent() when written != null:
+return written(_that);case _Listening$NextSentenceEvent() when nextSentence != null:
 return nextSentence(_that);case _Listening$PreviousSentenceEvent() when previousSentence != null:
 return previousSentence(_that);case _Listening$NextParagraphEvent() when nextParagraph != null:
 return nextParagraph(_that);case _Listening$PreviousParagraphEvent() when previousParagraph != null:
@@ -174,12 +180,14 @@ return sleepDue(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( int bookId,  int? sentence,  bool play)?  open,TResult Function()?  play,TResult Function()?  pause,TResult Function()?  nextSentence,TResult Function()?  previousSentence,TResult Function()?  nextParagraph,TResult Function()?  previousParagraph,TResult Function( int sentence)?  jumpTo,TResult Function( double speed)?  speedChanged,TResult Function( int voice)?  voiceChanged,TResult Function( int voice)?  defaultVoiceChanged,TResult Function( int bookId,  String title,  String language,  int voice,  bool usesDefaultVoice)?  detailsChanged,TResult Function( String? directory)?  voicesChanged,TResult Function( SleepTimer? timer)?  sleepTimerSet,TResult Function( int? bookId)?  close,TResult Function()?  narrated,TResult Function( int sentence,  Duration length)?  lengthHeard,TResult Function( MediaButton button)?  buttonPressed,TResult Function( SoundInterruption interruption)?  interrupted,TResult Function()?  sleepDue,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( int bookId,  int? sentence,  bool play)?  open,TResult Function()?  play,TResult Function()?  pause,TResult Function()?  waitForWriting,TResult Function()?  written,TResult Function()?  nextSentence,TResult Function()?  previousSentence,TResult Function()?  nextParagraph,TResult Function()?  previousParagraph,TResult Function( int sentence)?  jumpTo,TResult Function( double speed)?  speedChanged,TResult Function( int voice)?  voiceChanged,TResult Function( int voice)?  defaultVoiceChanged,TResult Function( int bookId,  String title,  String language,  int voice,  bool usesDefaultVoice)?  detailsChanged,TResult Function( String? directory)?  voicesChanged,TResult Function( SleepTimer? timer)?  sleepTimerSet,TResult Function( int? bookId)?  close,TResult Function()?  narrated,TResult Function( int sentence,  Duration length)?  lengthHeard,TResult Function( MediaButton button)?  buttonPressed,TResult Function( SoundInterruption interruption)?  interrupted,TResult Function()?  sleepDue,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Listening$OpenEvent() when open != null:
 return open(_that.bookId,_that.sentence,_that.play);case _Listening$PlayEvent() when play != null:
 return play();case _Listening$PauseEvent() when pause != null:
-return pause();case _Listening$NextSentenceEvent() when nextSentence != null:
+return pause();case _Listening$WaitForWritingEvent() when waitForWriting != null:
+return waitForWriting();case _Listening$WrittenEvent() when written != null:
+return written();case _Listening$NextSentenceEvent() when nextSentence != null:
 return nextSentence();case _Listening$PreviousSentenceEvent() when previousSentence != null:
 return previousSentence();case _Listening$NextParagraphEvent() when nextParagraph != null:
 return nextParagraph();case _Listening$PreviousParagraphEvent() when previousParagraph != null:
@@ -214,12 +222,14 @@ return sleepDue();case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( int bookId,  int? sentence,  bool play)  open,required TResult Function()  play,required TResult Function()  pause,required TResult Function()  nextSentence,required TResult Function()  previousSentence,required TResult Function()  nextParagraph,required TResult Function()  previousParagraph,required TResult Function( int sentence)  jumpTo,required TResult Function( double speed)  speedChanged,required TResult Function( int voice)  voiceChanged,required TResult Function( int voice)  defaultVoiceChanged,required TResult Function( int bookId,  String title,  String language,  int voice,  bool usesDefaultVoice)  detailsChanged,required TResult Function( String? directory)  voicesChanged,required TResult Function( SleepTimer? timer)  sleepTimerSet,required TResult Function( int? bookId)  close,required TResult Function()  narrated,required TResult Function( int sentence,  Duration length)  lengthHeard,required TResult Function( MediaButton button)  buttonPressed,required TResult Function( SoundInterruption interruption)  interrupted,required TResult Function()  sleepDue,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( int bookId,  int? sentence,  bool play)  open,required TResult Function()  play,required TResult Function()  pause,required TResult Function()  waitForWriting,required TResult Function()  written,required TResult Function()  nextSentence,required TResult Function()  previousSentence,required TResult Function()  nextParagraph,required TResult Function()  previousParagraph,required TResult Function( int sentence)  jumpTo,required TResult Function( double speed)  speedChanged,required TResult Function( int voice)  voiceChanged,required TResult Function( int voice)  defaultVoiceChanged,required TResult Function( int bookId,  String title,  String language,  int voice,  bool usesDefaultVoice)  detailsChanged,required TResult Function( String? directory)  voicesChanged,required TResult Function( SleepTimer? timer)  sleepTimerSet,required TResult Function( int? bookId)  close,required TResult Function()  narrated,required TResult Function( int sentence,  Duration length)  lengthHeard,required TResult Function( MediaButton button)  buttonPressed,required TResult Function( SoundInterruption interruption)  interrupted,required TResult Function()  sleepDue,}) {final _that = this;
 switch (_that) {
 case _Listening$OpenEvent():
 return open(_that.bookId,_that.sentence,_that.play);case _Listening$PlayEvent():
 return play();case _Listening$PauseEvent():
-return pause();case _Listening$NextSentenceEvent():
+return pause();case _Listening$WaitForWritingEvent():
+return waitForWriting();case _Listening$WrittenEvent():
+return written();case _Listening$NextSentenceEvent():
 return nextSentence();case _Listening$PreviousSentenceEvent():
 return previousSentence();case _Listening$NextParagraphEvent():
 return nextParagraph();case _Listening$PreviousParagraphEvent():
@@ -250,12 +260,14 @@ return sleepDue();}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( int bookId,  int? sentence,  bool play)?  open,TResult? Function()?  play,TResult? Function()?  pause,TResult? Function()?  nextSentence,TResult? Function()?  previousSentence,TResult? Function()?  nextParagraph,TResult? Function()?  previousParagraph,TResult? Function( int sentence)?  jumpTo,TResult? Function( double speed)?  speedChanged,TResult? Function( int voice)?  voiceChanged,TResult? Function( int voice)?  defaultVoiceChanged,TResult? Function( int bookId,  String title,  String language,  int voice,  bool usesDefaultVoice)?  detailsChanged,TResult? Function( String? directory)?  voicesChanged,TResult? Function( SleepTimer? timer)?  sleepTimerSet,TResult? Function( int? bookId)?  close,TResult? Function()?  narrated,TResult? Function( int sentence,  Duration length)?  lengthHeard,TResult? Function( MediaButton button)?  buttonPressed,TResult? Function( SoundInterruption interruption)?  interrupted,TResult? Function()?  sleepDue,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( int bookId,  int? sentence,  bool play)?  open,TResult? Function()?  play,TResult? Function()?  pause,TResult? Function()?  waitForWriting,TResult? Function()?  written,TResult? Function()?  nextSentence,TResult? Function()?  previousSentence,TResult? Function()?  nextParagraph,TResult? Function()?  previousParagraph,TResult? Function( int sentence)?  jumpTo,TResult? Function( double speed)?  speedChanged,TResult? Function( int voice)?  voiceChanged,TResult? Function( int voice)?  defaultVoiceChanged,TResult? Function( int bookId,  String title,  String language,  int voice,  bool usesDefaultVoice)?  detailsChanged,TResult? Function( String? directory)?  voicesChanged,TResult? Function( SleepTimer? timer)?  sleepTimerSet,TResult? Function( int? bookId)?  close,TResult? Function()?  narrated,TResult? Function( int sentence,  Duration length)?  lengthHeard,TResult? Function( MediaButton button)?  buttonPressed,TResult? Function( SoundInterruption interruption)?  interrupted,TResult? Function()?  sleepDue,}) {final _that = this;
 switch (_that) {
 case _Listening$OpenEvent() when open != null:
 return open(_that.bookId,_that.sentence,_that.play);case _Listening$PlayEvent() when play != null:
 return play();case _Listening$PauseEvent() when pause != null:
-return pause();case _Listening$NextSentenceEvent() when nextSentence != null:
+return pause();case _Listening$WaitForWritingEvent() when waitForWriting != null:
+return waitForWriting();case _Listening$WrittenEvent() when written != null:
+return written();case _Listening$NextSentenceEvent() when nextSentence != null:
 return nextSentence();case _Listening$PreviousSentenceEvent() when previousSentence != null:
 return previousSentence();case _Listening$NextParagraphEvent() when nextParagraph != null:
 return nextParagraph();case _Listening$PreviousParagraphEvent() when previousParagraph != null:
@@ -408,6 +420,70 @@ int get hashCode => runtimeType.hashCode;
 @override
 String toString() {
     return 'ListeningEvent.pause()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class _Listening$WaitForWritingEvent implements ListeningEvent {
+  const _Listening$WaitForWritingEvent();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Listening$WaitForWritingEvent);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'ListeningEvent.waitForWriting()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class _Listening$WrittenEvent implements ListeningEvent {
+  const _Listening$WrittenEvent();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Listening$WrittenEvent);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'ListeningEvent.written()';
 }
 
 
@@ -1376,7 +1452,9 @@ mixin _$ListeningData {
  SleepTimer? get sleepTimer;/// How fast this voice reads at speed 1: an estimate that gets better with every sentence.
  double get lettersPerSecond;/// Whether the voices are on the device: without them nothing plays.
  bool get hasVoices;/// Whether a call has paused the voice, which goes on after it.
- bool get goesOnAfterCall;/// Whether the narrator has been told to pause after this sentence.
+ bool get goesOnAfterCall;/// Whether the voice has paused for the listener to write, and goes on after that. Anything else
+/// that plays or pauses ends this: it is what the listener wished last.
+ bool get goesOnAfterWriting;/// Whether the narrator has been told to pause after this sentence.
  bool get pausesAfterSentence;/// Whether the book has played since it was opened, or waits for the end of a call to, and so is
 /// on the lock screen.
  bool get onLockScreen;/// How often the listener has jumped while the voice was wanted. It begins later after a jump
@@ -1393,20 +1471,20 @@ $ListeningDataCopyWith<ListeningData> get copyWith => _$ListeningDataCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as ListeningData;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ListeningData&&(identical(other.book, _this.book) || other.book == _this.book)&&(identical(other.sentence, _this.sentence) || other.sentence == _this.sentence)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.speed, _this.speed) || other.speed == _this.speed)&&(identical(other.sleepTimer, _this.sleepTimer) || other.sleepTimer == _this.sleepTimer)&&(identical(other.lettersPerSecond, _this.lettersPerSecond) || other.lettersPerSecond == _this.lettersPerSecond)&&(identical(other.hasVoices, _this.hasVoices) || other.hasVoices == _this.hasVoices)&&(identical(other.goesOnAfterCall, _this.goesOnAfterCall) || other.goesOnAfterCall == _this.goesOnAfterCall)&&(identical(other.pausesAfterSentence, _this.pausesAfterSentence) || other.pausesAfterSentence == _this.pausesAfterSentence)&&(identical(other.onLockScreen, _this.onLockScreen) || other.onLockScreen == _this.onLockScreen)&&(identical(other.jumps, _this.jumps) || other.jumps == _this.jumps));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ListeningData&&(identical(other.book, _this.book) || other.book == _this.book)&&(identical(other.sentence, _this.sentence) || other.sentence == _this.sentence)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.speed, _this.speed) || other.speed == _this.speed)&&(identical(other.sleepTimer, _this.sleepTimer) || other.sleepTimer == _this.sleepTimer)&&(identical(other.lettersPerSecond, _this.lettersPerSecond) || other.lettersPerSecond == _this.lettersPerSecond)&&(identical(other.hasVoices, _this.hasVoices) || other.hasVoices == _this.hasVoices)&&(identical(other.goesOnAfterCall, _this.goesOnAfterCall) || other.goesOnAfterCall == _this.goesOnAfterCall)&&(identical(other.goesOnAfterWriting, _this.goesOnAfterWriting) || other.goesOnAfterWriting == _this.goesOnAfterWriting)&&(identical(other.pausesAfterSentence, _this.pausesAfterSentence) || other.pausesAfterSentence == _this.pausesAfterSentence)&&(identical(other.onLockScreen, _this.onLockScreen) || other.onLockScreen == _this.onLockScreen)&&(identical(other.jumps, _this.jumps) || other.jumps == _this.jumps));
 }
 
 
 @override
 int get hashCode {
   final _this = this as ListeningData;
-  return Object.hash(runtimeType,_this.book,_this.sentence,_this.status,_this.speed,_this.sleepTimer,_this.lettersPerSecond,_this.hasVoices,_this.goesOnAfterCall,_this.pausesAfterSentence,_this.onLockScreen,_this.jumps);
+  return Object.hash(runtimeType,_this.book,_this.sentence,_this.status,_this.speed,_this.sleepTimer,_this.lettersPerSecond,_this.hasVoices,_this.goesOnAfterCall,_this.goesOnAfterWriting,_this.pausesAfterSentence,_this.onLockScreen,_this.jumps);
 }
 
 @override
 String toString() {
   final _this = this as ListeningData;
-  return 'ListeningData(book: ${_this.book}, sentence: ${_this.sentence}, status: ${_this.status}, speed: ${_this.speed}, sleepTimer: ${_this.sleepTimer}, lettersPerSecond: ${_this.lettersPerSecond}, hasVoices: ${_this.hasVoices}, goesOnAfterCall: ${_this.goesOnAfterCall}, pausesAfterSentence: ${_this.pausesAfterSentence}, onLockScreen: ${_this.onLockScreen}, jumps: ${_this.jumps})';
+  return 'ListeningData(book: ${_this.book}, sentence: ${_this.sentence}, status: ${_this.status}, speed: ${_this.speed}, sleepTimer: ${_this.sleepTimer}, lettersPerSecond: ${_this.lettersPerSecond}, hasVoices: ${_this.hasVoices}, goesOnAfterCall: ${_this.goesOnAfterCall}, goesOnAfterWriting: ${_this.goesOnAfterWriting}, pausesAfterSentence: ${_this.pausesAfterSentence}, onLockScreen: ${_this.onLockScreen}, jumps: ${_this.jumps})';
 }
 
 
@@ -1417,7 +1495,7 @@ abstract mixin class $ListeningDataCopyWith<$Res>  {
   factory $ListeningDataCopyWith(ListeningData value, $Res Function(ListeningData) _then) = _$ListeningDataCopyWithImpl;
 @useResult
 $Res call({
- ListeningBook? book, int sentence, NarrationStatus status, double speed, SleepTimer? sleepTimer, double lettersPerSecond, bool hasVoices, bool goesOnAfterCall, bool pausesAfterSentence, bool onLockScreen, int jumps
+ ListeningBook? book, int sentence, NarrationStatus status, double speed, SleepTimer? sleepTimer, double lettersPerSecond, bool hasVoices, bool goesOnAfterCall, bool goesOnAfterWriting, bool pausesAfterSentence, bool onLockScreen, int jumps
 });
 
 
@@ -1434,7 +1512,7 @@ class _$ListeningDataCopyWithImpl<$Res>
 
 /// Create a copy of ListeningData
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? book = freezed,Object? sentence = null,Object? status = null,Object? speed = null,Object? sleepTimer = freezed,Object? lettersPerSecond = null,Object? hasVoices = null,Object? goesOnAfterCall = null,Object? pausesAfterSentence = null,Object? onLockScreen = null,Object? jumps = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? book = freezed,Object? sentence = null,Object? status = null,Object? speed = null,Object? sleepTimer = freezed,Object? lettersPerSecond = null,Object? hasVoices = null,Object? goesOnAfterCall = null,Object? goesOnAfterWriting = null,Object? pausesAfterSentence = null,Object? onLockScreen = null,Object? jumps = null,}) {
   return _then(ListeningData(
 book: freezed == book ? _self.book : book // ignore: cast_nullable_to_non_nullable
 as ListeningBook?,sentence: null == sentence ? _self.sentence : sentence // ignore: cast_nullable_to_non_nullable
@@ -1444,6 +1522,7 @@ as double,sleepTimer: freezed == sleepTimer ? _self.sleepTimer : sleepTimer // i
 as SleepTimer?,lettersPerSecond: null == lettersPerSecond ? _self.lettersPerSecond : lettersPerSecond // ignore: cast_nullable_to_non_nullable
 as double,hasVoices: null == hasVoices ? _self.hasVoices : hasVoices // ignore: cast_nullable_to_non_nullable
 as bool,goesOnAfterCall: null == goesOnAfterCall ? _self.goesOnAfterCall : goesOnAfterCall // ignore: cast_nullable_to_non_nullable
+as bool,goesOnAfterWriting: null == goesOnAfterWriting ? _self.goesOnAfterWriting : goesOnAfterWriting // ignore: cast_nullable_to_non_nullable
 as bool,pausesAfterSentence: null == pausesAfterSentence ? _self.pausesAfterSentence : pausesAfterSentence // ignore: cast_nullable_to_non_nullable
 as bool,onLockScreen: null == onLockScreen ? _self.onLockScreen : onLockScreen // ignore: cast_nullable_to_non_nullable
 as bool,jumps: null == jumps ? _self.jumps : jumps // ignore: cast_nullable_to_non_nullable
@@ -1532,10 +1611,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ListeningBook? book,  int sentence,  NarrationStatus status,  double speed,  SleepTimer? sleepTimer,  double lettersPerSecond,  bool hasVoices,  bool goesOnAfterCall,  bool pausesAfterSentence,  bool onLockScreen,  int jumps)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ListeningBook? book,  int sentence,  NarrationStatus status,  double speed,  SleepTimer? sleepTimer,  double lettersPerSecond,  bool hasVoices,  bool goesOnAfterCall,  bool goesOnAfterWriting,  bool pausesAfterSentence,  bool onLockScreen,  int jumps)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ListeningData() when $default != null:
-return $default(_that.book,_that.sentence,_that.status,_that.speed,_that.sleepTimer,_that.lettersPerSecond,_that.hasVoices,_that.goesOnAfterCall,_that.pausesAfterSentence,_that.onLockScreen,_that.jumps);case _:
+return $default(_that.book,_that.sentence,_that.status,_that.speed,_that.sleepTimer,_that.lettersPerSecond,_that.hasVoices,_that.goesOnAfterCall,_that.goesOnAfterWriting,_that.pausesAfterSentence,_that.onLockScreen,_that.jumps);case _:
   return orElse();
 
 }
@@ -1553,10 +1632,10 @@ return $default(_that.book,_that.sentence,_that.status,_that.speed,_that.sleepTi
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ListeningBook? book,  int sentence,  NarrationStatus status,  double speed,  SleepTimer? sleepTimer,  double lettersPerSecond,  bool hasVoices,  bool goesOnAfterCall,  bool pausesAfterSentence,  bool onLockScreen,  int jumps)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ListeningBook? book,  int sentence,  NarrationStatus status,  double speed,  SleepTimer? sleepTimer,  double lettersPerSecond,  bool hasVoices,  bool goesOnAfterCall,  bool goesOnAfterWriting,  bool pausesAfterSentence,  bool onLockScreen,  int jumps)  $default,) {final _that = this;
 switch (_that) {
 case _ListeningData():
-return $default(_that.book,_that.sentence,_that.status,_that.speed,_that.sleepTimer,_that.lettersPerSecond,_that.hasVoices,_that.goesOnAfterCall,_that.pausesAfterSentence,_that.onLockScreen,_that.jumps);case _:
+return $default(_that.book,_that.sentence,_that.status,_that.speed,_that.sleepTimer,_that.lettersPerSecond,_that.hasVoices,_that.goesOnAfterCall,_that.goesOnAfterWriting,_that.pausesAfterSentence,_that.onLockScreen,_that.jumps);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1573,10 +1652,10 @@ return $default(_that.book,_that.sentence,_that.status,_that.speed,_that.sleepTi
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ListeningBook? book,  int sentence,  NarrationStatus status,  double speed,  SleepTimer? sleepTimer,  double lettersPerSecond,  bool hasVoices,  bool goesOnAfterCall,  bool pausesAfterSentence,  bool onLockScreen,  int jumps)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ListeningBook? book,  int sentence,  NarrationStatus status,  double speed,  SleepTimer? sleepTimer,  double lettersPerSecond,  bool hasVoices,  bool goesOnAfterCall,  bool goesOnAfterWriting,  bool pausesAfterSentence,  bool onLockScreen,  int jumps)?  $default,) {final _that = this;
 switch (_that) {
 case _ListeningData() when $default != null:
-return $default(_that.book,_that.sentence,_that.status,_that.speed,_that.sleepTimer,_that.lettersPerSecond,_that.hasVoices,_that.goesOnAfterCall,_that.pausesAfterSentence,_that.onLockScreen,_that.jumps);case _:
+return $default(_that.book,_that.sentence,_that.status,_that.speed,_that.sleepTimer,_that.lettersPerSecond,_that.hasVoices,_that.goesOnAfterCall,_that.goesOnAfterWriting,_that.pausesAfterSentence,_that.onLockScreen,_that.jumps);case _:
   return null;
 
 }
@@ -1588,7 +1667,7 @@ return $default(_that.book,_that.sentence,_that.status,_that.speed,_that.sleepTi
 
 
 class _ListeningData extends ListeningData {
-  const _ListeningData({required this.book, required this.sentence, required this.status, required this.speed, required this.sleepTimer, required this.lettersPerSecond, required this.hasVoices, required this.goesOnAfterCall, required this.pausesAfterSentence, required this.onLockScreen, required this.jumps}): super._();
+  const _ListeningData({required this.book, required this.sentence, required this.status, required this.speed, required this.sleepTimer, required this.lettersPerSecond, required this.hasVoices, required this.goesOnAfterCall, required this.goesOnAfterWriting, required this.pausesAfterSentence, required this.onLockScreen, required this.jumps}): super._();
   
 
 /// `null` when none is open.
@@ -1606,6 +1685,9 @@ class _ListeningData extends ListeningData {
 @override final  bool hasVoices;
 /// Whether a call has paused the voice, which goes on after it.
 @override final  bool goesOnAfterCall;
+/// Whether the voice has paused for the listener to write, and goes on after that. Anything else
+/// that plays or pauses ends this: it is what the listener wished last.
+@override final  bool goesOnAfterWriting;
 /// Whether the narrator has been told to pause after this sentence.
 @override final  bool pausesAfterSentence;
 /// Whether the book has played since it was opened, or waits for the end of a call to, and so is
@@ -1625,18 +1707,18 @@ _$ListeningDataCopyWith<_ListeningData> get copyWith => __$ListeningDataCopyWith
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ListeningData&&(identical(other.book, book) || other.book == book)&&(identical(other.sentence, sentence) || other.sentence == sentence)&&(identical(other.status, status) || other.status == status)&&(identical(other.speed, speed) || other.speed == speed)&&(identical(other.sleepTimer, sleepTimer) || other.sleepTimer == sleepTimer)&&(identical(other.lettersPerSecond, lettersPerSecond) || other.lettersPerSecond == lettersPerSecond)&&(identical(other.hasVoices, hasVoices) || other.hasVoices == hasVoices)&&(identical(other.goesOnAfterCall, goesOnAfterCall) || other.goesOnAfterCall == goesOnAfterCall)&&(identical(other.pausesAfterSentence, pausesAfterSentence) || other.pausesAfterSentence == pausesAfterSentence)&&(identical(other.onLockScreen, onLockScreen) || other.onLockScreen == onLockScreen)&&(identical(other.jumps, jumps) || other.jumps == jumps));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ListeningData&&(identical(other.book, book) || other.book == book)&&(identical(other.sentence, sentence) || other.sentence == sentence)&&(identical(other.status, status) || other.status == status)&&(identical(other.speed, speed) || other.speed == speed)&&(identical(other.sleepTimer, sleepTimer) || other.sleepTimer == sleepTimer)&&(identical(other.lettersPerSecond, lettersPerSecond) || other.lettersPerSecond == lettersPerSecond)&&(identical(other.hasVoices, hasVoices) || other.hasVoices == hasVoices)&&(identical(other.goesOnAfterCall, goesOnAfterCall) || other.goesOnAfterCall == goesOnAfterCall)&&(identical(other.goesOnAfterWriting, goesOnAfterWriting) || other.goesOnAfterWriting == goesOnAfterWriting)&&(identical(other.pausesAfterSentence, pausesAfterSentence) || other.pausesAfterSentence == pausesAfterSentence)&&(identical(other.onLockScreen, onLockScreen) || other.onLockScreen == onLockScreen)&&(identical(other.jumps, jumps) || other.jumps == jumps));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,book,sentence,status,speed,sleepTimer,lettersPerSecond,hasVoices,goesOnAfterCall,pausesAfterSentence,onLockScreen,jumps);
+    return Object.hash(runtimeType,book,sentence,status,speed,sleepTimer,lettersPerSecond,hasVoices,goesOnAfterCall,goesOnAfterWriting,pausesAfterSentence,onLockScreen,jumps);
 }
 
 @override
 String toString() {
-    return 'ListeningData(book: $book, sentence: $sentence, status: $status, speed: $speed, sleepTimer: $sleepTimer, lettersPerSecond: $lettersPerSecond, hasVoices: $hasVoices, goesOnAfterCall: $goesOnAfterCall, pausesAfterSentence: $pausesAfterSentence, onLockScreen: $onLockScreen, jumps: $jumps)';
+    return 'ListeningData(book: $book, sentence: $sentence, status: $status, speed: $speed, sleepTimer: $sleepTimer, lettersPerSecond: $lettersPerSecond, hasVoices: $hasVoices, goesOnAfterCall: $goesOnAfterCall, goesOnAfterWriting: $goesOnAfterWriting, pausesAfterSentence: $pausesAfterSentence, onLockScreen: $onLockScreen, jumps: $jumps)';
 }
 
 
@@ -1647,7 +1729,7 @@ abstract mixin class _$ListeningDataCopyWith<$Res> implements $ListeningDataCopy
   factory _$ListeningDataCopyWith(_ListeningData value, $Res Function(_ListeningData) _then) = __$ListeningDataCopyWithImpl;
 @override @useResult
 $Res call({
- ListeningBook? book, int sentence, NarrationStatus status, double speed, SleepTimer? sleepTimer, double lettersPerSecond, bool hasVoices, bool goesOnAfterCall, bool pausesAfterSentence, bool onLockScreen, int jumps
+ ListeningBook? book, int sentence, NarrationStatus status, double speed, SleepTimer? sleepTimer, double lettersPerSecond, bool hasVoices, bool goesOnAfterCall, bool goesOnAfterWriting, bool pausesAfterSentence, bool onLockScreen, int jumps
 });
 
 
@@ -1664,7 +1746,7 @@ class __$ListeningDataCopyWithImpl<$Res>
 
 /// Create a copy of ListeningData
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? book = freezed,Object? sentence = null,Object? status = null,Object? speed = null,Object? sleepTimer = freezed,Object? lettersPerSecond = null,Object? hasVoices = null,Object? goesOnAfterCall = null,Object? pausesAfterSentence = null,Object? onLockScreen = null,Object? jumps = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? book = freezed,Object? sentence = null,Object? status = null,Object? speed = null,Object? sleepTimer = freezed,Object? lettersPerSecond = null,Object? hasVoices = null,Object? goesOnAfterCall = null,Object? goesOnAfterWriting = null,Object? pausesAfterSentence = null,Object? onLockScreen = null,Object? jumps = null,}) {
   return _then(_ListeningData(
 book: freezed == book ? _self.book : book // ignore: cast_nullable_to_non_nullable
 as ListeningBook?,sentence: null == sentence ? _self.sentence : sentence // ignore: cast_nullable_to_non_nullable
@@ -1674,6 +1756,7 @@ as double,sleepTimer: freezed == sleepTimer ? _self.sleepTimer : sleepTimer // i
 as SleepTimer?,lettersPerSecond: null == lettersPerSecond ? _self.lettersPerSecond : lettersPerSecond // ignore: cast_nullable_to_non_nullable
 as double,hasVoices: null == hasVoices ? _self.hasVoices : hasVoices // ignore: cast_nullable_to_non_nullable
 as bool,goesOnAfterCall: null == goesOnAfterCall ? _self.goesOnAfterCall : goesOnAfterCall // ignore: cast_nullable_to_non_nullable
+as bool,goesOnAfterWriting: null == goesOnAfterWriting ? _self.goesOnAfterWriting : goesOnAfterWriting // ignore: cast_nullable_to_non_nullable
 as bool,pausesAfterSentence: null == pausesAfterSentence ? _self.pausesAfterSentence : pausesAfterSentence // ignore: cast_nullable_to_non_nullable
 as bool,onLockScreen: null == onLockScreen ? _self.onLockScreen : onLockScreen // ignore: cast_nullable_to_non_nullable
 as bool,jumps: null == jumps ? _self.jumps : jumps // ignore: cast_nullable_to_non_nullable
