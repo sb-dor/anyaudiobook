@@ -102,6 +102,9 @@ class FakeAudioPlayer extends Fake implements AudioPlayer {
     if (thenAt != null) become(ProcessingState.idle, thenAt);
   }
 
+  /// Tells of a file it no longer has, while another one plays.
+  void refuseLate(int index) => _errors.add(PlayerException(0, 'secret path', index));
+
   /// The file that plays ends, and the player does not see the ones after it.
   void complete() => become(ProcessingState.completed, playbackEvent.currentIndex ?? 0);
 

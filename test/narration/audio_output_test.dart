@@ -210,6 +210,84 @@ void main() {
     expect(events, ['0', 'dry']);
   });
 
+  // The player comes to a file and refuses it while that one is being taken out: its index is then
+  // behind the last. Nothing went on after that, and nothing told so.
+  timed('the next file refused while it is dropped: dry, and what comes then is heard', (async) {
+    playThree(async);
+    player.hold = Completer<void>();
+    unawaited(output.dropAfterCurrent());
+    async.flushMicrotasks();
+    player.refuse(1);
+    async.flushMicrotasks();
+    player.hold.complete();
+    async.flushMicrotasks();
+
+    expect(events, ['0', 'dry']);
+    expect(errors, hasLength(1));
+
+    [1, 2].forEach(add);
+    async.flushMicrotasks();
+    expect(events, ['0', 'dry', '1']);
+    expect(player.files, ['/1.wav', '/2.wav']);
+  });
+
+  timed('the same, told only when it has been dropped', (async) {
+    playThree(async);
+    unawaited(output.dropAfterCurrent());
+    async.flushMicrotasks();
+    player.refuse(1, thenAt: 0);
+    async.flushMicrotasks();
+
+    expect(events, ['0', 'dry']);
+    expect(errors, hasLength(1));
+  });
+
+  timed('refused while it is dropped, with others given meanwhile: those are heard', (async) {
+    playThree(async);
+    player.hold = Completer<void>();
+    unawaited(output.dropAfterCurrent());
+    [7, 8].forEach(add);
+    async.flushMicrotasks();
+    player.refuse(1);
+    async.flushMicrotasks();
+    player.hold.complete();
+    async.flushMicrotasks();
+
+    expect(events, ['0', '7']);
+    expect(player.files, ['/7.wav', '/8.wav']);
+  });
+
+  timed('refused while it is dropped, and paused by then: nothing sounds until play', (async) {
+    playThree(async);
+    player.hold = Completer<void>();
+    unawaited(output.dropAfterCurrent());
+    async.flushMicrotasks();
+    player.refuse(1);
+    unawaited(output.pause());
+    async.flushMicrotasks();
+    player.hold.complete();
+    async.flushMicrotasks();
+    add(1);
+    async.flushMicrotasks();
+
+    expect(player.playing, isFalse);
+    expect(events, ['0', 'dry']);
+    unawaited(output.play());
+    async.flushMicrotasks();
+    expect(events, ['0', 'dry', '1']);
+  });
+
+  timed('a late word of a file that is gone does not stop the one that sounds', (async) {
+    unawaited(output.play());
+    add(0);
+    async.flushMicrotasks();
+    player.refuseLate(1);
+    async.flushMicrotasks();
+
+    expect(events, ['0']);
+    expect(errors, isEmpty);
+  });
+
   timed('on Apple systems the place is lost with that file: nothing heard sounds again', (async) {
     playThree(async);
     arrive(async, 1);

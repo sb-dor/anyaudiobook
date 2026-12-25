@@ -539,9 +539,13 @@ final class AudioOutput implements IAudioOutput {
 
   /// The player could not play the file at [index], and does nothing more by itself.
   void _onRefused(int? index) {
-    if (_queue.isOver || index == null || index >= _queue.pieces.length) return;
+    if (_queue.isOver || index == null) return;
+    final last = _queue.pieces.length - 1;
+    // Behind the last: the file was dropped just as the player came to it. The player has stopped all
+    // the same, unless that is an old word and it is at something else by now.
+    if (index > last && _player.playbackEvent.processingState != ProcessingState.idle) return;
     _onError(const SpeechException(SpeechProblem.playback), StackTrace.current);
-    _goOnAfter(_queue, index);
+    _goOnAfter(_queue, min(index, last));
   }
 }
 
