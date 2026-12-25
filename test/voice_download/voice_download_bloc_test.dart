@@ -91,6 +91,19 @@ void main() {
     expect(repository.calls, <String>['download', 'pause', 'download']);
   });
 
+  test('only a download under way is looked after when the app is back', () async {
+    await add(const VoiceDownloadEvent.returned());
+    expect(repository.calls, isEmpty);
+    await add(const VoiceDownloadEvent.start());
+    await arrive(58000000);
+    await add(const VoiceDownloadEvent.returned());
+    expect(repository.calls, <String>['download', 'lookAgain']);
+    expect(bloc.state, VoiceDownloadState.processing(data: downloading(58000000)));
+    await add(const VoiceDownloadEvent.pause());
+    await add(const VoiceDownloadEvent.returned());
+    expect(repository.calls, <String>['download', 'lookAgain', 'pause']);
+  });
+
   test('quick taps end in the state of the last one', () async {
     bloc
       ..add(const VoiceDownloadEvent.start())

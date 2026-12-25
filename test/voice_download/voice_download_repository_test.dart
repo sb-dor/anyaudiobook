@@ -275,6 +275,22 @@ void main() {
     await second.subscription.cancel();
   });
 
+  test('the app coming back has the downloader look again', () {
+    repository().lookAgain();
+    expect(downloader.looks, 1);
+  });
+
+  test('a pause that fails tells no path', () async {
+    downloader.stopFailure = PathAccessException(
+      '${support.path}/voices',
+      const OSError('Permission denied', 13),
+    );
+    await expectLater(
+      repository().pause(),
+      throwsA(isNot(predicate<Object>((error) => '$error'.contains(support.path)))),
+    );
+  });
+
   test('a count whose files are gone starts from what is there', () async {
     // What the first version of the download had of a file is not a piece of it.
     const large = VoiceFile(name: 'large.onnx', bytes: 78000000, sha256: '');

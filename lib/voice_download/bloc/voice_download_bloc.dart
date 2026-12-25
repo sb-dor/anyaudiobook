@@ -21,6 +21,9 @@ sealed class VoiceDownloadEvent with _$VoiceDownloadEvent {
   /// Holds the download.
   const factory VoiceDownloadEvent.pause() = _VoiceDownload$PauseEvent;
 
+  /// The app is back in front: makes sure that a download still is on its way.
+  const factory VoiceDownloadEvent.returned() = _VoiceDownload$ReturnedEvent;
+
   /// Deletes the voices, or what has arrived of them.
   const factory VoiceDownloadEvent.remove() = _VoiceDownload$RemoveEvent;
 
@@ -52,7 +55,7 @@ sealed class VoicesOnDevice with _$VoicesOnDevice {
   /// All there and checked, in [directory].
   const factory VoicesOnDevice.ready({required String directory}) = VoicesReady;
 
-  /// They did not arrive; a new start goes on from the files that did.
+  /// They did not arrive; a new start goes on from what did.
   const factory VoicesOnDevice.failed({required VoiceDownloadProblem problem}) = VoicesFailed;
 }
 
@@ -87,6 +90,7 @@ final class VoiceDownloadBloc extends Bloc<VoiceDownloadEvent, VoiceDownloadStat
         final _VoiceDownload$CheckEvent event => _voiceDownload$CheckEvent(event, emit),
         final _VoiceDownload$StartEvent event => _voiceDownload$StartEvent(event, emit),
         final _VoiceDownload$PauseEvent event => _voiceDownload$PauseEvent(event, emit),
+        final _VoiceDownload$ReturnedEvent event => _voiceDownload$ReturnedEvent(event, emit),
         final _VoiceDownload$RemoveEvent event => _voiceDownload$RemoveEvent(event, emit),
         final _VoiceDownload$ProgressedEvent event => _voiceDownload$ProgressedEvent(event, emit),
         final _VoiceDownload$FinishedEvent event => _voiceDownload$FinishedEvent(event, emit),
@@ -175,6 +179,14 @@ final class VoiceDownloadBloc extends Bloc<VoiceDownloadEvent, VoiceDownloadStat
       emit(VoiceDownloadState.error(data: paused, error: error));
       emit(VoiceDownloadState.idle(data: paused));
     }
+  }
+
+  /// Has a download that is under way looked after.
+  Future<void> _voiceDownload$ReturnedEvent(
+    _VoiceDownload$ReturnedEvent event,
+    Emitter<VoiceDownloadState> emit,
+  ) async {
+    if (state.data is VoicesDownloading) _repository.lookAgain();
   }
 
   /// Deletes the voices and stops their download.

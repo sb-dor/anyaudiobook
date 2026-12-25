@@ -25,6 +25,9 @@ abstract interface class IVoiceDownloadRepository {
   /// [FileDownloadRefusedException] or a [VoiceStorageException].
   Stream<int> download();
 
+  /// Makes sure that a download under way still is: the app is back in front.
+  void lookAgain();
+
   /// Holds the download until the next [download]. Whoever listens to one stops that first.
   Future<void> pause();
 
@@ -219,13 +222,16 @@ final class VoiceDownloadRepositoryImpl implements IVoiceDownloadRepository {
   }
 
   @override
-  Future<void> pause() async {
+  void lookAgain() => _downloader.lookAgain();
+
+  @override
+  Future<void> pause() => _hidingPaths(() async {
     try {
       await _preferences.setString(_markKey, _paused);
     } finally {
       await _downloader.stop();
     }
-  }
+  });
 
   @override
   Future<void> remove() => _hidingPaths(() async {
