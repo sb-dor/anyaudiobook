@@ -325,10 +325,16 @@ String? _heading(MarkupElement element) {
   return null;
 }
 
-/// What a page holds besides its text: code, pictures, the table of contents, ruby and footnotes.
-bool _skip(MarkupElement element) => switch (element.name) {
-  'head' || 'script' || 'style' || 'svg' || 'math' || 'noscript' || 'template' => true,
-  'iframe' || 'nav' || 'rt' || 'rp' => true,
-  'a' || 'aside' || 'div' || 'section' => _footnoteKind.hasMatch(element.attributes['type'] ?? ''),
-  _ => element.attributes.containsKey('hidden'),
-};
+/// What a page holds besides its text: code, pictures, the table of contents, ruby, footnotes, and
+/// what it hides, also "until-found".
+bool _skip(MarkupElement element) =>
+    element.attributes.containsKey('hidden') ||
+    switch (element.name) {
+      'head' || 'script' || 'style' || 'svg' || 'math' || 'noscript' || 'template' => true,
+      'iframe' || 'nav' || 'rt' || 'rp' => true,
+      'a' ||
+      'aside' ||
+      'div' ||
+      'section' => _footnoteKind.hasMatch(element.attributes['type'] ?? ''),
+      _ => false,
+    };

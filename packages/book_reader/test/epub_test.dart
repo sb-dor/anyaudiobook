@@ -204,6 +204,52 @@ void main() {
       ]);
     });
 
+    test('keeps out what the book hides, in any element, and nothing around it', () {
+      for (final name in ['a', 'aside', 'div', 'section', 'p', 'span', 'li', 'h4', 'td']) {
+        for (final hidden in ['hidden=""', 'hidden="hidden"', 'hidden="until-found"', 'hidden']) {
+          final body =
+              '<p>One.</p><$name id="n" $hidden>No <b>word</b> of it.</$name>'
+              '<$name>Two.</$name><p>Three.</p>';
+          final book = read(epub(documents: {'a.xhtml': xhtml(body)}));
+          expect(
+            sentencesOf(book.chapters.single).join(' '),
+            'One. Two. Three.',
+            reason: '$name $hidden',
+          );
+        }
+      }
+    });
+
+    test('a note that is not marked is read, unless the book hides it', () {
+      final book = read(
+        epub(
+          documents: {
+            'a.xhtml': xhtml(
+              '<p>Text.</p><aside id="n1">A note to hear.</aside>'
+              '<aside id="n2" hidden="">A note for a tap.</aside>',
+            ),
+          },
+        ),
+      );
+      expect(sentencesOf(book.chapters.single), ['Text.', 'A note to hear.']);
+    });
+
+    test('finds the chapters whose place or whose table is hidden', () {
+      final book = read(
+        epub(
+          documents: {
+            'a.xhtml': xhtml(
+              '<p>Sea.</p><a id="two" hidden="">2</a><p>Land.</p>'
+              '<nav hidden=""><ol><li>No</li></ol></nav>',
+            ),
+          },
+          toc: nav(navItem('a.xhtml', 'One') + navItem('a.xhtml#two', 'Two')),
+        ),
+      );
+      expect(titles(book), ['One', 'Two']);
+      expect(sentencesOf(book.chapters.last), ['Two', 'Land.']);
+    });
+
     test('reads list items, quotes and table cells as paragraphs, two breaks as their end', () {
       final book = read(
         epub(

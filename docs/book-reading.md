@@ -35,7 +35,7 @@ extension whose content is not recognised, such as a `.zip` without a book in it
 
 | | Chapters | Title and author | Not read aloud |
 |---|---|---|---|
-| EPUB 2 and 3 | The table of contents; without one, every page | From the file | Pictures, footnotes marked as such, pages marked as beside the text |
+| EPUB 2 and 3 | The table of contents; without one, every page | From the file | Pictures, footnotes marked as such, pages marked as beside the text, what the book hides (`hidden`) |
 | FB2, also zipped | The top sections | From the file | Pictures, bodies with notes and comments |
 | DOCX | Headings of the first level | From the file | Pictures, headers, footers, footnotes, numbers of automatic lists, deleted text |
 | TXT | Lines like "Chapter 1" or "Глава 1" | No author | Nothing of its own |
@@ -48,7 +48,8 @@ What a listener may notice:
 - The cells of a table are read one after another in EPUB, FB2 and DOCX. In PDF tables are not known, and
   their words may come in a wrong order.
 - Footnotes are read in PDF, after the paragraph they belong to. EPUB, FB2 and DOCX leave out the footnotes
-  the file marks as such. Notes that are not marked, and all of a TXT, are read as text.
+  the file marks as such. Notes that are not marked, and all of a TXT, are read as text; those that an EPUB
+  hides until they are tapped are not.
 - A TXT with "Chapter One" in words has no chapters.
 
 ## From text to sentences
