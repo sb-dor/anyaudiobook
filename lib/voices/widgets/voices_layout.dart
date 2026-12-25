@@ -1,10 +1,15 @@
+import 'dart:math' as math;
+
 import 'package:anyaudiobook/_core/layout/fold_side.dart';
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/_core/widget/above_fold.dart';
+import 'package:anyaudiobook/_core/widget/beside_fold.dart';
 import 'package:anyaudiobook/_core/widget/message_bar.dart';
 import 'package:anyaudiobook/voices/bloc/voice_sample_bloc.dart';
+import 'package:anyaudiobook/voices/models/voice.dart';
 import 'package:anyaudiobook/voices/widgets/voice_list.dart';
 import 'package:anyaudiobook/voices/widgets/voice_sample.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/ui.dart' show AppColorsContext;
@@ -16,12 +21,9 @@ const double _maxWidth = 952;
 /// the voices scroll below them.
 const double _pinnedMinHeight = 640;
 
-/// A lower page has no room for the voices below the rest: they stand beside it, where each half has
-/// [_halfMinWidth] and [_halfMinTextWidth] more for text of the usual size. That is what the row of
-/// the chosen voice and the switch of the languages need for their longest Russian words.
+/// A lower page has no room for the voices below the rest: they stand beside it, where [fitsHalf]
+/// finds the halves wide enough.
 const double _lowHeight = 480;
-const double _halfMinWidth = 150;
-const double _halfMinTextWidth = 120;
 
 /// A page lower than this, and by [_shortMinTextHeight] more for text of the usual size, has no voice
 /// in sight above the whole footer. It keeps the button only, what goes with the button stands under
@@ -51,7 +53,7 @@ class VoicesLayout extends StatelessWidget {
     required this.footerBuilder,
     required this.listEndBuilder,
     this.fold,
-    this.halves,
+    this.leftHalf,
     super.key,
   });
 
@@ -72,8 +74,9 @@ class VoicesLayout extends StatelessWidget {
   /// The fold that counts, if there is one.
   final Rect? fold;
 
-  /// The width of the left half and of the gap beside it, where the window asks for halves.
-  final ({double left, double gap})? halves;
+  /// The width of the left half, where the window asks for halves. They meet at the [fold], if there
+  /// is one.
+  final double? leftHalf;
 
   @override
   Widget build(BuildContext context) => BlocListener<VoiceSampleBloc, VoiceSampleState>(
@@ -100,61 +103,65 @@ class VoicesLayout extends StatelessWidget {
     },
   );
 
-  /// The halves of a low page, where they are wide enough for the text.
-  ({double left, double gap})? _lowHalves(BuildContext context, BoxConstraints constraints) {
+  /// The width of the left half of a low page, where both are wide enough for the text.
+  double? _lowHalf(BuildContext context, BoxConstraints constraints) {
     final half = constraints.maxWidth / 2;
-    final needed = _halfMinWidth + _halfMinTextWidth * MediaQuery.textScalerOf(context).scale(1);
-    return constraints.maxHeight < _lowHeight && half >= needed ? (left: half, gap: 0) : null;
+    return constraints.maxHeight < _lowHeight && fitsHalf(half, MediaQuery.textScalerOf(context))
+        ? half
+        : null;
   }
 
   /// The [insets] are those the page keeps clear of.
   Widget _build(BuildContext context, BoxConstraints constraints, EdgeInsets insets) {
     final height = constraints.maxHeight;
-    if (halves case (:final left, :final gap) when fold != null) {
-      final textScaler = MediaQuery.textScalerOf(context);
-      final right = constraints.maxWidth - left - gap;
-      if (!fitsBesideFold(left, textScaler) || !fitsBesideFold(right, textScaler)) {
+    final gap = fold?.width ?? 0;
+    if (leftHalf case final double left when fold != null) {
+      final scaler = MediaQuery.textScalerOf(context);
+      if (!fitsHalf(left, scaler) || !fitsHalf(constraints.maxWidth - left - gap, scaler)) {
         // A small window has no room for the two parts beside the fold: one side has all.
-        final first = standsLeft(left: left, right: right, textScaler: textScaler);
-        return Align(
-          alignment: first ? Alignment.centerLeft : Alignment.centerRight,
-          child: SizedBox(
-            width: first ? left : right,
-            child: LayoutBuilder(
-              builder: (context, constraints) => _buildOneColumn(
-                context,
-                constraints,
-                first ? EdgeInsets.only(left: insets.left) : EdgeInsets.only(right: insets.right),
-              ),
+        return BesideFold.builder(
+          leftWidth: left,
+          builder: (context, side) => LayoutBuilder(
+            builder: (context, constraints) => _buildOneColumn(
+              context,
+              constraints,
+              side == FoldSide.left
+                  ? EdgeInsets.only(left: insets.left)
+                  : EdgeInsets.only(right: insets.right),
             ),
           ),
         );
       }
     }
-    if (halves ?? _lowHalves(context, constraints) case (:final left, :final gap)) {
+    if (leftHalf ?? _lowHalf(context, constraints) case final double left) {
       final inset = MediaQuery.paddingOf(context).bottom;
       return Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           SizedBox(
             width: left,
-            child: _LeftHalf(
-              header: _Header(
-                title: title,
-                titleStyle: titleStyle,
-                selected: selected,
-                // A low window has no room for the large sentence.
-                sampleSize: height < _lowHeight ? 21 : 30,
-                spacing: 24,
+            child: PageHalf(
+              child: _LeftHalf(
+                header: _Header(
+                  title: title,
+                  titleStyle: titleStyle,
+                  selected: selected,
+                  // A low window has no room for the large sentence.
+                  sampleSize: height < _lowHeight ? 21 : 30,
+                  spacing: 24,
+                ),
+                footer: footerBuilder(context, true),
               ),
-              footer: footerBuilder(context, true),
             ),
           ),
           SizedBox(width: gap),
           Expanded(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + inset),
-              child: _list(context, hasTerms: false),
+            child: PageHalf(
+              child: _VoicesScroll(
+                padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + inset),
+                voices: _voices,
+                end: listEndBuilder(context, false),
+              ),
             ),
           ),
         ],
@@ -174,14 +181,7 @@ class VoicesLayout extends StatelessWidget {
     );
   }
 
-  Widget _list(BuildContext context, {required bool hasTerms}) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 12,
-    children: <Widget>[
-      VoiceList(selected: selected, onSelected: onSelected),
-      ?listEndBuilder(context, hasTerms),
-    ],
-  );
+  Widget get _voices => VoiceList(selected: selected, onSelected: onSelected);
 
   /// All of it one under another, with the [footer] at the bottom. Its ground reaches over the
   /// [insets] at the sides to the edges of the window.
@@ -207,32 +207,27 @@ class VoicesLayout extends StatelessWidget {
         sideBySide: short && constraints.maxWidth >= _sideBySideMinWidth * textScale,
       ),
     );
-    final list = _Centered(
-      padding: const EdgeInsets.fromLTRB(24, 4, 24, 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          _list(context, hasTerms: footer == _Footer.short),
-          if (footer == _Footer.scrolling) ...<Widget>[
-            const SizedBox(height: 20),
-            ?footerBuilder(context, true),
-          ],
-        ],
-      ),
-    );
-    final pinned = height >= _pinnedMinHeight * textScale;
+    // In a narrow page the title and the sample take so many lines that they leave no room.
+    final pinned =
+        height >= _pinnedMinHeight * textScale &&
+        fitsHalf(constraints.maxWidth, MediaQuery.textScalerOf(context));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         if (pinned) header,
         Expanded(
-          child: SingleChildScrollView(
-            child: pinned
-                ? list
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[header, list],
-                  ),
+          child: _VoicesScroll(
+            header: pinned ? null : header,
+            // Where a footer stands below, it keeps clear of the system's bar.
+            padding: EdgeInsets.fromLTRB(
+              24,
+              4,
+              24,
+              20 + (footer == _Footer.scrolling ? MediaQuery.paddingOf(context).bottom : 0),
+            ),
+            voices: _voices,
+            end: listEndBuilder(context, footer == _Footer.short),
+            footer: footer == _Footer.scrolling ? footerBuilder(context, true) : null,
           ),
         ),
         if (footer == _Footer.whole || footer == _Footer.short)
@@ -288,6 +283,119 @@ enum _Footer {
 
   /// Not here, but below a fold.
   none,
+}
+
+/// The voices as they scroll, with the [header] above them where it is not pinned. The voice at the
+/// top stays there when a fold begins or ends and the page takes another form.
+class _VoicesScroll extends StatefulWidget {
+  const _VoicesScroll({
+    required this.padding,
+    required this.voices,
+    required this.end,
+    this.header,
+    this.footer,
+  });
+
+  final Widget? header;
+  final EdgeInsets padding;
+  final Widget voices;
+
+  /// Stands under the last voice.
+  final Widget? end;
+
+  /// Stands under the [end].
+  final Widget? footer;
+
+  @override
+  State<_VoicesScroll> createState() => _VoicesScrollState();
+}
+
+class _VoicesScrollState extends State<_VoicesScroll> {
+  /// The rows of the voices in two columns.
+  static final int _pairs = (voices.length / 2).ceil();
+
+  /// How far the voices are scrolled, as a share of the height of them all, and that height: another
+  /// form has another header, and may have another number of columns.
+  static const ValueKey<String> _place = ValueKey<String>('voices place');
+
+  final ScrollController _controller = ScrollController();
+  final GlobalKey _voices = GlobalKey();
+  bool _returns = false;
+
+  /// Where the voices begin in the content, and their height.
+  (double, double)? get _extent {
+    final box = _voices.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return null;
+    return (RenderAbstractViewport.of(box).getOffsetToReveal(box, 0).offset, box.size.height);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (PageStorage.maybeOf(context)?.readState(context, identifier: _place) case (
+      final double at,
+      final double height,
+    )) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _return(at, height));
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _return(double at, double heightThen) {
+    if (!mounted || !_controller.hasClients) return;
+    if (_extent case (final start, final height)) {
+      // With another number of columns the voices that were at the top may share a row: it is shown
+      // whole.
+      final place = height == heightThen ? at : (at * _pairs).floor() / _pairs;
+      _returns = true;
+      _controller.jumpTo(math.min(start + place * height, _controller.position.maxScrollExtent));
+      _returns = false;
+    }
+  }
+
+  bool _onScroll(ScrollUpdateNotification notification) {
+    // A form with less to scroll may not come as far: the place is that of the listener.
+    if (_returns) return false;
+    if (_extent case (final start, final height)) {
+      final at = (notification.metrics.pixels - start) / height;
+      PageStorage.maybeOf(context)
+          ?.writeState(context, at > 0 ? (at, height) : null, identifier: _place);
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) => NotificationListener<ScrollUpdateNotification>(
+    onNotification: _onScroll,
+    child: SingleChildScrollView(
+      controller: _controller,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          ?widget.header,
+          _Centered(
+            padding: widget.padding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                KeyedSubtree(key: _voices, child: widget.voices),
+                if (widget.end case final Widget end) ...<Widget>[const SizedBox(height: 12), end],
+                if (widget.footer case final Widget footer) ...<Widget>[
+                  const SizedBox(height: 20),
+                  footer,
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// [child] in the middle of a window wider than it needs.

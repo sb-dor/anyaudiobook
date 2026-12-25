@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
 
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/_core/navigation/app_navigator.dart';
@@ -34,8 +35,37 @@ class BookMenu extends StatefulWidget {
 class _BookMenuState extends State<BookMenu> {
   final MenuController _menu = MenuController();
 
+  /// What the menu keeps clear of beside a fold: the part of the window where the book is not. Null
+  /// without a fold.
+  Rect? _otherSide;
+
   /// Opens the menu at [position] within the book, or below it.
-  void _open([Offset? position]) => _menu.open(position: position);
+  void _open([Offset? position]) {
+    final book = context.findRenderObject()! as RenderBox;
+    final at = book.localToGlobal(position ?? book.size.center(Offset.zero));
+    final window = MediaQuery.of(context);
+    final sides = DisplayFeatureSubScreen.subScreensInBounds(
+      Offset.zero & window.size,
+      DisplayFeatureSubScreen.avoidBounds(window),
+    );
+    setState(() => _otherSide = sides.where((side) => !side.contains(at)).firstOrNull);
+    _menu.open(position: position);
+  }
+
+  /// Flutter puts a menu into the part of the window whose middle is the nearest, which may be the
+  /// other one where the fold is off the middle. So the fold it is told of has all of that part.
+  MediaQueryData _menuWindow(MediaQueryData window) => switch (_otherSide) {
+    final Rect side => window.copyWith(
+      displayFeatures: <DisplayFeature>[
+        DisplayFeature(
+          bounds: side,
+          type: DisplayFeatureType.fold,
+          state: DisplayFeatureState.postureHalfOpened,
+        ),
+      ],
+    ),
+    null => window,
+  };
 
   void _showDetails() => AppNavigator.rootOf(context)?.show(BookDetailsPage(widget.book.id));
 
@@ -50,49 +80,53 @@ class _BookMenuState extends State<BookMenu> {
       (localization.bookDetails, Icons.info_outline, _showDetails),
       (localization.bookDelete, Icons.delete_outline, _delete),
     ];
-    return MenuAnchor(
-      controller: _menu,
-      // A tap that closes the menu does not open the book under it.
-      consumeOutsideTap: true,
-      menuChildren: <Widget>[
-        for (final (index, (label, icon, onPressed)) in items.indexed)
-          MenuItemButton(
-            autofocus: index == 0,
-            style: MenuItemButton.styleFrom(
-              minimumSize: const Size(200, 48),
-              visualDensity: VisualDensity.standard,
+    return MediaQuery(
+      data: _menuWindow(MediaQuery.of(context)),
+      child: MenuAnchor(
+        controller: _menu,
+        // A tap that closes the menu does not open the book under it.
+        consumeOutsideTap: true,
+        menuChildren: <Widget>[
+          for (final (index, (label, icon, onPressed)) in items.indexed)
+            MenuItemButton(
+              autofocus: index == 0,
+              style: MenuItemButton.styleFrom(
+                minimumSize: const Size(200, 48),
+                visualDensity: VisualDensity.standard,
+              ),
+              leadingIcon: Icon(icon),
+              onPressed: onPressed,
+              child: Text(label),
             ),
-            leadingIcon: Icon(icon),
-            onPressed: onPressed,
-            child: Text(label),
-          ),
-      ],
-      child: CallbackShortcuts(
-        bindings: <ShortcutActivator, VoidCallback>{
-          const SingleActivator(LogicalKeyboardKey.contextMenu): _open,
-          const SingleActivator(LogicalKeyboardKey.f10, shift: true): _open,
-          const SingleActivator(LogicalKeyboardKey.enter, control: true): _open,
-        },
-        child: RawGestureDetector(
-          gestures: <Type, GestureRecognizerFactory>{
-            _ControlClickRecognizer: GestureRecognizerFactoryWithHandlers<_ControlClickRecognizer>(
-              _ControlClickRecognizer.new,
-              (recognizer) => recognizer.onClick = _open,
-            ),
+        ],
+        child: CallbackShortcuts(
+          bindings: <ShortcutActivator, VoidCallback>{
+            const SingleActivator(LogicalKeyboardKey.contextMenu): _open,
+            const SingleActivator(LogicalKeyboardKey.f10, shift: true): _open,
+            const SingleActivator(LogicalKeyboardKey.enter, control: true): _open,
           },
-          // A screen reader has the actions themselves, and needs no menu.
-          excludeFromSemantics: true,
-          child: GestureDetector(
-            excludeFromSemantics: true,
-            onLongPressStart: (details) {
-              Feedback.forLongPress(context);
-              _open(details.localPosition);
+          child: RawGestureDetector(
+            gestures: <Type, GestureRecognizerFactory>{
+              _ControlClickRecognizer:
+                  GestureRecognizerFactoryWithHandlers<_ControlClickRecognizer>(
+                    _ControlClickRecognizer.new,
+                    (recognizer) => recognizer.onClick = _open,
+                  ),
             },
-            onSecondaryTapUp: (details) => _open(details.localPosition),
-            child: widget.builder(context, <CustomSemanticsAction, VoidCallback>{
-              for (final (label, _, onPressed) in items)
-                CustomSemanticsAction(label: label): onPressed,
-            }),
+            // A screen reader has the actions themselves, and needs no menu.
+            excludeFromSemantics: true,
+            child: GestureDetector(
+              excludeFromSemantics: true,
+              onLongPressStart: (details) {
+                Feedback.forLongPress(context);
+                _open(details.localPosition);
+              },
+              onSecondaryTapUp: (details) => _open(details.localPosition),
+              child: widget.builder(context, <CustomSemanticsAction, VoidCallback>{
+                for (final (label, _, onPressed) in items)
+                  CustomSemanticsAction(label: label): onPressed,
+              }),
+            ),
           ),
         ),
       ),

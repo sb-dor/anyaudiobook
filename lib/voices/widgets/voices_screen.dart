@@ -47,7 +47,7 @@ class VoicesScreen extends StatelessWidget {
             footerBuilder: (context, hasTerms) => _OnDevice(hasTerms: hasTerms),
             listEndBuilder: (context, hasTerms) => _Terms(hasOffer: hasTerms),
             fold: fold,
-            halves: halves ? (left: leftHalfWidthOf(context), gap: fold?.width ?? 0) : null,
+            leftHalf: halves ? leftHalfWidthOf(context) : null,
           ),
         ),
       ),
@@ -131,6 +131,7 @@ class _RemovalDialog extends StatelessWidget {
       visualDensity: VisualDensity.standard,
     );
     return AlertDialog(
+      insetPadding: dialogInsetsOf(context),
       scrollable: true,
       title: Text(localization.voicesRemoveQuestion),
       content: Text(localization.voicesRemoveText(voiceMegabytes)),

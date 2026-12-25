@@ -1,4 +1,3 @@
-import 'package:anyaudiobook/_core/layout/fold_side.dart';
 import 'package:anyaudiobook/_core/layout/listening_layout.dart';
 import 'package:anyaudiobook/_core/widget/above_fold.dart';
 import 'package:anyaudiobook/_core/widget/beside_fold.dart';
@@ -43,19 +42,15 @@ class PageFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fold = context.listeningLayout.fold;
-    final above =
-        actions.isNotEmpty &&
-        fold != null &&
-        fold.width > fold.height &&
-        pageSideOf(context)?.top == 0;
     return Scaffold(
-      body: above
-          ? AboveFold(
-              fold: fold,
-              actions: _Actions(actions),
-              contentBuilder: (context, hasActions) => _Content(this, hasActions: hasActions),
-            )
-          : PageSide(child: _Content(this)),
+      body: switch (fold) {
+        final Rect fold when fold.width > fold.height && actions.isNotEmpty => AboveFold(
+          fold: fold,
+          actions: _Actions(actions),
+          contentBuilder: (context, hasActions) => _Content(this, hasActions: hasActions),
+        ),
+        _ => PageSide(child: _Content(this)),
+      },
     );
   }
 }

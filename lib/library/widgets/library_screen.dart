@@ -105,7 +105,7 @@ class _Books extends StatelessWidget {
           final right = constraints.maxWidth - left - (fold?.width ?? 0);
           // A small window has no room for the two parts beside the fold.
           return fold == null ||
-                  fitsBesideFold(left, scaler) &&
+                  fitsHalf(left, scaler) &&
                       right >= _coversMinWidth + _coversMinTextWidth * scaler.scale(1)
               ? _Halves(books: books, onAdd: onAdd, fold: fold)
               : BesideFold(child: list);
@@ -403,53 +403,57 @@ class _Halves extends StatelessWidget {
       children: <Widget>[
         SizedBox(
           width: leftHalfWidthOf(context),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              _Header(
-                title: localization.libraryTitle,
-                // In line with the card below.
-                padding: const EdgeInsets.fromLTRB(32, 12, 28, 8),
-              ),
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(32, 8, 28, 24 + _bottomInset(context)),
-                  child: ContinueCard(
-                    book: first,
-                    coverWidth: 152,
-                    onContinue: () => _open(context, first, play: true),
+          child: PageHalf(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                _Header(
+                  title: localization.libraryTitle,
+                  // In line with the card below.
+                  padding: const EdgeInsets.fromLTRB(32, 12, 28, 8),
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(32, 8, 28, 24 + _bottomInset(context)),
+                    child: ContinueCard(
+                      book: first,
+                      coverWidth: 152,
+                      onContinue: () => _open(context, first, play: true),
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         if (fold case final Rect fold) SizedBox(width: fold.width),
         Expanded(
-          child: Column(
-            children: <Widget>[
-              _Header(
-                title: others.isEmpty ? '' : localization.libraryOtherBooks,
-                small: true,
-                padding: const EdgeInsets.fromLTRB(28, 12, 12, 8),
-                action: _AddIcon(onAdd: onAdd),
-              ),
-              Expanded(
-                child: CustomScrollView(
-                  key: const PageStorageKey<String>('library-halves'),
-                  slivers: <Widget>[
-                    SliverPadding(
-                      padding: EdgeInsets.fromLTRB(28, 0, 24, 24 + _bottomInset(context)),
-                      sliver: LibraryBookGrid(
-                        books: others,
-                        coverWidth: 136,
-                        onTap: (book) => _open(context, book),
-                      ),
-                    ),
-                  ],
+          child: PageHalf(
+            child: Column(
+              children: <Widget>[
+                _Header(
+                  title: others.isEmpty ? '' : localization.libraryOtherBooks,
+                  small: true,
+                  padding: const EdgeInsets.fromLTRB(28, 12, 12, 8),
+                  action: _AddIcon(onAdd: onAdd),
                 ),
-              ),
-            ],
+                Expanded(
+                  child: CustomScrollView(
+                    key: const PageStorageKey<String>('library-halves'),
+                    slivers: <Widget>[
+                      SliverPadding(
+                        padding: EdgeInsets.fromLTRB(28, 0, 24, 24 + _bottomInset(context)),
+                        sliver: LibraryBookGrid(
+                          books: others,
+                          coverWidth: 136,
+                          onTap: (book) => _open(context, book),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ],

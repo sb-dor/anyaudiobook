@@ -55,9 +55,7 @@ class VoiceChoiceScreen extends StatelessWidget {
             listEndBuilder: (context, hasTerms) => hasTerms ? const VoiceDownloadTerms() : null,
             fold: fold,
             // No tabs stand beside this page.
-            halves: fold != null && fold.height > fold.width
-                ? (left: fold.left - left, gap: fold.width)
-                : null,
+            leftHalf: fold != null && fold.height > fold.width ? fold.left - left : null,
           ),
         ),
       ),
