@@ -1,3 +1,4 @@
+import 'package:anyaudiobook/voices/widgets/voice_list.dart';
 import 'package:flutter/foundation.dart' show LicenseRegistry;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -57,6 +58,22 @@ void main() {
       }
     });
   }
+
+  testWidgets('a sheet beside the camera has the same space at both of its sides', (tester) async {
+    setLargeText(tester, const Size(932, 415), const Locale('en'), scale: 1);
+    const insets = FakeViewPadding(left: 48, top: 24, bottom: 24);
+    tester.view
+      ..padding = insets
+      ..viewPadding = insets;
+    await pages['the voices of a book']!(PageRun(tester, const Locale('en')));
+
+    final sheet = tester.getRect(
+      find.descendant(of: find.byType(BottomSheet), matching: find.byType(Material)).first,
+    );
+    final voices = tester.getRect(find.byType(VoiceList));
+    expect(voices.left - sheet.left, sheet.right - voices.right);
+    expect(sheet.left, greaterThanOrEqualTo(48));
+  });
 
   for (final size in const [Size(640, 360), Size(412, 700)]) {
     for (final page in _long) {

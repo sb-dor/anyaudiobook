@@ -84,6 +84,7 @@ class BookFields extends StatelessWidget {
       context: context,
       anchorPoint: foldAnchorOf(context),
       useRootNavigator: true,
+      useSafeArea: true,
       showDragHandle: true,
       isScrollControlled: true,
       builder: (context) => _Sheet(
@@ -105,6 +106,7 @@ class BookFields extends StatelessWidget {
     context: context,
     anchorPoint: foldAnchorOf(context),
     useRootNavigator: true,
+    useSafeArea: true,
     showDragHandle: true,
     builder: (context) => _Sheet(
       title: Localization.of(context).bookChapters,
@@ -212,6 +214,7 @@ Future<T?> _choose<T>(
   context: context,
   anchorPoint: foldAnchorOf(context),
   useRootNavigator: true,
+  useSafeArea: true,
   showDragHandle: true,
   isScrollControlled: true,
   builder: (context) => _Sheet(
@@ -322,7 +325,8 @@ class _Row extends StatelessWidget {
     final colors = context.colors;
     // By the window and not by a LayoutBuilder, as in PageHeading.
     final beside =
-        MediaQuery.sizeOf(context).width >= MediaQuery.textScalerOf(context).scale(_besideMinWidth);
+        MediaQuery.sizeOf(context).width >=
+        MediaQuery.textScalerOf(context).scale(_besideMinWidth);
     final name = Text(label, style: TextStyle(fontSize: 15, color: colors.muted));
     final content = Row(
       mainAxisAlignment: beside ? MainAxisAlignment.end : MainAxisAlignment.spaceBetween,
