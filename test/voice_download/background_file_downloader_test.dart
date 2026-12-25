@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:anyaudiobook/voice_download/data/background_file_downloader.dart';
 import 'package:anyaudiobook/voice_download/data/file_downloader.dart';
 import 'package:background_downloader/background_downloader.dart' as bd;
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/fake_background_package.dart';
@@ -20,7 +21,8 @@ void main() {
   final from = Uri.parse('https://voices.test/one.bin');
 
   /// The downloader of a new run of the app.
-  BackgroundFileDownloader open() => BackgroundFileDownloader(
+  BackgroundFileDownloader open({bool onIos = false}) => BackgroundFileDownloader(
+    keepsTasks: onIos,
     supportDirectory: support.path,
     folder: 'voices',
     pieceBytes: 10,
@@ -121,7 +123,7 @@ void main() {
     );
   });
 
-  test('pieces that arrived while the app was closed are put together at the start', () async {
+  test('pieces Android put in their place while the app was closed are kept', () async {
     await start();
     for (final task in package.running.toList()) {
       final (first, last) = switch (task.filename) {
@@ -139,6 +141,278 @@ void main() {
     expect(await start(), <Object>[25, 'done']);
     expect(package.asked, isEmpty);
     expect(place().readAsBytesSync(), content);
+  });
+
+  // iOS hands over what arrived only when the app opens its session, and the package takes only
+  // what it still has a record of.
+  for (final tellsAtOnce in <bool>[true, false]) {
+    group('on iOS, told ${tellsAtOnce ? 'before' : 'after'} the list of tasks,', () {
+      setUp(() {
+        package.tellsAtOnce = tellsAtOnce;
+        downloader = open(onIos: true);
+      });
+
+      /// The app starts again.
+      Future<List<Object>> startAgain() async {
+        package.asked.clear();
+        downloader = open(onIos: true);
+        return start();
+      }
+
+      test('what arrived while the app was closed is kept, and the rest goes on', () async {
+        await start();
+        await arrive('one.bin.0');
+        package.arriveUnseen(package.task('one.bin.1'), content);
+
+        final told = await startAgain();
+        expect(package.asked, isEmpty);
+        expect(package.names, <String>{'one.bin.2'});
+        await arrive('one.bin.2');
+        expect(told.last, 'done');
+        expect(place().readAsBytesSync(), content);
+      });
+
+      test('everything arrived while the app was closed', () async {
+        await start();
+        for (final task in package.running.toList()) {
+          package.arriveUnseen(task, content);
+        }
+        expect((await startAgain()).last, 'done');
+        expect(package.asked, isEmpty);
+        expect(place().readAsBytesSync(), content);
+      });
+
+      // F1.
+      test('what a swipe cancelled is asked for anew', () async {
+        await start();
+        await arrive('one.bin.0');
+        package.swipeAway();
+
+        await startAgain();
+        expect(package.names, <String>{'one.bin.1', 'one.bin.2'});
+        expect(package.asked, hasLength(2));
+      });
+
+      test('tasks of other pieces are given up', () async {
+        await start();
+        package.asked.clear();
+        downloader = BackgroundFileDownloader(
+          keepsTasks: true,
+          supportDirectory: support.path,
+          folder: 'voices',
+          pieceBytes: 15,
+          package: package,
+        );
+        await start();
+        expect(package.running, package.asked);
+        expect(package.asked.map((task) => task.headers['Range']), <String>[
+          'bytes=0-14',
+          'bytes=15-24',
+        ]);
+      });
+
+      test('a stop gives them up', () async {
+        await start();
+        downloader = open(onIos: true);
+        await downloader.stop();
+        expect(package.running, isEmpty);
+      });
+    });
+  }
+
+  // The package loses pieces without a word when it cannot write its records.
+  group('without a word', () {
+    late FakeAsync time;
+
+    setUp(() => time = FakeAsync());
+
+    /// Lets [duration] pass. The time is fake but the disk is not, and answers in its own.
+    Future<void> pass(Duration duration) async {
+      time.elapse(duration);
+      for (var i = 0; i < 3; i++) {
+        var isSettled = false;
+        time.run((_) => unawaited(downloader.settled.then((_) => isSettled = true)));
+        while (!isSettled) {
+          time.elapse(Duration.zero);
+          await Future<void>.delayed(Duration.zero);
+        }
+      }
+    }
+
+    Future<List<Object>> startIn(BackgroundFileDownloader opened) async {
+      downloader = opened;
+      final told = <Object>[];
+      time.run(
+        (_) => downloader
+            .download(from, to: 'voices/there/one.bin', bytes: content.length)
+            .listen(told.add, onError: told.add, onDone: () => told.add('done')),
+      );
+      await pass(Duration.zero);
+      return told;
+    }
+
+    /// Runs [body] as a word of the package.
+    Future<void> tell(void Function() body) async {
+      time.run((_) => body());
+      await pass(Duration.zero);
+    }
+
+    test('of a piece that is gone, it is asked for anew', () async {
+      final told = await startIn(open());
+      await tell(() => package.arrive(package.task('one.bin.0'), content));
+      await tell(() => package.arrive(package.task('one.bin.1'), content));
+      package
+        ..lose(package.task('one.bin.2'))
+        ..asked.clear();
+
+      await pass(const Duration(seconds: 29));
+      expect(package.asked, isEmpty);
+      await pass(const Duration(seconds: 1));
+      expect(package.names, <String>{'one.bin.2'});
+      expect(package.asked, hasLength(1));
+      await tell(() => package.arrive(package.task('one.bin.2'), content));
+      expect(told, <Object>[0, 10, 20, 25, 'done']);
+    });
+
+    test('of a piece that is gone but stands on the disk, it is taken', () async {
+      final told = await startIn(open());
+      final task = package.task('one.bin.0');
+      File('${support.path}/voices/pieces/one.bin.0')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(content.sublist(0, 10));
+      package
+        ..lose(task)
+        ..asked.clear();
+      await pass(const Duration(seconds: 30));
+      expect(told, <Object>[0, 10]);
+      expect(package.asked, isEmpty);
+
+      // The word comes after all.
+      await tell(() => package.tell(task, bd.TaskStatus.complete, code: 206));
+      expect(told, <Object>[0, 10]);
+    });
+
+    // iOS: the package has moved the file, but could not delete its record.
+    test('of a piece that stands on the disk, a record does not hide it', () async {
+      final told = await startIn(open());
+      final task = package.task('one.bin.0');
+      File('${support.path}/voices/pieces/one.bin.0')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(content.sublist(0, 10));
+      package
+        ..lose(task)
+        ..records.add(task)
+        ..asked.clear();
+      await pass(const Duration(seconds: 30));
+      expect(told, <Object>[0, 10]);
+      expect(package.asked, isEmpty);
+      expect(package.records, isEmpty);
+    });
+
+    test('of pieces that wait for a network, nothing happens', () async {
+      final told = await startIn(open());
+      package.asked.clear();
+      for (var minute = 0; minute < 20; minute++) {
+        await pass(const Duration(minutes: 1));
+      }
+      expect(package.asked, isEmpty);
+      expect(package.running, hasLength(3));
+      expect(told, <Object>[0]);
+    });
+
+    test('the package is not even asked while a slow connection brings something', () async {
+      await startIn(open());
+      final looks = package.looks;
+      for (var i = 1; i < 20; i++) {
+        await pass(const Duration(seconds: 20));
+        await tell(() => package.tellProgress(package.task('one.bin.1'), i / 20));
+      }
+      expect(package.looks, looks);
+    });
+
+    test('of a download that is stopped, nothing happens', () async {
+      await startIn(open());
+      await tell(() => unawaited(downloader.stop()));
+      final looks = package.looks;
+      package.asked.clear();
+      await pass(const Duration(minutes: 20));
+      expect(package.looks, looks);
+      expect(package.asked, isEmpty);
+    });
+
+    test('of a piece that is gone, the app coming back asks at once', () async {
+      await startIn(open());
+      package
+        ..lose(package.task('one.bin.1'))
+        ..asked.clear();
+      await tell(downloader.lookAgain);
+      expect(package.asked.single.filename, 'one.bin.1');
+    });
+
+    test('a package that cannot answer is asked again later', () async {
+      final told = await startIn(open());
+      package
+        ..lose(package.task('one.bin.1'))
+        ..asked.clear()
+        ..failure = const FileSystemException('database is locked');
+      await pass(const Duration(seconds: 30));
+      expect(told, <Object>[0]);
+      package.failure = null;
+      await pass(const Duration(seconds: 30));
+      expect(package.asked.single.filename, 'one.bin.1');
+    });
+
+    // Killed between the record and the work: iOS has no word for such a task, ever.
+    test('of a task of an earlier run, it is replaced, once', () async {
+      await startIn(open(onIos: true));
+      final dead = package.task('one.bin.1');
+      package
+        ..lose(dead)
+        ..records.add(dead)
+        ..asked.clear();
+      time = FakeAsync();
+
+      await startIn(open(onIos: true));
+      await tell(() => package.tell(package.task('one.bin.0'), bd.TaskStatus.running));
+      expect(package.asked, isEmpty);
+      await pass(const Duration(seconds: 30));
+      expect(package.records, isEmpty);
+      expect(
+        package.asked.map((task) => task.filename),
+        unorderedEquals(<String>['one.bin.1', 'one.bin.2']),
+        reason: 'the first one has said something',
+      );
+      await pass(const Duration(minutes: 10));
+      expect(package.asked, hasLength(2));
+    });
+
+    // The package has put the piece in its place but could not write that down.
+    test('of a task of an earlier run whose piece is here, it is given up', () async {
+      await startIn(open(onIos: true));
+      final done = package.task('one.bin.0');
+      await tell(() => package.arrive(done, content));
+      package
+        ..records.add(done)
+        ..asked.clear();
+      time = FakeAsync();
+
+      final told = await startIn(open(onIos: true));
+      expect(package.records, isEmpty);
+      await tell(() => package.arrive(package.task('one.bin.1'), content));
+      await tell(() => package.arrive(package.task('one.bin.2'), content));
+      expect(package.asked, isEmpty);
+      expect(told, <Object>[10, 20, 25, 'done']);
+    });
+
+    test('of a task of an earlier run while the app slept, it is kept', () async {
+      await startIn(open(onIos: true));
+      package.asked.clear();
+      time = FakeAsync();
+      await startIn(open(onIos: true));
+      time.elapseBlocking(const Duration(minutes: 10));
+      await pass(Duration.zero);
+      expect(package.asked, isEmpty);
+    });
   });
 
   test('a stop gives up the pieces on their way, and the next download asks for them', () async {
@@ -195,6 +469,25 @@ void main() {
     expect(told, <Object>[0, 25, 'done']);
     expect(package.running, isEmpty);
     expect(place().readAsBytesSync(), content);
+  });
+
+  test('of a server that does not send parts nothing else is left', () async {
+    await start();
+    await arrive('one.bin.0');
+    await arrive('one.bin.2');
+    package.arrive(package.task('one.bin.1'), content, sendsParts: false);
+    await settle();
+    expect(place().readAsBytesSync(), content);
+    expect(Directory('${support.path}/voices/pieces').listSync(), isEmpty);
+  });
+
+  test('a leftover that cannot be deleted yet is no error', () async {
+    final leftovers = Directory('${support.path}/voices/partial')..createSync(recursive: true);
+    File('${leftovers.path}/one').writeAsBytesSync(<int>[1]);
+    Process.runSync('chmod', <String>['500', leftovers.path]);
+    addTearDown(() => Process.runSync('chmod', <String>['700', leftovers.path]));
+    expect(await start(), <Object>[0]);
+    await downloader.stop();
   });
 
   test('a piece of the wrong length is a refusal', () async {

@@ -77,6 +77,9 @@ final class PiecedFile {
     return joined;
   }
 
+  /// Whether the piece [index] has arrived and is not added yet.
+  Future<bool> isHere(int index) async => await _lengthOf(pieceAt(index)) == lengthOf(index);
+
   /// Looks at the piece [index] the downloader has just put in its place.
   Future<PieceArrival> accept(int index) async {
     final piece = pieceAt(index);
@@ -108,6 +111,10 @@ final class PiecedFile {
       } finally {
         await file.close();
       }
+    }
+    // It may have come whole, after some of its pieces.
+    for (var index = 1; index < count; index++) {
+      await _delete(pieceAt(index));
     }
     await File(place).parent.create(recursive: true);
     await _first.rename(place);

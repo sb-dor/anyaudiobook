@@ -17,6 +17,9 @@ class FakeFileDownloader implements IFileDownloader {
 
   int stops = 0;
 
+  /// Fails every stop while set.
+  Exception? stopFailure;
+
   /// Whether the device has room.
   bool room = true;
 
@@ -66,7 +69,16 @@ class FakeFileDownloader implements IFileDownloader {
   }
 
   @override
-  Future<void> stop() async => stops++;
+  Future<void> stop() async {
+    stops++;
+    if (stopFailure case final failure?) throw failure;
+  }
+
+  /// How often it was asked to look again.
+  int looks = 0;
+
+  @override
+  void lookAgain() => looks++;
 
   @override
   bool get hasRoom => room;

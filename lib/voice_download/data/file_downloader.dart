@@ -13,6 +13,10 @@ abstract interface class IFileDownloader {
   /// Stops every file on its way. What arrived of them stays for the next [download].
   Future<void> stop();
 
+  /// Makes sure that what is on its way still is, and asks anew for what is not. The downloader does so
+  /// by itself when nothing has been heard for a while; this is for the app coming back to the front.
+  void lookAgain();
+
   /// Whether the device has room for more. The systems do not always say that a full storage was
   /// what stopped a file.
   bool get hasRoom;

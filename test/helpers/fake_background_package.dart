@@ -16,7 +16,21 @@ class FakeBackgroundPackage extends Fake implements bd.FileDownloader {
   /// The tasks on their way.
   final List<bd.DownloadTask> running = <bd.DownloadTask>[];
 
+  /// The tasks it has a record of though nobody works on them.
+  final List<bd.DownloadTask> records = <bd.DownloadTask>[];
+
+  /// What iOS has to say of tasks since the app was closed: that they have arrived, with the content,
+  /// or that they were cancelled. It says so once the app opens its session, and the package takes it
+  /// only of tasks it has a record of.
+  final List<(bd.DownloadTask, List<int>?)> _untold = <(bd.DownloadTask, List<int>?)>[];
+
+  /// Whether iOS says it before the package answers the call that opens the session, or after.
+  bool tellsAtOnce = true;
+
   int resets = 0;
+
+  /// How often it was asked for its tasks.
+  int looks = 0;
   Object? configured;
 
   /// What every call answers with, as when the storage is so full that it cannot even keep its
@@ -88,9 +102,54 @@ class FakeBackgroundPackage extends Fake implements bd.FileDownloader {
   }
 
   @override
+  Future<List<bd.Task>> allTasks({
+    String group = 'default',
+    bool includeTasksWaitingToRetry = true,
+    bool allGroups = false,
+  }) async {
+    looks++;
+    if (failure case final failure?) throw failure;
+    final all = <bd.Task>[...running, ...records, for (final (task, _) in _untold) task];
+    if (tellsAtOnce) {
+      _tellUntold();
+    } else {
+      Timer.run(_tellUntold);
+    }
+    return all;
+  }
+
+  void _tellUntold() {
+    final untold = _untold.toList();
+    _untold.clear();
+    for (final (task, content) in untold) {
+      if (content == null) {
+        tell(task, bd.TaskStatus.canceled);
+      } else {
+        arrive(task, content);
+      }
+    }
+  }
+
+  /// [task] arrives while the app is closed on iOS.
+  void arriveUnseen(bd.DownloadTask task, List<int> content) {
+    running.remove(task);
+    _untold.add((task, content));
+  }
+
+  /// The user swipes the app away on iOS: it cancels every task.
+  void swipeAway() {
+    _untold.addAll(running.map((task) => (task, null)));
+    running.clear();
+  }
+
+  /// [task] is gone without a word.
+  void lose(bd.DownloadTask task) => running.remove(task);
+
+  @override
   Future<bool> cancelTasksWithIds(Iterable<String> taskIds) async {
     final ids = taskIds.toSet();
     running.removeWhere((task) => ids.contains(task.taskId));
+    records.removeWhere((task) => ids.contains(task.taskId));
     return true;
   }
 
@@ -100,6 +159,9 @@ class FakeBackgroundPackage extends Fake implements bd.FileDownloader {
     resets++;
     final count = running.length;
     running.clear();
+    records.clear();
+    // The session opens after that: nothing takes what it tells.
+    _untold.clear();
     _count();
     return count;
   }
