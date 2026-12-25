@@ -7,6 +7,7 @@ import 'package:anyaudiobook/library/widgets/library_screen.dart';
 import 'package:anyaudiobook/listening/bloc/listening_bloc.dart';
 import 'package:anyaudiobook/listening/models/listening_book.dart';
 import 'package:anyaudiobook/listening/widgets/book_text_view.dart';
+import 'package:anyaudiobook/listening/widgets/chapter_time_bar.dart';
 import 'package:anyaudiobook/listening/widgets/chapters_pane.dart';
 import 'package:anyaudiobook/listening/widgets/notes_pane.dart';
 import 'package:anyaudiobook/listening/widgets/play_button.dart';
@@ -43,6 +44,15 @@ DisplayFeature _fold(Rect bounds, {bool hinge = false}) => DisplayFeature(
   state: hinge ? DisplayFeatureState.postureFlat : DisplayFeatureState.postureHalfOpened,
 );
 
+/// Foldables at a larger display size: half of them is too narrow for a strip beside the pane.
+const List<Size> _small = <Size>[
+  Size(656, 679),
+  Size(647, 539),
+  Size(568, 589),
+  Size(561, 467),
+  Size(518, 647),
+];
+
 /// The windows with a fold: what they are, the size and the fold.
 final List<(String, Size, DisplayFeature)> _folded = [
   ('across a flip phone', const Size(411, 960), _fold(const Rect.fromLTWH(0, 480, 411, 0))),
@@ -57,6 +67,8 @@ final List<(String, Size, DisplayFeature)> _folded = [
   ('down a tall window', const Size(700, 840), _fold(const Rect.fromLTWH(350, 0, 0, 840))),
   ('down with the strip', const Size(951, 669), _fold(const Rect.fromLTWH(475, 0, 0, 669))),
   ('down a low window', const Size(844, 390), _fold(const Rect.fromLTWH(422, 0, 0, 390))),
+  for (final size in _small)
+    ('down the middle', size, _fold(Rect.fromLTWH(size.width / 2, 0, 0, size.height))),
   (
     'down, a hinge',
     const Size(1114, 720),
@@ -207,6 +219,13 @@ void main() {
     });
   });
 
+  testWidgets('a strip within a wide inset takes nothing more from the pane', (tester) async {
+    tester.view.padding = const FakeViewPadding(right: 84, bottom: 21);
+    await open(tester, const Size(951, 669));
+    expect(tester.getRect(notes).right, closeTo(951 - 92, 1));
+    expect(tester.getRect(paneSwitch).left, closeTo(475.5 + 24, 1));
+  });
+
   group('with a fold', () {
     for (final (what, size, fold) in _folded) {
       testWidgets('$what, the parts keep to their sides', (tester) async {
@@ -315,7 +334,7 @@ void main() {
     }
 
     for (final locale in languages) {
-      for (final scale in [1.0, 1.5]) {
+      for (final scale in [1.0, 1.3, 1.5]) {
         for (final (what, size, fold) in <(String, Size, DisplayFeature?)>[
           ('', const Size(951, 669), null),
           ('', const Size(832, 750), null),
@@ -415,6 +434,69 @@ void main() {
         }
       }
     });
+  }
+
+  for (final locale in languages) {
+    for (final scale in [1.0, 1.3, 1.5]) {
+      for (final size in const [..._small, Size(844, 390), Size(951, 669), Size(832, 750)]) {
+        testWidgets('a fold down $size anywhere leaves every button whole, in $locale at $scale', (
+          tester,
+        ) async {
+          final semantics = tester.ensureSemantics();
+          final ru = locale.languageCode == 'ru';
+          setLargeText(tester, size, locale, scale: scale);
+          await open(tester, size);
+          final time = find.byType(ChapterTimeBar);
+          for (var percent = 35; percent <= 65; percent += 5) {
+            final bounds = Rect.fromLTWH(size.width * percent / 100, 0, 0, size.height);
+            tester.view.displayFeatures = [_fold(bounds)];
+            await settle(tester);
+            for (final pane in ru ? ['Главы', 'Заметки'] : ['Chapters', 'Notes']) {
+              await tester.tap(find.descendant(of: paneSwitch, matching: find.text(pane)));
+              await settle(tester);
+              final reason = '$pane, the fold at $percent %';
+              expect(tester.takeException(), isNull, reason: reason);
+              // A heading of the book in a column of 150 px goes on in the next line.
+              expectWholeWords(tester, except: text);
+              expectClearOf(tester, bounds);
+              await expectLater(tester, meetsGuideline(androidTapTargetGuideline), reason: reason);
+              for (final label
+                  in ru
+                      ? ['Предыдущий абзац', 'Предыдущее предложение', 'Слушать']
+                      : ['Previous paragraph', 'Previous sentence', 'Play']) {
+                expectInView(tester, find.bySemanticsLabel(label));
+              }
+              for (final label
+                  in ru
+                      ? ['Следующее предложение', 'Следующий абзац', 'Таймер', 'Голос']
+                      : ['Next sentence', 'Next paragraph', 'Timer', 'Voice']) {
+                expectInView(tester, find.bySemanticsLabel(label));
+              }
+              expectInView(tester, time);
+              for (final segment in tester.widgetList<InkWell>(
+                find.descendant(of: paneSwitch, matching: find.byType(InkWell)),
+              )) {
+                final area = tester.getRect(find.byWidget(segment));
+                expect(area.shortestSide, greaterThanOrEqualTo(48), reason: reason);
+              }
+              if (tester.any(chapters)) {
+                expectInView(
+                  tester,
+                  find.descendant(of: chapters, matching: find.text('Chapter 26')),
+                );
+              }
+              // Something is left for the pane itself.
+              expect(
+                tester.getSize(tester.any(chapters) ? chapters : notes).height,
+                greaterThanOrEqualTo(48),
+                reason: reason,
+              );
+            }
+          }
+          semantics.dispose();
+        });
+      }
+    }
   }
 
   group('from one layout to another', () {
@@ -517,6 +599,68 @@ void main() {
       await settle(tester);
       expect(colorOf(tester, 'Chapter 51'), AppColors.light.spokenBackground);
       expectInView(tester, find.descendant(of: chapters, matching: find.text('Chapter 51')));
+    });
+
+    Finder row(int chapter) =>
+        find.descendant(of: chapters, matching: find.text('Chapter $chapter'));
+
+    testWidgets('the one that is read stays in sight when the window gets lower', (tester) async {
+      await open(tester, const Size(1180, 1000));
+      narrator.show(160, NarrationStatus.playing);
+      await settle(tester);
+      expectInView(tester, row(41));
+      for (var height = 1000.0; height >= 700; height -= 20) {
+        tester.view.physicalSize = Size(1180, height);
+        // At once: not a frame without it.
+        await tester.pump();
+        expectInView(tester, row(41));
+      }
+    });
+
+    testWidgets('the one that is read stays in sight when the rows get higher', (tester) async {
+      await open(tester, const Size(1180, 720));
+      narrator.show(160, NarrationStatus.playing);
+      await settle(tester);
+      for (final scale in [1.5, 1.0, 1.3]) {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pump();
+        expectInView(tester, row(41));
+      }
+    });
+
+    testWidgets('a list that was scrolled away stays there when the window gets lower', (
+      tester,
+    ) async {
+      await open(tester, const Size(1180, 1000));
+      await tester.drag(chapters, const Offset(0, 3000));
+      await settle(tester);
+      expectInView(tester, row(1));
+      tester.view.physicalSize = const Size(1180, 720);
+      await settle(tester);
+      expectInView(tester, row(1));
+    });
+
+    testWidgets('a new chapter leaves a list that was scrolled away', (tester) async {
+      await open(tester, const Size(1180, 820));
+      await tester.drag(chapters, const Offset(0, 3000));
+      await settle(tester);
+      narrator.show(164, NarrationStatus.playing);
+      await settle(tester);
+      expectInView(tester, row(1));
+    });
+
+    testWidgets('a new chapter does not move the list under a finger', (tester) async {
+      await open(tester, const Size(1180, 820));
+      final before = tester.getRect(row(26));
+      final finger = await tester.startGesture(tester.getCenter(row(26)));
+      await tester.pump(const Duration(milliseconds: 50));
+      narrator.show(200, NarrationStatus.playing);
+      await settle(tester);
+      expect(tester.getRect(row(26)), before);
+      await finger.cancel();
+      await settle(tester);
+      expect(tester.getRect(row(26)), before);
     });
 
     testWidgets('the first and the last one leave no gap', (tester) async {

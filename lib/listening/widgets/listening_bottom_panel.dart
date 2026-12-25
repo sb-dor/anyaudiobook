@@ -24,6 +24,9 @@ enum BottomPanelLook {
   /// Under the pane beside the text.
   pane(sides: 24, top: 16, bottom: 24, gap: 12),
 
+  /// The same in the narrow half of a small window with a fold.
+  narrowPane(sides: 8, top: 10, bottom: 12, gap: 6, controls: ControlsSize.compact),
+
   /// Under the text between two panes.
   column(sides: 32, top: 16, bottom: 24, gap: 12, maxWidth: 500),
 

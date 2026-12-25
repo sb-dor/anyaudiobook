@@ -19,9 +19,16 @@ void expectInView(WidgetTester tester, Finder finder) {
 
 final RegExp _word = RegExp(r'[\p{L}\p{N}]+', unicode: true);
 
-/// Expects no word on screen to be broken in the middle for want of width.
-void expectWholeWords(WidgetTester tester) {
+/// Expects no word on screen to be broken in the middle for want of width; words within [except]
+/// may be.
+void expectWholeWords(WidgetTester tester, {Finder? except}) {
+  final excepted = except == null
+      ? const <RenderObject>{}
+      : tester
+            .renderObjectList(find.descendant(of: except, matching: find.byType(RichText)))
+            .toSet();
   for (final paragraph in tester.renderObjectList<RenderParagraph>(find.byType(RichText))) {
+    if (excepted.contains(paragraph)) continue;
     final text = paragraph.text.toPlainText();
     for (final word in _word.allMatches(text)) {
       final lines = {

@@ -36,10 +36,19 @@ class _ChaptersPaneState extends State<ChaptersPane> {
   /// found without laying out those before it.
   double _rowHeight = 0;
 
+  /// Of the list.
+  double _height = 0;
+
+  int _fingers = 0;
+
   @override
   void didUpdateWidget(ChaptersPane oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.current != oldWidget.current) {
+    // Who has scrolled away, or is about to, looks for something there.
+    if (widget.current != oldWidget.current &&
+        _fingers == 0 &&
+        !(_position?.isScrollingNotifier.value ?? false) &&
+        _isInSight(oldWidget.current)) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _bringIntoSight());
     }
   }
@@ -50,45 +59,78 @@ class _ChaptersPaneState extends State<ChaptersPane> {
     super.dispose();
   }
 
-  /// Scrolls just as far as it takes to see the chapter that is read.
-  void _bringIntoSight() {
-    final position = _scroll?.positions.singleOrNull;
-    if (!mounted || position == null) return;
-    final top = widget.padding.top + widget.current * _rowHeight;
-    final lowest = math.min(top, top + _rowHeight - position.viewportDimension);
-    final target = math.min(math.max(position.pixels, lowest), top);
-    position.jumpTo(math.min(math.max(0, target), position.maxScrollExtent));
+  ScrollPosition? get _position => _scroll?.positions.singleOrNull;
+
+  double _topOf(int chapter) => widget.padding.top + chapter * _rowHeight;
+
+  /// Whether any part of the row of [chapter] is seen.
+  bool _isInSight(int chapter) {
+    final position = _position;
+    if (position == null) return false;
+    final top = _topOf(chapter);
+    return top + _rowHeight > position.pixels && top < position.pixels + _height;
   }
 
-  /// Where the list begins: with the chapter that is read a little below the top.
-  double _startIn(double height) {
+  /// The least move from [pixels] that shows the whole row of the chapter that is read.
+  double _showing(double pixels) {
+    final top = _topOf(widget.current);
+    return math.min(math.max(pixels, top + _rowHeight - _height), top);
+  }
+
+  void _bringIntoSight() {
+    final position = _position;
+    if (!mounted || position == null) return;
+    position.jumpTo(math.min(math.max(0, _showing(position.pixels)), position.maxScrollExtent));
+  }
+
+  /// Takes the size of the list and of its rows. The chapter that is read stays in sight if it was:
+  /// the list is laid out after this, so no frame is without it.
+  void _measure(double height, double rowHeight) {
+    if (height == _height && rowHeight == _rowHeight) return;
+    final position = _position;
+    final wasInSight = _isInSight(widget.current);
+    _height = height;
+    _rowHeight = rowHeight;
+    if (wasInSight && position != null) {
+      position.correctPixels(math.max(0, _showing(position.pixels)));
+    }
+  }
+
+  /// Where the list begins: with the chapter that is read a little below the top, if there is room.
+  double _start() {
     final all = widget.padding.vertical + widget.chapters.length * _rowHeight;
-    final wanted = widget.padding.top + (widget.current - 2) * _rowHeight;
-    return wanted.clamp(0, math.max(0, all - height));
+    final wanted = _showing(_topOf(widget.current - 2));
+    return wanted.clamp(0, math.max(0, all - _height));
   }
 
   @override
   Widget build(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
-    _rowHeight = math.max(48, scaler.scale(_titleSize) * _titleHeight * 2 + 8);
+    final rowHeight = math.max<double>(48, scaler.scale(_titleSize) * _titleHeight * 2 + 8);
     // As wide as the longest number.
     final digits = '${widget.chapters.length}'.length;
     final numberWidth = math.max<double>(20, scaler.scale(_titleSize) * .68 * digits);
-    return LayoutBuilder(
-      builder: (context, constraints) => ListView.builder(
-        controller: _scroll ??= ScrollController(
-          initialScrollOffset: _startIn(constraints.maxHeight),
-        ),
-        padding: widget.padding,
-        itemExtent: _rowHeight,
-        itemCount: widget.chapters.length,
-        itemBuilder: (context, index) => _ChapterRow(
-          number: index + 1,
-          numberWidth: numberWidth,
-          title: widget.chapters[index].title,
-          isCurrent: index == widget.current,
-          onTap: () => widget.onOpened(widget.chapters[index]),
-        ),
+    return Listener(
+      onPointerDown: (_) => _fingers++,
+      onPointerUp: (_) => _fingers--,
+      onPointerCancel: (_) => _fingers--,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          _measure(constraints.maxHeight, rowHeight);
+          return ListView.builder(
+            controller: _scroll ??= ScrollController(initialScrollOffset: _start()),
+            padding: widget.padding,
+            itemExtent: rowHeight,
+            itemCount: widget.chapters.length,
+            itemBuilder: (context, index) => _ChapterRow(
+              number: index + 1,
+              numberWidth: numberWidth,
+              title: widget.chapters[index].title,
+              isCurrent: index == widget.current,
+              onTap: () => widget.onOpened(widget.chapters[index]),
+            ),
+          );
+        },
       ),
     );
   }

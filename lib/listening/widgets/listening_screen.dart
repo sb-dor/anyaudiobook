@@ -195,6 +195,8 @@ class _Title extends StatelessWidget {
             selector: (state) => book.chapterOf(state.data.sentence),
             builder: (context, chapter) => Text(
               Localization.of(context).libraryChapterOf(chapter + 1, book.chapters.length),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 13, color: context.colors.muted),
             ),
           ),

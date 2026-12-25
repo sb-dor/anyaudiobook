@@ -11,6 +11,13 @@ import 'package:ui/ui.dart' show AppColorsContext;
 class ListeningRightStrip extends StatelessWidget {
   const ListeningRightStrip({required this.low, this.hasTools = true, super.key});
 
+  /// Its width without the tools in a window with this [inset] at the right.
+  static double widthWithoutTools({required bool low, required double inset}) => switch (low) {
+    true => 12 + 76 + math.max(16, inset),
+    false when tabsShareInset(inset) => math.max(92, inset),
+    false => 92 + inset,
+  };
+
   /// Whether the window is too low for the usual buttons.
   final bool low;
 

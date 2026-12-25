@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/initialization/widget/dependencies_scope.dart';
 import 'package:anyaudiobook/listening/bloc/listening_bloc.dart';
@@ -22,8 +24,12 @@ enum ControlsSize {
 
 typedef _Sizes = ({double height, double icon, double play});
 
+/// The least width of a button that moves, and of Play in a row that is short of width.
+const double _leastStep = 48;
+const double _leastPlay = 58;
+
 /// Play and Pause between the buttons that move by sentence and by paragraph: a row over the width
-/// it gets, or a column.
+/// it gets, two rows where that is too narrow for five buttons, or a column.
 class SentenceControls extends StatelessWidget {
   const SentenceControls({required this.direction, this.size = ControlsSize.usual, super.key});
 
@@ -44,7 +50,7 @@ class SentenceControls extends StatelessWidget {
     final localization = Localization.of(context);
     final bloc = DependenciesScope.of(context).listeningBloc;
     final sizes = _sizes;
-    final children = <Widget>[
+    final [previousParagraph, previousSentence, nextSentence, nextParagraph] = <Widget>[
       _StepButton(
         bloc: bloc,
         icon: PlayerIcons.previousParagraph,
@@ -63,7 +69,6 @@ class SentenceControls extends StatelessWidget {
         direction: direction,
         sizes: sizes,
       ),
-      PlayButton(bloc: bloc, size: sizes.play),
       _StepButton(
         bloc: bloc,
         icon: PlayerIcons.nextSentence,
@@ -83,18 +88,62 @@ class SentenceControls extends StatelessWidget {
         sizes: sizes,
       ),
     ];
-    return switch (direction) {
-      Axis.vertical => Column(mainAxisSize: MainAxisSize.min, spacing: 2, children: children),
-      // Back is at the left in every language, as the arrows are.
-      Axis.horizontal => Row(
-        textDirection: TextDirection.ltr,
-        spacing: 6,
+    if (direction == Axis.vertical) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 2,
         children: <Widget>[
-          for (final child in children)
-            if (child is PlayButton) child else Expanded(child: child),
+          previousParagraph,
+          previousSentence,
+          PlayButton(bloc: bloc, size: sizes.play),
+          nextSentence,
+          nextParagraph,
         ],
-      ),
-    };
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const spacing = 6.0;
+        final forPlay = constraints.maxWidth - 4 * (_leastStep + spacing);
+        // Back is at the left in every language, as the arrows are.
+        if (forPlay >= _leastPlay) {
+          return Row(
+            textDirection: TextDirection.ltr,
+            spacing: spacing,
+            children: <Widget>[
+              Expanded(child: previousParagraph),
+              Expanded(child: previousSentence),
+              PlayButton(bloc: bloc, size: math.min(sizes.play, forPlay)),
+              Expanded(child: nextSentence),
+              Expanded(child: nextParagraph),
+            ],
+          );
+        }
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 2,
+          children: <Widget>[
+            Row(
+              textDirection: TextDirection.ltr,
+              spacing: 2,
+              children: <Widget>[
+                Expanded(child: previousSentence),
+                PlayButton(bloc: bloc, size: _leastPlay),
+                Expanded(child: nextSentence),
+              ],
+            ),
+            Row(
+              textDirection: TextDirection.ltr,
+              spacing: 2,
+              children: <Widget>[
+                Expanded(child: previousParagraph),
+                Expanded(child: nextParagraph),
+              ],
+            ),
+          ],
+        );
+      },
+    );
   }
 }
 

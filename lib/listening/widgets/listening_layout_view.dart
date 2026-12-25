@@ -29,6 +29,14 @@ const double _wide = 600;
 /// just before.
 const double _wideColumns = 1300;
 
+/// With less width than this beside the strip, and as much more as large text takes, a pane has the
+/// buttons under it: the switch, the time and the tools do not fit there.
+const double _paneBesideStrip = 110;
+const double _paneText = 7.5 * 14;
+
+/// A half narrower than this, for the text or for a pane, saves on the space at its sides.
+const double _narrowHalf = 290;
+
 /// Arranges the parts of the player for the window: see [ListeningLayout]. It knows where the parts
 /// stand and nothing of what is in them.
 class ListeningLayoutView extends StatelessWidget {
@@ -196,12 +204,22 @@ class _TextAndPane extends StatelessWidget {
     final middle = size.width / 2;
     final left = math.min(fold?.left ?? middle, size.width);
     final right = math.min(fold?.right ?? middle, size.width);
-    final (header, text) = switch (strip) {
-      _ when size.height < _tallStrip => (
+    final inset = MediaQuery.paddingOf(context).right;
+    final half = size.width - right;
+    final beside =
+        half - ListeningRightStrip.widthWithoutTools(low: size.height < _tallStrip, inset: inset);
+    final fits = beside >= _paneBesideStrip + MediaQuery.textScalerOf(context).scale(1) * _paneText;
+    final strip = fits ? this.strip : _Strip.none;
+    final (header, text) = switch (size.height) {
+      < _tallStrip => (
         EdgeInsets.fromLTRB(8, _below(context, 6), 8, 0),
-        const EdgeInsets.fromLTRB(24, 8, 24, 24),
+        EdgeInsets.fromLTRB(left < _narrowHalf ? 16 : 24, 8, left < _narrowHalf ? 16 : 24, 24),
       ),
-      _Strip.none => (
+      _ when left < _narrowHalf => (
+        EdgeInsets.fromLTRB(4, _below(context, 16), 4, 4),
+        const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      ),
+      >= _roomyHeight => (
         EdgeInsets.fromLTRB(12, _below(context, 28), 8, 4),
         const EdgeInsets.fromLTRB(28, 16, 32, 32),
       ),
@@ -236,7 +254,12 @@ class _TextAndPane extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   Expanded(
-                    child: _SwitchingPane(parts: parts, height: size.height, strip: strip),
+                    child: _SwitchingPane(
+                      parts: parts,
+                      height: size.height,
+                      isNarrow: (strip == _Strip.none ? half - inset : beside) < _narrowHalf,
+                      strip: strip,
+                    ),
                   ),
                   // The pane has room for the tools, and none to spare beside the buttons.
                   if (strip != _Strip.none)
@@ -254,24 +277,32 @@ class _TextAndPane extends StatelessWidget {
 /// The choice between the notes and the chapters, what is chosen, and under it what the strip has no
 /// room for, or all the buttons.
 class _SwitchingPane extends StatelessWidget {
-  const _SwitchingPane({required this.parts, required this.height, required this.strip});
+  const _SwitchingPane({
+    required this.parts,
+    required this.height,
+    required this.isNarrow,
+    required this.strip,
+  });
 
   final ListeningLayoutView parts;
   final double height;
+  final bool isNarrow;
   final _Strip strip;
 
   @override
   Widget build(BuildContext context) {
     final localization = Localization.of(context);
     final low = height < _tallStrip;
-    final sides = switch (strip) {
-      _ when low => 16.0,
-      _Strip.none => 28.0,
+    final roomy = height >= _roomyHeight;
+    final sides = switch (height) {
+      _ when isNarrow => 12.0,
+      < _tallStrip => 16.0,
+      >= _roomyHeight => 28.0,
       _ => 24.0,
     };
-    final top = switch (strip) {
-      _ when low => 6.0,
-      _Strip.none => 28.0,
+    final top = switch (height) {
+      < _tallStrip => 6.0,
+      >= _roomyHeight => 28.0,
       _ => 20.0,
     };
     final buttons = strip == _Strip.none;
@@ -288,11 +319,10 @@ class _SwitchingPane extends StatelessWidget {
               children: <Widget>[
                 Padding(
                   padding: EdgeInsets.fromLTRB(sides, _below(context, top), sides, low ? 8 : 14),
-                  // Smaller beside a fold that leaves less width than large words take.
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
+                  child: Align(
                     alignment: Alignment.topLeft,
                     child: SegmentedSwitch<ListeningPane>(
+                      shrinksLabels: true,
                       segments: <ListeningPane, String>{
                         ListeningPane.notes: localization.notesTitle,
                         ListeningPane.chapters: localization.bookChapters,
@@ -306,7 +336,7 @@ class _SwitchingPane extends StatelessWidget {
                   child: switch (parts.pane) {
                     ListeningPane.notes => parts.notes(EdgeInsets.fromLTRB(sides, 0, sides, 20)),
                     ListeningPane.chapters => parts.chapters(
-                      EdgeInsets.fromLTRB(sides - 12, 0, sides - 12, 20),
+                      EdgeInsets.fromLTRB(math.max(4, sides - 12), 0, math.max(4, sides - 12), 20),
                     ),
                   },
                 ),
@@ -319,7 +349,11 @@ class _SwitchingPane extends StatelessWidget {
           _Buttons(
             download: parts.download,
             maxHeight: height * .5,
-            look: height >= _roomyHeight ? BottomPanelLook.pane : BottomPanelLook.low,
+            look: switch (isNarrow) {
+              true => BottomPanelLook.narrowPane,
+              _ when roomy => BottomPanelLook.pane,
+              _ => BottomPanelLook.low,
+            },
           ),
       ],
     );
