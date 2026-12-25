@@ -7,7 +7,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The voices as the content of a bottom sheet: the language of the samples and the list, which
-/// scroll, and under them what went wrong with a sample. A SnackBar would be behind the sheet.
+/// scroll, and under them what went wrong with a sample. A SnackBar would be behind the sheet. Both
+/// keep their end clear of the system's bar at the bottom.
 class VoicePicker extends StatelessWidget {
   const VoicePicker({
     required this.selected,
@@ -32,7 +33,7 @@ class VoicePicker extends StatelessWidget {
       children: <Widget>[
         Flexible(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+            padding: EdgeInsets.fromLTRB(24, 0, 24, 16 + MediaQuery.paddingOf(context).bottom),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 12,
@@ -60,7 +61,7 @@ class _SampleFailure extends StatelessWidget {
         state is VoiceSample$ErrorState || state is VoiceSample$ProcessingState,
     builder: (context, state) => state is VoiceSample$ErrorState
         ? Padding(
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+            padding: EdgeInsets.fromLTRB(24, 12, 24, 16 + MediaQuery.paddingOf(context).bottom),
             child: Semantics(
               liveRegion: true,
               child: Text(

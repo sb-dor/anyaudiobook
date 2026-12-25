@@ -3,6 +3,7 @@ import 'package:anyaudiobook/_core/navigation/app_navigator.dart';
 import 'package:anyaudiobook/_core/navigation/app_pages.dart';
 import 'package:anyaudiobook/_core/widget/link_line.dart';
 import 'package:anyaudiobook/_core/widget/page_frame.dart';
+import 'package:anyaudiobook/_core/widget/page_heading.dart';
 import 'package:anyaudiobook/voices/data/voice_licence.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,13 +27,7 @@ class _VoiceTermsScreenState extends State<VoiceTermsScreen> {
       onClose: () => AppNavigator.pop(context),
       actions: const <Widget>[],
       children: <Widget>[
-        Semantics(
-          header: true,
-          child: Text(
-            localization.voicesTermsTitle,
-            style: const TextStyle(fontSize: 28, height: 1.18, fontWeight: FontWeight.w700),
-          ),
-        ),
+        PageHeading(localization.voicesTermsTitle),
         LinkLine(
           localization.allLicences,
           onTap: () => AppNavigator.push(context, const LicencesPage()),

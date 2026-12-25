@@ -40,6 +40,8 @@ class PageFrame extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     body: DisplayFeatureSubScreen(
       child: SafeArea(
+        // The content scrolls behind the system's bar at the bottom, and ends above it.
+        bottom: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
@@ -62,7 +64,12 @@ class PageFrame extends StatelessWidget {
                       SliverFillRemaining(
                         hasScrollBody: false,
                         child: Padding(
-                          padding: EdgeInsets.fromLTRB(24, 8, 24, tight ? 16 : 28),
+                          padding: EdgeInsets.fromLTRB(
+                            24,
+                            8,
+                            24,
+                            (tight ? 16 : 28) + MediaQuery.paddingOf(context).bottom,
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: <Widget>[
