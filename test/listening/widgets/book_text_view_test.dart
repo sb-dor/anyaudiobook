@@ -1,5 +1,6 @@
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/listening/models/listening_book.dart';
+import 'package:anyaudiobook/listening/widgets/book_text_row.dart';
 import 'package:anyaudiobook/listening/widgets/book_text_view.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

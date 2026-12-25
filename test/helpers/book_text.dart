@@ -1,4 +1,4 @@
-import 'package:anyaudiobook/listening/widgets/book_text_view.dart';
+import 'package:anyaudiobook/listening/widgets/book_text_row.dart';
 import 'package:anyaudiobook/listening/widgets/sentence_marks.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';

@@ -8,9 +8,11 @@ import 'package:anyaudiobook/listening/bloc/listening_bloc.dart';
 import 'package:anyaudiobook/listening/models/listening_book.dart';
 import 'package:anyaudiobook/listening/widgets/book_text_view.dart';
 import 'package:anyaudiobook/listening/widgets/chapter_time_bar.dart';
+import 'package:anyaudiobook/listening/widgets/listening_bottom_panel.dart';
+import 'package:anyaudiobook/listening/widgets/listening_right_strip.dart';
+import 'package:anyaudiobook/listening/widgets/listening_surface.dart';
 import 'package:anyaudiobook/listening/widgets/listening_tools.dart';
 import 'package:anyaudiobook/listening/widgets/reading_look_sheet.dart';
-import 'package:anyaudiobook/listening/widgets/sentence_controls.dart';
 import 'package:anyaudiobook/narration/data/book_narrator.dart';
 import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
 import 'package:anyaudiobook/settings/models/app_settings.dart';
@@ -90,9 +92,9 @@ class ListeningScreen extends StatelessWidget {
                   if (!hasVoices)
                     _DownloadPanel(maxHeight: height * .5)
                   else if (look.strip == _Strip.none)
-                    _BottomPanel(look: look)
+                    ListeningBottomPanel(roomy: look.roomy, wide: look.wide)
                   else
-                    _RightStrip(look: look),
+                    ListeningRightStrip(low: look.strip == _Strip.low),
                 ],
               );
             },
@@ -353,112 +355,6 @@ class _VoiceFailure extends StatelessWidget {
   );
 }
 
-/// The time, the buttons and the tools along the bottom.
-class _BottomPanel extends StatelessWidget {
-  const _BottomPanel({required this.look});
-
-  final _Look look;
-
-  @override
-  Widget build(BuildContext context) {
-    final inset = MediaQuery.paddingOf(context);
-    final (sides, top, bottom) = switch (look) {
-      _Look(wide: true) => (40.0, 20.0, 36.0),
-      _Look(roomy: true) => (16.0, 14.0, 24.0),
-      _ => (12.0, 10.0, 12.0),
-    };
-    return _Surface(
-      border: Border(top: BorderSide(color: context.colors.line)),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          sides + inset.left,
-          top,
-          sides + inset.right,
-          math.max(bottom, inset.bottom),
-        ),
-        child: Center(
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: _wide),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              spacing: switch (look) {
-                _Look(wide: true) => 16,
-                _Look(roomy: true) => 12,
-                _ => 6,
-              },
-              children: <Widget>[
-                const ChapterTimeBar(),
-                SentenceControls(
-                  direction: Axis.horizontal,
-                  large: look.wide,
-                  compact: !look.roomy,
-                ),
-                const ListeningTools(direction: Axis.horizontal),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The buttons one above another at the right edge, with the tools beside them in a low window.
-class _RightStrip extends StatelessWidget {
-  const _RightStrip({required this.look});
-
-  final _Look look;
-
-  @override
-  Widget build(BuildContext context) {
-    final inset = MediaQuery.paddingOf(context);
-    final low = look.strip == _Strip.low;
-    // An inset wide enough to stand in is the folding iPhone's: see [tabsShareInset].
-    final shared = !low && tabsShareInset(inset.right);
-    final side = shared ? 0.0 : inset.right;
-    final padding = low
-        ? EdgeInsets.fromLTRB(
-            12,
-            math.max(8, inset.top),
-            math.max(16, side),
-            math.max(8, inset.bottom),
-          )
-        : EdgeInsets.fromLTRB(8, math.max(76, inset.top), 8 + side, math.max(16, inset.bottom));
-    return _Surface(
-      border: Border(left: BorderSide(color: context.colors.line)),
-      child: SizedBox(
-        width: shared ? math.max(92, inset.right) : null,
-        // Scrolls in a window too low for it.
-        child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            padding: padding,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: math.max(0, constraints.maxHeight - padding.vertical),
-              ),
-              child: low
-                  ? const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 12,
-                      children: <Widget>[
-                        ListeningTools(direction: Axis.vertical),
-                        SentenceControls(direction: Axis.vertical, compact: true),
-                      ],
-                    )
-                  : const Align(
-                      alignment: Alignment.topCenter,
-                      widthFactor: 1,
-                      child: SentenceControls(direction: Axis.vertical),
-                    ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// The download of the voices, in place of the buttons, which would do nothing.
 class _DownloadPanel extends StatelessWidget {
   const _DownloadPanel({required this.maxHeight});
@@ -468,7 +364,7 @@ class _DownloadPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final inset = MediaQuery.paddingOf(context);
-    return _Surface(
+    return ListeningSurface(
       border: Border(top: BorderSide(color: context.colors.line)),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxHeight),
@@ -482,7 +378,7 @@ class _DownloadPanel extends StatelessWidget {
           child: Center(
             heightFactor: 1,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: _wide),
+              constraints: const BoxConstraints(maxWidth: listeningPanelWidth),
               child: const VoiceDownloadStatus(),
             ),
           ),
@@ -490,15 +386,4 @@ class _DownloadPanel extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Surface extends StatelessWidget {
-  const _Surface({required this.border, required this.child});
-
-  final Border border;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) =>
-      Material(color: context.colors.surface, shape: border, child: child);
 }
