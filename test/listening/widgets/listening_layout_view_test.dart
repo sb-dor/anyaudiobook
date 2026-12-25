@@ -650,17 +650,68 @@ void main() {
       expectInView(tester, row(1));
     });
 
-    testWidgets('a new chapter does not move the list under a finger', (tester) async {
+    /// The voice reads on into [chapter].
+    Future<void> readInto(WidgetTester tester, int chapter) async {
+      narrator.show((chapter - 1) * 4, NarrationStatus.playing);
+      await settle(tester);
+    }
+
+    testWidgets('a new chapter does not move the list under a finger, only once it is lifted', (
+      tester,
+    ) async {
       await open(tester, const Size(1180, 820));
       final before = tester.getRect(row(26));
       final finger = await tester.startGesture(tester.getCenter(row(26)));
       await tester.pump(const Duration(milliseconds: 50));
-      narrator.show(200, NarrationStatus.playing);
-      await settle(tester);
+      await readInto(tester, 51);
       expect(tester.getRect(row(26)), before);
       await finger.cancel();
       await settle(tester);
-      expect(tester.getRect(row(26)), before);
+      expectInView(tester, row(51));
+      // The list goes on following.
+      await readInto(tester, 20);
+      expectInView(tester, row(20));
+    });
+
+    testWidgets('several chapters under one finger, the list goes to the last one', (tester) async {
+      await open(tester, const Size(1180, 820));
+      final finger = await tester.startGesture(tester.getCenter(row(26)));
+      await readInto(tester, 45);
+      await readInto(tester, 58);
+      await finger.cancel();
+      await settle(tester);
+      expectInView(tester, row(58));
+    });
+
+    for (final (what, offset, speed, follows) in const [
+      ('a little, then follows', Offset(0, -60), 600.0, true),
+      ('away, and stays there', Offset(0, 700), 3000.0, false),
+    ]) {
+      testWidgets('at a new chapter a list that glides goes on gliding $what', (tester) async {
+        await open(tester, const Size(1180, 820));
+        await tester.fling(chapters, offset, speed);
+        await tester.pump(const Duration(milliseconds: 20));
+        narrator.show(200, NarrationStatus.playing);
+        await tester.pump();
+        await tester.pump();
+        final list = find.descendant(of: chapters, matching: find.byType(Scrollable));
+        expect(tester.state<ScrollableState>(list).position.isScrollingNotifier.value, isTrue);
+        expect(row(51).hitTestable(), findsNothing);
+        await settle(tester);
+        await settle(tester);
+        expect(row(51).hitTestable(), follows ? findsOneWidget : findsNothing);
+      });
+    }
+
+    testWidgets('a list dragged away during a new chapter stays where it is', (tester) async {
+      await open(tester, const Size(1180, 820));
+      final finger = await tester.startGesture(tester.getCenter(chapters));
+      await finger.moveBy(const Offset(0, 30));
+      await readInto(tester, 51);
+      await finger.moveBy(const Offset(0, 3000));
+      await finger.up();
+      await settle(tester);
+      expectInView(tester, row(1));
     });
 
     testWidgets('the first and the last one leave no gap', (tester) async {
