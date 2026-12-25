@@ -18,6 +18,22 @@ final List<(Locale, double)> _texts = [
         (locale, scale),
 ];
 
+/// What is opened anew for each text, since it stays where it opened. Every other page looks the same
+/// when the text changes under it as when it opens with that text.
+const Set<String> _keepPlace = {'the menu of a book'};
+
+/// What is opened anew for each language, since it keeps words of the one it was opened in: a title
+/// that was handed to it, or the language of the samples.
+const Set<String> _keepLanguage = {
+  'the title to change',
+  'the languages',
+  'the first launch',
+  'the voices',
+  'the voices, a book open',
+  'the voices before they are there',
+  'the question before the voices are removed',
+};
+
 /// Tries every page in a window of [size]: without a fold, and by one down and one across, in the
 /// middle and off it.
 void testSmallWindow(Size size) => testPages(
@@ -46,6 +62,10 @@ void testPages(
   List<DisplayFeature?> features = const [null],
   Set<String> except = const {},
 }) {
+  assert(
+    pages.keys.toSet().containsAll({..._keepPlace, ..._keepLanguage, ...except}),
+    'a page has another name now',
+  );
   setUpAll(loadAppFonts);
   setUp(useOneLicence);
   tearDown(LicenseRegistry.reset);
@@ -55,27 +75,27 @@ void testPages(
       if (except.contains(page)) continue;
       testWidgets(page, (tester) async {
         for (final feature in features) {
-          for (final locale in {for (final (locale, _) in texts) locale}) {
-            // Opened once in each language: the size of the text changes under it, which takes a
-            // fifth of the time of another start.
-            var isOpen = false;
-            for (final (_, scale) in texts.where((text) => text.$1 == locale)) {
-              setLargeText(tester, size, locale, scale: scale);
-              tester.view.displayFeatures = [?feature];
-              if (isOpen) {
-                _scrollToStart(tester);
-                await settle(tester);
-              } else {
-                await open(PageRun(tester, locale));
-                isOpen = true;
-              }
-              await expectFits(
-                tester,
-                page,
-                'in $locale, text $scale, ${feature?.bounds}',
-                fold: feature?.bounds,
-              );
+          // Opened once for each feature where it can be: the text changes under it, which takes a
+          // fifth of the time of another start.
+          Locale? openIn;
+          for (final (locale, scale) in texts) {
+            setLargeText(tester, size, locale, scale: scale);
+            tester.view.displayFeatures = [?feature];
+            if (openIn == null ||
+                _keepPlace.contains(page) ||
+                locale != openIn && _keepLanguage.contains(page)) {
+              await open(PageRun(tester, locale));
+              openIn = locale;
+            } else {
+              _scrollToStart(tester);
+              await settle(tester);
             }
+            await expectFits(
+              tester,
+              page,
+              'in $locale, text $scale, ${feature?.bounds}',
+              fold: feature?.bounds,
+            );
           }
         }
       });
