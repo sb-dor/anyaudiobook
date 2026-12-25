@@ -29,6 +29,8 @@ const List<String> _long = [
   'a book to check',
   'a download with VoiceDownloadProblem.noSpace',
   'the terms',
+  'the notes',
+  'a note to edit',
 ];
 
 void main() {

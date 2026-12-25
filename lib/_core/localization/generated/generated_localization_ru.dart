@@ -635,7 +635,7 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
   String get noteNotSaved => 'Заметка не сохранена: что-то пошло не так. Попробуйте ещё раз.';
 
   @override
-  String get noteDiscardQuestion => 'Не сохранять написанное?';
+  String get noteDiscardQuestion => 'Не сохранять заметку?';
 
   @override
   String get noteKeepWriting => 'Писать дальше';

@@ -195,7 +195,7 @@
   "noteTooLong": "Слишком длинно: {count} из {limit} знаков.",
   "noteSave": "Сохранить заметку",
   "noteNotSaved": "Заметка не сохранена: что-то пошло не так. Попробуйте ещё раз.",
-  "noteDiscardQuestion": "Не сохранять написанное?",
+  "noteDiscardQuestion": "Не сохранять заметку?",
   "noteKeepWriting": "Писать дальше",
   "noteDeleteQuestion": "Удалить эту заметку?",
   "noteDeleteText": "Написанное вами исчезнет. Книга останется как есть.",
