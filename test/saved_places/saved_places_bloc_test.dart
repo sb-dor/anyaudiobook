@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:anyaudiobook/saved_places/bloc/saved_places_bloc.dart';
+import 'package:bloc/bloc.dart' show Bloc;
+import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/fake_saved_places.dart';
@@ -8,6 +12,10 @@ void main() {
   late SavedPlacesBloc bloc;
 
   setUp(() {
+    // The queue of the app: one event at a time.
+    final transformer = Bloc.transformer;
+    Bloc.transformer = sequential<Object?>();
+    addTearDown(() => Bloc.transformer = transformer);
     repository = FakeSavedPlacesRepository([5]);
     bloc = SavedPlacesBloc(repository: repository, bookId: 1);
   });
@@ -59,6 +67,45 @@ void main() {
     await send(const SavedPlacesEvent.toggle(2));
     expect(bloc.state.data.notChanged, isFalse);
     expect(sentences(), <int>[2, 5]);
+  });
+
+  test('a sentence whose change is still running is not changed again', () async {
+    await send(const SavedPlacesEvent.load());
+    final gate = repository.gate = Completer<void>();
+    // The second one waits its turn behind the first, and so does the one of another sentence.
+    for (final sentence in const [2, 2, 3, 2, 3]) {
+      bloc.add(SavedPlacesEvent.toggle(sentence));
+    }
+    await pumpEventQueue();
+    expect(bloc.state.data.changing, <int>{2});
+    gate.complete();
+    await pumpEventQueue();
+    expect(repository.toggled, <String>['1: 2', '1: 3']);
+    expect(sentences(), <int>[2, 3, 5]);
+    expect(bloc.state.data.changing, isEmpty);
+
+    // Seen, it can be taken away.
+    await send(const SavedPlacesEvent.toggle(2));
+    expect(sentences(), <int>[3, 5]);
+  });
+
+  test('one that failed can be changed again', () async {
+    await send(const SavedPlacesEvent.load());
+    repository.failure = Exception('disk');
+    await send(const SavedPlacesEvent.toggle(2));
+    expect(bloc.state.data.changing, isEmpty);
+    repository.failure = null;
+    await send(const SavedPlacesEvent.toggle(2));
+    expect(sentences(), <int>[2, 5]);
+  });
+
+  test('a message that was read is told no more', () async {
+    await send(const SavedPlacesEvent.load());
+    repository.failure = Exception('disk');
+    await send(const SavedPlacesEvent.toggle(2));
+    await send(const SavedPlacesEvent.messageRead());
+    expect(bloc.state.data.notChanged, isFalse);
+    expect(sentences(), <int>[5]);
   });
 
   test('places that could not be read are told in the data, and a second load clears it', () async {

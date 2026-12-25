@@ -16,6 +16,9 @@ sealed class SavedPlacesEvent with _$SavedPlacesEvent {
   /// Marks a sentence, or takes its mark away.
   const factory SavedPlacesEvent.toggle(int sentence) = _SavedPlaces$ToggleEvent;
 
+  /// The listener had time to read that a mark was not changed.
+  const factory SavedPlacesEvent.messageRead() = _SavedPlaces$MessageReadEvent;
+
   /// The places have changed.
   const factory SavedPlacesEvent.placesRead(List<SavedPlace> places) = _SavedPlaces$PlacesReadEvent;
 
@@ -34,6 +37,10 @@ sealed class SavedPlacesData with _$SavedPlacesData {
     /// Why the places could not be read.
     required Object? error,
 
+    /// The sentences whose mark is being changed, until [places] show it: another change of one would
+    /// undo what the listener does not see yet.
+    required Set<int> changing,
+
     /// Whether the last mark could be neither made nor taken away.
     required bool notChanged,
   }) = _SavedPlacesData;
@@ -43,11 +50,23 @@ sealed class SavedPlacesData with _$SavedPlacesData {
   static const SavedPlacesData empty = SavedPlacesData(
     places: null,
     error: null,
+    changing: <int>{},
     notChanged: false,
   );
 
   /// Whether [sentence] is marked; `null` until that is known.
   bool? isSaved(int sentence) => places?.any((place) => place.sentence == sentence);
+
+  /// With the [places] of now: the changes that they show are over.
+  SavedPlacesData withPlaces(List<SavedPlace> places) {
+    final data = copyWith(places: places, error: null);
+    return data.copyWith(
+      changing: <int>{
+        for (final sentence in changing)
+          if (data.isSaved(sentence) == isSaved(sentence)) sentence,
+      },
+    );
+  }
 }
 
 /// States of [SavedPlacesBloc].
@@ -77,6 +96,7 @@ final class SavedPlacesBloc extends Bloc<SavedPlacesEvent, SavedPlacesState> {
       (event, emit) => switch (event) {
         final _SavedPlaces$LoadEvent event => _savedPlaces$LoadEvent(event, emit),
         final _SavedPlaces$ToggleEvent event => _savedPlaces$ToggleEvent(event, emit),
+        final _SavedPlaces$MessageReadEvent event => _savedPlaces$MessageReadEvent(event, emit),
         final _SavedPlaces$PlacesReadEvent event => _savedPlaces$PlacesReadEvent(event, emit),
         final _SavedPlaces$FailedEvent event => _savedPlaces$FailedEvent(event, emit),
       },
@@ -106,21 +126,41 @@ final class SavedPlacesBloc extends Bloc<SavedPlacesEvent, SavedPlacesState> {
         );
   }
 
-  /// Changes the mark; what is saved then comes by itself.
+  /// Changes the mark, unless that is being done; what is saved then comes by itself.
   Future<void> _savedPlaces$ToggleEvent(
     _SavedPlaces$ToggleEvent event,
     Emitter<SavedPlacesState> emit,
   ) async {
+    final sentence = event.sentence;
+    final changing = state.data.changing;
+    if (changing.contains(sentence)) return;
     try {
-      emit(SavedPlacesState.processing(data: state.data.copyWith(notChanged: false)));
-      await _repository.toggle(bookId, event.sentence);
+      emit(
+        SavedPlacesState.processing(
+          data: state.data.copyWith(changing: <int>{...changing, sentence}, notChanged: false),
+        ),
+      );
+      await _repository.toggle(bookId, sentence);
       emit(SavedPlacesState.successful(data: state.data));
     } on Object catch (error, stackTrace) {
       addError(error, stackTrace);
-      emit(SavedPlacesState.error(data: state.data.copyWith(notChanged: true), error: error));
+      emit(
+        SavedPlacesState.error(
+          data: state.data.copyWith(changing: changing, notChanged: true),
+          error: error,
+        ),
+      );
     } finally {
       emit(SavedPlacesState.idle(data: state.data));
     }
+  }
+
+  /// Takes the message away.
+  Future<void> _savedPlaces$MessageReadEvent(
+    _SavedPlaces$MessageReadEvent event,
+    Emitter<SavedPlacesState> emit,
+  ) async {
+    emit(SavedPlacesState.idle(data: state.data.copyWith(notChanged: false)));
   }
 
   /// Takes the places as they are now.
@@ -128,7 +168,7 @@ final class SavedPlacesBloc extends Bloc<SavedPlacesEvent, SavedPlacesState> {
     _SavedPlaces$PlacesReadEvent event,
     Emitter<SavedPlacesState> emit,
   ) async {
-    emit(SavedPlacesState.successful(data: state.data.copyWith(places: event.places, error: null)));
+    emit(SavedPlacesState.successful(data: state.data.withPlaces(event.places)));
     emit(SavedPlacesState.idle(data: state.data));
   }
 
@@ -140,7 +180,8 @@ final class SavedPlacesBloc extends Bloc<SavedPlacesEvent, SavedPlacesState> {
     addError(event.error, event.stackTrace);
     emit(
       SavedPlacesState.error(
-        data: state.data.copyWith(error: event.error),
+        // No places will show a change that is over.
+        data: state.data.copyWith(error: event.error, changing: const <int>{}),
         error: event.error,
       ),
     );

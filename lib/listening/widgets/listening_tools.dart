@@ -168,6 +168,13 @@ class _PlaceToolState extends State<_PlaceTool> {
   /// The sentence that was read when the finger went down: the voice may go on before it is lifted.
   int? _touched;
 
+  /// Changes the mark of [sentence], unless that is being done: the button does not show it yet.
+  void _toggle(int sentence) {
+    final places = context.read<SavedPlacesBloc>();
+    if (places.state.data.changing.contains(sentence)) return;
+    places.add(SavedPlacesEvent.toggle(sentence));
+  }
+
   @override
   Widget build(BuildContext context) {
     final localization = Localization.of(context);
@@ -195,7 +202,7 @@ class _PlaceToolState extends State<_PlaceTool> {
             },
             onPressed: sentence == null || isSaved == null
                 ? null
-                : () => places.add(SavedPlacesEvent.toggle(_touched ?? sentence)),
+                : () => _toggle(_touched ?? sentence),
             child: PlayerIcon(
               isSaved ?? false ? PlayerIcons.placeSaved : PlayerIcons.place,
               size: 22,

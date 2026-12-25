@@ -56,12 +56,13 @@ extension SavedPlacesEventPatterns on SavedPlacesEvent {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( _SavedPlaces$LoadEvent value)?  load,TResult Function( _SavedPlaces$ToggleEvent value)?  toggle,TResult Function( _SavedPlaces$PlacesReadEvent value)?  placesRead,TResult Function( _SavedPlaces$FailedEvent value)?  failed,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( _SavedPlaces$LoadEvent value)?  load,TResult Function( _SavedPlaces$ToggleEvent value)?  toggle,TResult Function( _SavedPlaces$MessageReadEvent value)?  messageRead,TResult Function( _SavedPlaces$PlacesReadEvent value)?  placesRead,TResult Function( _SavedPlaces$FailedEvent value)?  failed,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case _SavedPlaces$LoadEvent() when load != null:
 return load(_that);case _SavedPlaces$ToggleEvent() when toggle != null:
-return toggle(_that);case _SavedPlaces$PlacesReadEvent() when placesRead != null:
+return toggle(_that);case _SavedPlaces$MessageReadEvent() when messageRead != null:
+return messageRead(_that);case _SavedPlaces$PlacesReadEvent() when placesRead != null:
 return placesRead(_that);case _SavedPlaces$FailedEvent() when failed != null:
 return failed(_that);case _:
   return orElse();
@@ -81,12 +82,13 @@ return failed(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( _SavedPlaces$LoadEvent value)  load,required TResult Function( _SavedPlaces$ToggleEvent value)  toggle,required TResult Function( _SavedPlaces$PlacesReadEvent value)  placesRead,required TResult Function( _SavedPlaces$FailedEvent value)  failed,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( _SavedPlaces$LoadEvent value)  load,required TResult Function( _SavedPlaces$ToggleEvent value)  toggle,required TResult Function( _SavedPlaces$MessageReadEvent value)  messageRead,required TResult Function( _SavedPlaces$PlacesReadEvent value)  placesRead,required TResult Function( _SavedPlaces$FailedEvent value)  failed,}){
 final _that = this;
 switch (_that) {
 case _SavedPlaces$LoadEvent():
 return load(_that);case _SavedPlaces$ToggleEvent():
-return toggle(_that);case _SavedPlaces$PlacesReadEvent():
+return toggle(_that);case _SavedPlaces$MessageReadEvent():
+return messageRead(_that);case _SavedPlaces$PlacesReadEvent():
 return placesRead(_that);case _SavedPlaces$FailedEvent():
 return failed(_that);}
 }
@@ -102,12 +104,13 @@ return failed(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( _SavedPlaces$LoadEvent value)?  load,TResult? Function( _SavedPlaces$ToggleEvent value)?  toggle,TResult? Function( _SavedPlaces$PlacesReadEvent value)?  placesRead,TResult? Function( _SavedPlaces$FailedEvent value)?  failed,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( _SavedPlaces$LoadEvent value)?  load,TResult? Function( _SavedPlaces$ToggleEvent value)?  toggle,TResult? Function( _SavedPlaces$MessageReadEvent value)?  messageRead,TResult? Function( _SavedPlaces$PlacesReadEvent value)?  placesRead,TResult? Function( _SavedPlaces$FailedEvent value)?  failed,}){
 final _that = this;
 switch (_that) {
 case _SavedPlaces$LoadEvent() when load != null:
 return load(_that);case _SavedPlaces$ToggleEvent() when toggle != null:
-return toggle(_that);case _SavedPlaces$PlacesReadEvent() when placesRead != null:
+return toggle(_that);case _SavedPlaces$MessageReadEvent() when messageRead != null:
+return messageRead(_that);case _SavedPlaces$PlacesReadEvent() when placesRead != null:
 return placesRead(_that);case _SavedPlaces$FailedEvent() when failed != null:
 return failed(_that);case _:
   return null;
@@ -126,11 +129,12 @@ return failed(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  load,TResult Function( int sentence)?  toggle,TResult Function( List<SavedPlace> places)?  placesRead,TResult Function( Object error,  StackTrace stackTrace)?  failed,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  load,TResult Function( int sentence)?  toggle,TResult Function()?  messageRead,TResult Function( List<SavedPlace> places)?  placesRead,TResult Function( Object error,  StackTrace stackTrace)?  failed,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _SavedPlaces$LoadEvent() when load != null:
 return load();case _SavedPlaces$ToggleEvent() when toggle != null:
-return toggle(_that.sentence);case _SavedPlaces$PlacesReadEvent() when placesRead != null:
+return toggle(_that.sentence);case _SavedPlaces$MessageReadEvent() when messageRead != null:
+return messageRead();case _SavedPlaces$PlacesReadEvent() when placesRead != null:
 return placesRead(_that.places);case _SavedPlaces$FailedEvent() when failed != null:
 return failed(_that.error,_that.stackTrace);case _:
   return orElse();
@@ -150,11 +154,12 @@ return failed(_that.error,_that.stackTrace);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  load,required TResult Function( int sentence)  toggle,required TResult Function( List<SavedPlace> places)  placesRead,required TResult Function( Object error,  StackTrace stackTrace)  failed,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  load,required TResult Function( int sentence)  toggle,required TResult Function()  messageRead,required TResult Function( List<SavedPlace> places)  placesRead,required TResult Function( Object error,  StackTrace stackTrace)  failed,}) {final _that = this;
 switch (_that) {
 case _SavedPlaces$LoadEvent():
 return load();case _SavedPlaces$ToggleEvent():
-return toggle(_that.sentence);case _SavedPlaces$PlacesReadEvent():
+return toggle(_that.sentence);case _SavedPlaces$MessageReadEvent():
+return messageRead();case _SavedPlaces$PlacesReadEvent():
 return placesRead(_that.places);case _SavedPlaces$FailedEvent():
 return failed(_that.error,_that.stackTrace);}
 }
@@ -170,11 +175,12 @@ return failed(_that.error,_that.stackTrace);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  load,TResult? Function( int sentence)?  toggle,TResult? Function( List<SavedPlace> places)?  placesRead,TResult? Function( Object error,  StackTrace stackTrace)?  failed,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  load,TResult? Function( int sentence)?  toggle,TResult? Function()?  messageRead,TResult? Function( List<SavedPlace> places)?  placesRead,TResult? Function( Object error,  StackTrace stackTrace)?  failed,}) {final _that = this;
 switch (_that) {
 case _SavedPlaces$LoadEvent() when load != null:
 return load();case _SavedPlaces$ToggleEvent() when toggle != null:
-return toggle(_that.sentence);case _SavedPlaces$PlacesReadEvent() when placesRead != null:
+return toggle(_that.sentence);case _SavedPlaces$MessageReadEvent() when messageRead != null:
+return messageRead();case _SavedPlaces$PlacesReadEvent() when placesRead != null:
 return placesRead(_that.places);case _SavedPlaces$FailedEvent() when failed != null:
 return failed(_that.error,_that.stackTrace);case _:
   return null;
@@ -283,6 +289,38 @@ as int,
 
 
 }
+
+/// @nodoc
+
+
+class _SavedPlaces$MessageReadEvent implements SavedPlacesEvent {
+  const _SavedPlaces$MessageReadEvent();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SavedPlaces$MessageReadEvent);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'SavedPlacesEvent.messageRead()';
+}
+
+
+}
+
+
+
 
 /// @nodoc
 
@@ -432,7 +470,9 @@ mixin _$SavedPlacesData {
 
 /// In the order of the book; `null` until the first answer.
  List<SavedPlace>? get places;/// Why the places could not be read.
- Object? get error;/// Whether the last mark could be neither made nor taken away.
+ Object? get error;/// The sentences whose mark is being changed, until [places] show it: another change of one would
+/// undo what the listener does not see yet.
+ Set<int> get changing;/// Whether the last mark could be neither made nor taken away.
  bool get notChanged;
 /// Create a copy of SavedPlacesData
 /// with the given fields replaced by the non-null parameter values.
@@ -445,20 +485,20 @@ $SavedPlacesDataCopyWith<SavedPlacesData> get copyWith => _$SavedPlacesDataCopyW
 @override
 bool operator ==(Object other) {
   final _this = this as SavedPlacesData;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SavedPlacesData&&const DeepCollectionEquality().equals(other.places, _this.places)&&const DeepCollectionEquality().equals(other.error, _this.error)&&(identical(other.notChanged, _this.notChanged) || other.notChanged == _this.notChanged));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SavedPlacesData&&const DeepCollectionEquality().equals(other.places, _this.places)&&const DeepCollectionEquality().equals(other.error, _this.error)&&const DeepCollectionEquality().equals(other.changing, _this.changing)&&(identical(other.notChanged, _this.notChanged) || other.notChanged == _this.notChanged));
 }
 
 
 @override
 int get hashCode {
   final _this = this as SavedPlacesData;
-  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.places),const DeepCollectionEquality().hash(_this.error),_this.notChanged);
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.places),const DeepCollectionEquality().hash(_this.error),const DeepCollectionEquality().hash(_this.changing),_this.notChanged);
 }
 
 @override
 String toString() {
   final _this = this as SavedPlacesData;
-  return 'SavedPlacesData(places: ${_this.places}, error: ${_this.error}, notChanged: ${_this.notChanged})';
+  return 'SavedPlacesData(places: ${_this.places}, error: ${_this.error}, changing: ${_this.changing}, notChanged: ${_this.notChanged})';
 }
 
 
@@ -469,7 +509,7 @@ abstract mixin class $SavedPlacesDataCopyWith<$Res>  {
   factory $SavedPlacesDataCopyWith(SavedPlacesData value, $Res Function(SavedPlacesData) _then) = _$SavedPlacesDataCopyWithImpl;
 @useResult
 $Res call({
- List<SavedPlace>? places, Object? error, bool notChanged
+ List<SavedPlace>? places, Object? error, Set<int> changing, bool notChanged
 });
 
 
@@ -486,10 +526,11 @@ class _$SavedPlacesDataCopyWithImpl<$Res>
 
 /// Create a copy of SavedPlacesData
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? places = freezed,Object? error = freezed,Object? notChanged = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? places = freezed,Object? error = freezed,Object? changing = null,Object? notChanged = null,}) {
   return _then(SavedPlacesData(
 places: freezed == places ? _self.places : places // ignore: cast_nullable_to_non_nullable
-as List<SavedPlace>?,error: freezed == error ? _self.error : error ,notChanged: null == notChanged ? _self.notChanged : notChanged // ignore: cast_nullable_to_non_nullable
+as List<SavedPlace>?,error: freezed == error ? _self.error : error ,changing: null == changing ? _self.changing : changing // ignore: cast_nullable_to_non_nullable
+as Set<int>,notChanged: null == notChanged ? _self.notChanged : notChanged // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -572,10 +613,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<SavedPlace>? places,  Object? error,  bool notChanged)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<SavedPlace>? places,  Object? error,  Set<int> changing,  bool notChanged)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _SavedPlacesData() when $default != null:
-return $default(_that.places,_that.error,_that.notChanged);case _:
+return $default(_that.places,_that.error,_that.changing,_that.notChanged);case _:
   return orElse();
 
 }
@@ -593,10 +634,10 @@ return $default(_that.places,_that.error,_that.notChanged);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<SavedPlace>? places,  Object? error,  bool notChanged)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<SavedPlace>? places,  Object? error,  Set<int> changing,  bool notChanged)  $default,) {final _that = this;
 switch (_that) {
 case _SavedPlacesData():
-return $default(_that.places,_that.error,_that.notChanged);}
+return $default(_that.places,_that.error,_that.changing,_that.notChanged);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -610,10 +651,10 @@ return $default(_that.places,_that.error,_that.notChanged);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<SavedPlace>? places,  Object? error,  bool notChanged)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<SavedPlace>? places,  Object? error,  Set<int> changing,  bool notChanged)?  $default,) {final _that = this;
 switch (_that) {
 case _SavedPlacesData() when $default != null:
-return $default(_that.places,_that.error,_that.notChanged);case _:
+return $default(_that.places,_that.error,_that.changing,_that.notChanged);case _:
   return null;
 
 }
@@ -625,7 +666,7 @@ return $default(_that.places,_that.error,_that.notChanged);case _:
 
 
 class _SavedPlacesData extends SavedPlacesData {
-  const _SavedPlacesData({required  List<SavedPlace>? places, required this.error, required this.notChanged}): _places = places,super._();
+  const _SavedPlacesData({required  List<SavedPlace>? places, required this.error, required  Set<int> changing, required this.notChanged}): _places = places,_changing = changing,super._();
   
 
 /// In the order of the book; `null` until the first answer.
@@ -641,6 +682,17 @@ class _SavedPlacesData extends SavedPlacesData {
 
 /// Why the places could not be read.
 @override final  Object? error;
+/// The sentences whose mark is being changed, until [places] show it: another change of one would
+/// undo what the listener does not see yet.
+ final  Set<int> _changing;
+/// The sentences whose mark is being changed, until [places] show it: another change of one would
+/// undo what the listener does not see yet.
+@override Set<int> get changing {
+  if (_changing is EqualUnmodifiableSetView) return _changing;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableSetView(_changing);
+}
+
 /// Whether the last mark could be neither made nor taken away.
 @override final  bool notChanged;
 
@@ -654,18 +706,18 @@ _$SavedPlacesDataCopyWith<_SavedPlacesData> get copyWith => __$SavedPlacesDataCo
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SavedPlacesData&&const DeepCollectionEquality().equals(other.places, _places)&&const DeepCollectionEquality().equals(other.error, error)&&(identical(other.notChanged, notChanged) || other.notChanged == notChanged));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SavedPlacesData&&const DeepCollectionEquality().equals(other.places, _places)&&const DeepCollectionEquality().equals(other.error, error)&&const DeepCollectionEquality().equals(other.changing, _changing)&&(identical(other.notChanged, notChanged) || other.notChanged == notChanged));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_places),const DeepCollectionEquality().hash(error),notChanged);
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_places),const DeepCollectionEquality().hash(error),const DeepCollectionEquality().hash(_changing),notChanged);
 }
 
 @override
 String toString() {
-    return 'SavedPlacesData(places: $places, error: $error, notChanged: $notChanged)';
+    return 'SavedPlacesData(places: $places, error: $error, changing: $changing, notChanged: $notChanged)';
 }
 
 
@@ -676,7 +728,7 @@ abstract mixin class _$SavedPlacesDataCopyWith<$Res> implements $SavedPlacesData
   factory _$SavedPlacesDataCopyWith(_SavedPlacesData value, $Res Function(_SavedPlacesData) _then) = __$SavedPlacesDataCopyWithImpl;
 @override @useResult
 $Res call({
- List<SavedPlace>? places, Object? error, bool notChanged
+ List<SavedPlace>? places, Object? error, Set<int> changing, bool notChanged
 });
 
 
@@ -693,10 +745,11 @@ class __$SavedPlacesDataCopyWithImpl<$Res>
 
 /// Create a copy of SavedPlacesData
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? places = freezed,Object? error = freezed,Object? notChanged = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? places = freezed,Object? error = freezed,Object? changing = null,Object? notChanged = null,}) {
   return _then(_SavedPlacesData(
 places: freezed == places ? _self._places : places // ignore: cast_nullable_to_non_nullable
-as List<SavedPlace>?,error: freezed == error ? _self.error : error ,notChanged: null == notChanged ? _self.notChanged : notChanged // ignore: cast_nullable_to_non_nullable
+as List<SavedPlace>?,error: freezed == error ? _self.error : error ,changing: null == changing ? _self._changing : changing // ignore: cast_nullable_to_non_nullable
+as Set<int>,notChanged: null == notChanged ? _self.notChanged : notChanged // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }

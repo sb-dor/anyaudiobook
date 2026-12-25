@@ -26,6 +26,9 @@ class FakeSavedPlacesRepository implements ISavedPlacesRepository {
   /// Fails every change while set.
   Exception? failure;
 
+  /// Holds every change back until it is completed, while set.
+  Completer<void>? gate;
+
   /// Fails every look at the places while set.
   Exception? watchFailure;
 
@@ -56,8 +59,9 @@ class FakeSavedPlacesRepository implements ISavedPlacesRepository {
 
   @override
   Future<void> toggle(int bookId, int sentence) async {
-    if (failure case final Exception failure) throw failure;
     toggled.add('$bookId: $sentence');
+    await gate?.future;
+    if (failure case final Exception failure) throw failure;
     if (places.remove(sentence) == null) places[sentence] = savedPlace(sentence);
     for (final watcher in _watchers) {
       watcher.add(_sorted);
