@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:anyaudiobook/narration/data/speech_maker.dart';
@@ -17,19 +18,28 @@ int _asked = 0;
 /// Stands in for the engine. A few texts make it misbehave.
 Duration _engine(SpeechRequest request) {
   switch (request) {
-    case SpeakRequest(:final text, :final path):
+    case SpeakRequest(:final text):
       _tell('speak $text, ${++_asked} here');
       switch (text) {
         case 'slow':
-          sleep(const Duration(milliseconds: 50));
+          // An isolate in the middle of a piece takes no message: the sign is a folder.
+          while (!_sign(request.voices).existsSync()) {
+            sleep(const Duration(milliseconds: 1));
+          }
+        case 'silent':
+          throw const SpeechException(SpeechProblem.noSound);
         case 'stuck':
           while (true) {}
         case 'exit':
           Isolate.exit();
       }
-      File(path)
-        ..parent.createSync(recursive: true)
-        ..writeAsStringSync(text);
+      try {
+        request.write(Uint8List.fromList(text.codeUnits));
+      } on Object {
+        _tell('not written');
+        rethrow;
+      }
+      _tell('written');
       return const Duration(seconds: 1);
     case FreeRequest():
       _tell('free');
@@ -37,28 +47,87 @@ Duration _engine(SpeechRequest request) {
   }
 }
 
+/// Lets 'slow' go on, once it is there.
+Directory _sign(String voices) => Directory('$voices/go on');
+
 Duration _engineNotFreed(SpeechRequest request) =>
     request is FreeRequest ? throw const FormatException('not freed') : _engine(request);
+
+const Duration _speakLimit = Duration(minutes: 1);
+const Duration _closingLimit = Duration(seconds: 30);
+
+/// The time limits of what runs in it. They are over when the test says so, never by themselves: how
+/// busy the machine is makes no difference.
+class _Limits {
+  final List<_Limit> _running = <_Limit>[];
+  Completer<void> _added = Completer<void>();
+
+  Future<void> run(Future<void> Function() body) => runZoned(
+    body,
+    zoneSpecification: ZoneSpecification(
+      createTimer: (_, _, _, duration, onOver) {
+        final limit = _Limit(duration, onOver);
+        _running.add(limit);
+        _added.complete();
+        _added = Completer<void>();
+        return limit;
+      },
+    ),
+  );
+
+  /// The oldest limit of this [length] that still runs is over; waits for one if there is none.
+  Future<void> pass(Duration length) async {
+    while (true) {
+      _running.removeWhere((limit) => !limit.isActive);
+      for (final limit in _running) {
+        if (limit.length == length) return limit.pass();
+      }
+      await _added.future;
+    }
+  }
+}
+
+class _Limit implements Timer {
+  _Limit(this.length, this._onOver);
+
+  final Duration length;
+  final void Function() _onOver;
+
+  @override
+  bool isActive = true;
+
+  @override
+  int get tick => isActive ? 0 : 1;
+
+  @override
+  void cancel() => isActive = false;
+
+  void pass() {
+    isActive = false;
+    _onOver();
+  }
+}
 
 void main() {
   late Directory folder;
   late List<Object> errors;
   late List<String> log;
-
-  /// Told each new line of [log].
-  late void Function(String line) onLog;
+  late StreamController<void> logged;
+  late _Limits limits;
 
   setUp(() {
     folder = Directory.systemTemp.createTempSync('speech_maker_test');
     addTearDown(() => folder.deleteSync(recursive: true));
     errors = <Object>[];
     log = <String>[];
-    onLog = (_) {};
+    logged = StreamController<void>.broadcast(sync: true);
+    addTearDown(() => logged.close());
+    limits = _Limits();
     final port = ReceivePort();
     addTearDown(port.close);
     port.cast<String>().listen((line) {
       log.add(line);
-      onLog(line);
+      logged.add(null);
     });
     IsolateNameServer.registerPortWithName(port.sendPort, _logName);
     addTearDown(() => IsolateNameServer.removePortNameMapping(_logName));
@@ -67,16 +136,27 @@ void main() {
   SpeechMaker maker({
     Future<Directory> Function()? temporaryDirectory,
     Duration Function(SpeechRequest request) engine = _engine,
-    Duration speakTimeout = const Duration(seconds: 20),
-    Duration closingTimeout = const Duration(seconds: 20),
   }) => SpeechMaker(
-    '/voices',
+    folder.path,
     temporaryDirectory: temporaryDirectory ?? () async => folder,
     engine: engine,
-    speakTimeout: speakTimeout,
-    closingTimeout: closingTimeout,
+    speakTimeout: _speakLimit,
+    closingTimeout: _closingLimit,
     onError: (error, _) => errors.add(error),
   );
+
+  /// A test in which no time limit is over before it says so.
+  void speaking(String description, Future<void> Function() body) =>
+      test(description, () => limits.run(body));
+
+  /// Waits until the isolates have told [line].
+  Future<void> told(String line) async {
+    while (!log.contains(line)) {
+      await logged.stream.first;
+    }
+  }
+
+  void letSlowGoOn() => _sign(folder.path).createSync();
 
   Future<SpokenAudio> speak(SpeechMaker speech, String text) =>
       speech.speak(text, voice: 0, language: 'en');
@@ -86,7 +166,7 @@ void main() {
   Matcher throwsProblem(SpeechProblem problem) =>
       throwsA(isA<SpeechException>().having((error) => error.problem, 'problem', problem));
 
-  test('speaks into files of its own, and close frees the engine and deletes them', () async {
+  speaking('speaks into files of its own, and close frees the engine and deletes them', () async {
     final speech = maker();
     final first = await speak(speech, 'one');
     final second = await speak(speech, 'two');
@@ -95,73 +175,140 @@ void main() {
     expect(File(second.path).readAsStringSync(), 'two');
 
     await speech.close();
-    expect(log, ['speak one, 1 here', 'speak two, 2 here', 'free']);
+    expect(log, ['speak one, 1 here', 'written', 'speak two, 2 here', 'written', 'free']);
     expect(files(), isEmpty);
     expect(errors, isEmpty);
     await expectLater(speak(speech, 'late'), throwsStateError);
     await speech.close();
   });
 
-  test('closed while its isolate starts: the engine is not loaded after it was freed', () async {
-    final speech = maker();
-    final piece = expectLater(speak(speech, 'one'), throwsStateError);
-    await speech.close();
+  speaking(
+    'closed while its isolate starts: the engine is not loaded after it was freed',
+    () async {
+      final speech = maker();
+      final piece = expectLater(speak(speech, 'one'), throwsStateError);
+      await speech.close();
 
-    await piece;
-    expect(log, ['free']);
-    expect(Directory('${folder.path}/narration').listSync(), isEmpty);
-    expect(errors, isEmpty);
-  });
+      await piece;
+      expect(log, ['free']);
+      expect(Directory('${folder.path}/narration').listSync(), isEmpty);
+      expect(errors, isEmpty);
+    },
+  );
 
-  test('closed in the middle of a piece: it is finished first, then the engine freed', () async {
-    final speech = maker();
-    final begun = Completer<void>();
-    onLog = (_) => begun.isCompleted ? null : begun.complete();
-    final piece = speak(speech, 'slow');
-    await begun.future;
-    await speech.close();
+  speaking(
+    'closed in the middle of a piece: it is finished first, then the engine freed',
+    () async {
+      final speech = maker();
+      final piece = speak(speech, 'slow');
+      await told('speak slow, 1 here');
+      final closing = speech.close();
+      letSlowGoOn();
+      await closing;
 
-    expect((await piece).length, const Duration(seconds: 1));
-    expect(log, ['speak slow, 1 here', 'free']);
-    expect(files(), isEmpty);
-    expect(errors, isEmpty);
-  });
+      expect((await piece).length, const Duration(seconds: 1));
+      expect(log, ['speak slow, 1 here', 'written', 'free']);
+      expect(files(), isEmpty);
+      expect(errors, isEmpty);
+    },
+  );
 
-  test(
+  speaking(
     'a piece that never comes is a failure, and the next one has an isolate of its own',
     () async {
-      final speech = maker(
-        speakTimeout: const Duration(milliseconds: 300),
-        closingTimeout: const Duration(milliseconds: 50),
-      );
+      final speech = maker();
       await speak(speech, 'one');
-      await expectLater(speak(speech, 'stuck'), throwsProblem(SpeechProblem.noAnswer));
-      await speak(speech, 'three');
+      final stuck = expectLater(speak(speech, 'stuck'), throwsProblem(SpeechProblem.noAnswer));
+      await told('speak stuck, 2 here');
+      await limits.pass(_speakLimit);
+      await stuck;
+      final three = speak(speech, 'three');
+      await limits.pass(_closingLimit); // it is waited for no longer
+      await three;
+      await limits.pass(_speakLimit); // and now it is killed
 
-      expect(log, ['speak one, 1 here', 'speak stuck, 2 here', 'speak three, 1 here']);
+      expect(log.where((line) => line != 'written'), [
+        'speak one, 1 here',
+        'speak stuck, 2 here',
+        'speak three, 1 here',
+      ]);
       await speech.close();
       expect(files(), isEmpty);
     },
   );
 
-  test('close completes over an engine that is stuck, and does the rest', () async {
-    final speech = maker(
-      speakTimeout: const Duration(milliseconds: 500),
-      closingTimeout: const Duration(milliseconds: 50),
-    );
+  speaking(
+    'after a piece that took too long the next one waits until the engine is freed',
+    () async {
+      final speech = maker();
+      final slow = expectLater(speak(speech, 'slow'), throwsProblem(SpeechProblem.noAnswer));
+      await told('speak slow, 1 here');
+      await limits.pass(_speakLimit);
+      await slow;
+      final two = speak(speech, 'two');
+      // Asked for later, in an isolate that is yet to start: a 'two' that did not wait came before it.
+      final other = maker();
+      await speak(other, 'other');
+      letSlowGoOn();
+      await two;
+
+      expect(log.where((line) => !line.contains('written')), [
+        'speak slow, 1 here',
+        'speak other, 1 here',
+        'free',
+        'speak two, 1 here',
+      ]);
+      await other.close();
+      await speech.close();
+      expect(errors, isEmpty);
+    },
+  );
+
+  speaking('a piece that took too long leaves no file, before close and after it', () async {
+    final speech = maker();
     await speak(speech, 'one');
-    final begun = Completer<void>();
-    onLog = (_) => begun.isCompleted ? null : begun.complete();
-    final piece = expectLater(speak(speech, 'stuck'), throwsA(anything));
-    await begun.future;
+    final slow = expectLater(speak(speech, 'slow'), throwsProblem(SpeechProblem.noAnswer));
+    await told('speak slow, 2 here');
+    await limits.pass(_speakLimit);
+    await slow;
+    expect(files(), hasLength(1));
+
+    final closing = speech.close();
+    await limits.pass(_closingLimit);
+    await closing;
+    expect(files(), isEmpty);
+    letSlowGoOn();
+    await told('free'); // after it tried to write
+    expect(log, contains('not written'));
+    expect(files(), isEmpty);
+    expect(Directory('${folder.path}/narration').listSync(), isEmpty);
+  });
+
+  speaking('a piece without sound leaves no file', () async {
+    final speech = maker();
+    await expectLater(speak(speech, 'silent'), throwsProblem(SpeechProblem.noSound));
+
+    expect(files(), isEmpty);
     await speech.close();
+  });
+
+  speaking('close completes over an engine that is stuck, and does the rest', () async {
+    final speech = maker();
+    await speak(speech, 'one');
+    final piece = expectLater(speak(speech, 'stuck'), throwsProblem(SpeechProblem.noAnswer));
+    await told('speak stuck, 2 here');
+    final closing = speech.close();
+    await limits.pass(_closingLimit);
+    await closing;
 
     expect(errors, [isA<TimeoutException>()]);
     expect(files(), isEmpty);
+    await limits.pass(_speakLimit);
     await piece;
+    await limits.pass(_speakLimit); // the isolate is killed
   });
 
-  test('close tells of a step that failed, and does the rest', () async {
+  speaking('close tells of a step that failed, and does the rest', () async {
     final speech = maker(engine: _engineNotFreed);
     await speak(speech, 'one');
     await speech.close();
@@ -170,16 +317,16 @@ void main() {
     expect(files(), isEmpty);
   });
 
-  test('an isolate that is gone is replaced with the next piece', () async {
+  speaking('an isolate that is gone is replaced with the next piece', () async {
     final speech = maker();
     await expectLater(speak(speech, 'exit'), throwsStateError);
     await speak(speech, 'two');
 
-    expect(log, ['speak exit, 1 here', 'speak two, 1 here']);
+    expect(log, ['speak exit, 1 here', 'speak two, 1 here', 'written']);
     await speech.close();
   });
 
-  test('no room for a folder is a failure of that piece only', () async {
+  speaking('no room for a folder is a failure of that piece only', () async {
     var full = true;
     final speech = maker(
       temporaryDirectory: () async =>
@@ -200,9 +347,15 @@ void main() {
     expect(errors, isEmpty);
   });
 
-  test('a folder that the system has deleted already is no failure', () async {
+  speaking('a folder that the system has deleted already is no failure', () async {
     final speech = maker();
     await speak(speech, 'one');
+    for (final entry in folder.listSync()) {
+      entry.deleteSync(recursive: true);
+    }
+    final two = await speak(speech, 'two'); // makes it again
+    expect(File(two.path).existsSync(), isTrue);
+
     for (final entry in folder.listSync()) {
       entry.deleteSync(recursive: true);
     }
@@ -211,7 +364,7 @@ void main() {
     expect(errors, isEmpty);
   });
 
-  test(
+  speaking(
     'two at once leave each other alone, and so does one that comes while another closes',
     () async {
       final first = maker();
@@ -232,7 +385,7 @@ void main() {
     },
   );
 
-  test('what an earlier run of the app left is deleted, the files of others stay', () async {
+  speaking('what an earlier run of the app left is deleted, the files of others stay', () async {
     final left = File('${folder.path}/narration/old/0.wav')..createSync(recursive: true);
     final others = File('${folder.path}/other.wav')..createSync();
 

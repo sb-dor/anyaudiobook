@@ -54,6 +54,7 @@ class FakeAudioOutput implements IAudioOutput {
   final StreamController<int> _started = StreamController<int>.broadcast(sync: true);
   final StreamController<void> _ranDry = StreamController<void>.broadcast(sync: true);
   final StreamController<bool> _playing = StreamController<bool>.broadcast(sync: true);
+  final StreamController<int> _stuckAt = StreamController<int>.broadcast(sync: true);
 
   /// The sentences given and not yet ended, the sounding one first.
   final List<int> queue = <int>[];
@@ -65,11 +66,16 @@ class FakeAudioOutput implements IAudioOutput {
   int clears = 0;
   int pauses = 0;
 
-  /// What [add] fails with.
+  /// What [add] fails with. A [SpeechException] is a refused file: with nothing else to sound, the
+  /// output has run dry too.
   Exception? addError;
 
   /// The sentences whose files the player does not take when their turn comes: they never start.
   final Set<int> refused = <int>{};
+
+  /// So long the player needs before a sentence sounds in the silence.
+  Duration timeToStart = Duration.zero;
+  Timer? _starting;
   int? _last;
 
   @override
@@ -81,13 +87,21 @@ class FakeAudioOutput implements IAudioOutput {
   @override
   Stream<bool> get playing => _playing.stream;
 
-  bool get isListenedTo => _started.hasListener || _ranDry.hasListener || _playing.hasListener;
+  @override
+  Stream<int> get stuckAt => _stuckAt.stream;
+
+  bool get isListenedTo =>
+      _started.hasListener || _ranDry.hasListener || _playing.hasListener || _stuckAt.hasListener;
 
   @override
   Future<void> add(int sentence, SpokenAudio audio) async {
-    if (addError case final error?) throw error;
+    await null; // never from within the call
+    if (addError case final error?) {
+      if (error is SpeechException && queue.isEmpty) _ranDry.add(null);
+      throw error;
+    }
     queue.add(sentence);
-    scheduleMicrotask(_sound);
+    _start();
   }
 
   @override
@@ -95,25 +109,45 @@ class FakeAudioOutput implements IAudioOutput {
     clears++;
     queue.clear();
     _last = null;
+    _endStart();
   }
 
   @override
-  Future<void> dropAfterCurrent() async => queue.removeWhere((sentence) => sentence != _last);
+  Future<void> dropAfterCurrent() async {
+    await null; // after what was added before
+    final current = queue.firstOrNull;
+    queue.removeWhere((sentence) => sentence != current);
+  }
 
   @override
   Future<void> play() async {
     isPlaying = true;
-    scheduleMicrotask(_sound);
+    _start();
   }
 
   @override
   Future<void> pause() async {
     pauses++;
     isPlaying = false;
+    _endStart();
   }
 
   @override
   Future<void> setSpeed(double speed) async => this.speed = speed;
+
+  void _start() {
+    if (!isPlaying || queue.firstOrNull == _last) return; // it sounds already, or there is nothing
+    if (timeToStart == Duration.zero) return scheduleMicrotask(_sound);
+    _starting ??= Timer(timeToStart, () {
+      _starting = null;
+      _sound();
+    });
+  }
+
+  void _endStart() {
+    _starting?.cancel();
+    _starting = null;
+  }
 
   void _sound() {
     if (!isPlaying || queue.isEmpty) return;
@@ -135,6 +169,14 @@ class FakeAudioOutput implements IAudioOutput {
     }
   }
 
+  /// The player did not move at the last files, from [sentence] on.
+  void getStuck(int sentence) {
+    isPlaying = false;
+    queue.clear();
+    _last = null;
+    _stuckAt.add(sentence);
+  }
+
   /// [sentence] had begun by the time the rest of the queue was dropped.
   void dropsTooLate(int sentence) {
     queue
@@ -147,7 +189,7 @@ class FakeAudioOutput implements IAudioOutput {
   void interrupt({required bool playing}) {
     isPlaying = playing;
     _playing.add(playing);
-    _sound();
+    playing ? _start() : _endStart();
   }
 }
 

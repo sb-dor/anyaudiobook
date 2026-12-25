@@ -78,7 +78,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Play'));
     await tester.pump();
     await tester.pump();
-    expect(narrator.state.status, NarrationStatus.preparing);
+    expect(narrator.state.status, NarrationStatus.playing);
     narrator.sound();
     await settle(tester);
 

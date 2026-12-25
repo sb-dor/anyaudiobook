@@ -122,13 +122,35 @@ final class SpeechMaker implements ISpeechMaker {
       path: path,
     );
     try {
+      _makeFile(path);
       return SpokenAudio(
         path: path,
         length: await worker.request(request, timeout: _speakTimeout),
       );
-    } on TimeoutException catch (_, stackTrace) {
+    } on Object catch (error, stackTrace) {
+      _takeFileAway(path);
+      if (error is! TimeoutException) rethrow;
       _ending = (_ending, _step(() => _end(worker))).wait; // the next piece starts another
       Error.throwWithStackTrace(const SpeechException(SpeechProblem.noAnswer), stackTrace);
+    }
+  }
+
+  /// Makes the file at [path], empty: the isolate writes only into a file that is there.
+  void _makeFile(String path) {
+    try {
+      File(path).createSync(recursive: true); // the system may have emptied the temporary folder
+    } on FileSystemException catch (error, stackTrace) {
+      Error.throwWithStackTrace(_storageProblem(error), stackTrace);
+    }
+  }
+
+  void _takeFileAway(String path) {
+    try {
+      File(path).deleteSync();
+    } on PathNotFoundException {
+      // It was not made, or the folder is gone.
+    } on FileSystemException catch (error, stackTrace) {
+      _onError(_storageProblem(error), stackTrace);
     }
   }
 
@@ -142,13 +164,20 @@ final class SpeechMaker implements ISpeechMaker {
       final worker = await running;
       if (!worker.isClosed) return worker;
     }
-    final starting = _worker = IsolateWorker.spawn(_engine, debugName: 'speech');
+    final starting = _worker = _startWorker();
     try {
       return await starting;
     } on Object {
       _worker = null;
       rethrow;
     }
+  }
+
+  /// Waits, but not for long, until the one before has given back its memory: with two engines at
+  /// once a phone may end the app.
+  Future<_Worker> _startWorker() async {
+    await _ending;
+    return IsolateWorker.spawn(_engine, debugName: 'speech');
   }
 
   /// The folder of this speech maker, made for the first piece, and again if that failed.
@@ -179,8 +208,8 @@ final class SpeechMaker implements ISpeechMaker {
 
   Future<void> _close() async {
     _closed = true;
+    await _ending; // a new worker waits for it too
     if (_worker case final running?) await _step(() async => _end(await running));
-    await _ending;
     await _step(() => _cleaning);
     if (_folder case final folder?) await _step(() async => _delete(await folder));
   }
@@ -250,6 +279,18 @@ final class SpeakRequest extends SpeechRequest {
   final String language;
   final String voices;
   final String path;
+
+  /// Writes the sound file, unless it was taken away: then nobody waits for it any more, and nobody
+  /// would delete it. An isolate that is speaking hears of that in no other way.
+  void write(Uint8List bytes) {
+    final file = File(path);
+    if (!file.existsSync()) throw const SpeechException(SpeechProblem.storage);
+    try {
+      file.writeAsBytesSync(bytes);
+    } on FileSystemException catch (error, stackTrace) {
+      Error.throwWithStackTrace(_storageProblem(error), stackTrace);
+    }
+  }
 }
 
 /// Gives back the engine's memory.
@@ -316,13 +357,7 @@ Duration _speak(sherpa.OfflineTts engine, SpeakRequest request) {
   if (audio.samples.isEmpty || audio.sampleRate <= 0) {
     throw const SpeechException(SpeechProblem.noSound);
   }
-  try {
-    File(request.path)
-      ..parent.createSync(recursive: true) // the system may have emptied the temporary folder
-      ..writeAsBytesSync(_wavBytes(audio.samples, audio.sampleRate));
-  } on FileSystemException catch (error, stackTrace) {
-    Error.throwWithStackTrace(_storageProblem(error), stackTrace);
-  }
+  request.write(_wavBytes(audio.samples, audio.sampleRate));
   return Duration(
     microseconds: audio.samples.length * Duration.microsecondsPerSecond ~/ audio.sampleRate,
   );
