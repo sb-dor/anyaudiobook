@@ -10,7 +10,7 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
   GeneratedLocalizationRu([String locale = 'ru']) : super(locale);
 
   @override
-  String get appTitle => 'anyaudiobook';
+  String get appTitle => 'Anyaudiobook';
 
   @override
   String get libraryTitle => 'Библиотека';

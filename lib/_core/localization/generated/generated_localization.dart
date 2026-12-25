@@ -92,7 +92,7 @@ abstract class GeneratedLocalization {
   /// No description provided for @appTitle.
   ///
   /// In en, this message translates to:
-  /// **'anyaudiobook'**
+  /// **'Anyaudiobook'**
   String get appTitle;
 
   /// No description provided for @libraryTitle.
