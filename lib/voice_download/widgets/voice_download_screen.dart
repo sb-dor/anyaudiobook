@@ -175,7 +175,8 @@ class _TextButton extends StatelessWidget {
         textStyle: Theme.of(context).textTheme.labelLarge
             ?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
       ),
-      child: Text(label),
+      // One word, which shrinks where it would break.
+      child: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
     ),
   );
 }

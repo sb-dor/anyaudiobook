@@ -124,7 +124,12 @@ class _Content extends StatelessWidget {
     spacing: gap,
     children: <Widget>[
       if (icon case final IconData icon) Icon(icon, size: iconSize),
-      Flexible(child: Text(label, textAlign: TextAlign.center)),
+      Flexible(
+        // One word would break where it has no room: it shrinks.
+        child: label.contains(' ')
+            ? Text(label, textAlign: TextAlign.center)
+            : FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
+      ),
     ],
   );
 }

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:anyaudiobook/_core/layout/fold_side.dart';
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/_core/widget/language_names.dart';
@@ -307,9 +309,14 @@ class _Editable extends StatelessWidget {
   );
 }
 
-/// A window narrower than this, for text of the usual size, has no room for the longest value beside
-/// the name of its field.
-const double _besideMinWidth = 230;
+/// A window narrower than this, and by [_besideMinTextWidth] more for text of the usual size, has no
+/// room for the longest value beside the name of its field.
+const double _besideMinWidth = 86;
+const double _besideMinTextWidth = 172;
+
+/// The margins and the arrow beside a value, and its longest word in units of the font size.
+const double _aroundValue = 70;
+const double _longestValueWord = 8;
 
 /// One field: its name at the left, its value at the right, or under the name where large text
 /// leaves no room beside it.
@@ -324,9 +331,11 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     // By the window and not by a LayoutBuilder, as in PageHeading.
-    final beside =
-        MediaQuery.sizeOf(context).width >=
-        _besideMinWidth * MediaQuery.textScalerOf(context).scale(1);
+    final width = MediaQuery.sizeOf(context).width;
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final beside = width >= _besideMinWidth + _besideMinTextWidth * textScale;
+    // Where even all of the width is too little for the longest word, the value grows less.
+    final fontSize = math.min<double>(16, (width - _aroundValue) / _longestValueWord / textScale);
     final name = Text(label, style: TextStyle(fontSize: 15, color: colors.muted));
     final content = Row(
       mainAxisAlignment: beside ? MainAxisAlignment.end : MainAxisAlignment.spaceBetween,
@@ -336,7 +345,7 @@ class _Row extends StatelessWidget {
           child: Text(
             value,
             textAlign: beside ? TextAlign.end : TextAlign.start,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w600),
           ),
         ),
         const ExcludeSemantics(child: Icon(Icons.chevron_right, size: 18)),
@@ -408,6 +417,7 @@ class _TextDialogState extends State<_TextDialog> {
   Widget build(BuildContext context) {
     final localization = Localization.of(context);
     return AlertDialog(
+      insetPadding: dialogInsetsOf(context),
       // One word, which large text would break beside a fold in a small window.
       title: FittedBox(
         fit: BoxFit.scaleDown,

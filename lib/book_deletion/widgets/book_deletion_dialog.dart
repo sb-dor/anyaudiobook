@@ -1,3 +1,4 @@
+import 'package:anyaudiobook/_core/layout/fold_side.dart';
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/book_deletion/bloc/book_deletion_bloc.dart';
 import 'package:anyaudiobook/book_deletion/data/book_deletion_repository.dart';
@@ -29,6 +30,7 @@ class BookDeletionDialog extends StatelessWidget {
       return PopScope(
         canPop: !busy,
         child: AlertDialog(
+          insetPadding: dialogInsetsOf(context),
           // A title may be 200 characters: what goes with the book, and why it could not be
           // deleted, stay in sight under it.
           title: Text(

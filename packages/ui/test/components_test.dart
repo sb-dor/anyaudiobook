@@ -66,6 +66,24 @@ void main() {
       });
     }
 
+    testWidgets('shrinks one long word instead of breaking it', (tester) async {
+      await _pump(
+        tester,
+        SizedBox(
+          width: 150,
+          child: UiButton.primary(label: 'Продолжить', icon: Icons.add, onPressed: () {}),
+        ),
+        textScale: 1.5,
+      );
+
+      final word = tester.renderObject<RenderParagraph>(find.text('Продолжить'));
+      expect(
+        word.getBoxesForSelection(const TextSelection(baseOffset: 0, extentOffset: 10)),
+        hasLength(1),
+      );
+      expect(tester.getSize(find.byType(FilledButton)).height, 56);
+    });
+
     testWidgets('keeps its height on macOS, where Material shrinks controls', (tester) async {
       final theme = AppThemeData.light().copyWith(
         platform: TargetPlatform.macOS,

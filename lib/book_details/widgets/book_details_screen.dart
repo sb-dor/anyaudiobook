@@ -84,6 +84,7 @@ class _BookState extends State<_Book> {
       context: context,
       anchorPoint: foldAnchorOf(context),
       builder: (context) => AlertDialog(
+        insetPadding: dialogInsetsOf(context),
         title: Text(localization.discardTitle),
         scrollable: true,
         actions: <Widget>[

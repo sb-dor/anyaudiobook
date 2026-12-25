@@ -105,12 +105,16 @@ class _VoiceRow extends StatelessWidget {
                                 mainAxisSize: MainAxisSize.min,
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: <Widget>[
-                                  Text(
-                                    voice.name(localization),
-                                    style: const TextStyle(
-                                      fontSize: 17,
-                                      height: 1.4,
-                                      fontWeight: FontWeight.w600,
+                                  // One word, which shrinks as the notes under it.
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      voice.name(localization),
+                                      style: const TextStyle(
+                                        fontSize: 17,
+                                        height: 1.4,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                   ),
                                   Wrap(
