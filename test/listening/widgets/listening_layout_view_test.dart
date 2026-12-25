@@ -128,6 +128,31 @@ void main() {
     expect(tester.getRect(playerPaneSwitch).left, closeTo(475.5 + 24, 1));
   });
 
+  for (final (what, size) in const [('closed', Size(466, 678)), ('open', Size(951, 669))]) {
+    // The camera, the clock and the Wi-Fi sign end 157 below the top of the edge of the closed Duo.
+    testWidgets('every button is clear of the clock of the $what Duo', (tester) async {
+      tester.view.padding = const FakeViewPadding(right: 84, bottom: 21);
+      await player.open(tester, size);
+      final buttons = [
+        for (final name in const [
+          'Previous paragraph',
+          'Previous sentence',
+          'Next sentence',
+          'Next paragraph',
+          'Note',
+          'Save place',
+        ])
+          tester.getRect(find.bySemanticsLabel(name)),
+        tester.getRect(playerPlay),
+      ];
+      for (final button in buttons) {
+        expect(button.top, greaterThanOrEqualTo(157));
+        expect(button.bottom, lessThanOrEqualTo(size.height - 21));
+        expect(button.left, greaterThanOrEqualTo(size.width - 92));
+      }
+    });
+  }
+
   group('with a fold', () {
     for (final (what, size, fold) in foldedWindows) {
       testWidgets('$what, the parts keep to their sides', (tester) async {

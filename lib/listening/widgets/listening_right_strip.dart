@@ -7,6 +7,11 @@ import 'package:anyaudiobook/listening/widgets/sentence_controls.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/ui.dart' show AppColorsContext;
 
+/// Where the buttons start in an inset they share with the system. The folding iPhone's camera, clock
+/// and Wi-Fi sign end 157 below the top when it is closed and 105 when it is open, and no inset tells
+/// of them.
+const double _belowClock = 164;
+
 /// The buttons one above another at the right edge, with the tools beside them in a low window. In a
 /// higher one only what marks the text stands under them; the other tools are elsewhere.
 class ListeningRightStrip extends StatelessWidget {
@@ -38,7 +43,12 @@ class ListeningRightStrip extends StatelessWidget {
             math.max(16, side),
             math.max(8, inset.bottom),
           )
-        : EdgeInsets.fromLTRB(8, math.max(76, inset.top), 8 + side, math.max(16, inset.bottom));
+        : EdgeInsets.fromLTRB(
+            8,
+            math.max(shared ? _belowClock : 76, inset.top),
+            8 + side,
+            math.max(16, inset.bottom),
+          );
     return ListeningSurface(
       border: Border(left: BorderSide(color: context.colors.line)),
       child: SizedBox(

@@ -261,8 +261,9 @@ or physically separates the screen; a flat, seamless one is ignored:
 | otherwise | text only; chapters and notes open as sheets | phones, tablet upright |
 
 Separately: controls stand in a strip at the right edge when height < 700 and width ≥ 440 (Duo
-closed and open, phone sideways), otherwise at the bottom. In the half of a small folded window that is
-too narrow for the strip and the pane side by side, the buttons stand under the pane. No text or button
+closed and open, phone sideways), otherwise at the bottom. On the Duo the strip shares that edge with
+the camera, the clock and the Wi-Fi sign, and the buttons start below them, 164 from the top. In the
+half of a small folded window that is too narrow for the strip and the pane side by side, the buttons stand under the pane. No text or button
 crosses a fold that counts. Tabs: right edge when controls would be there; a left rail
 when width ≥ 600; otherwise a bottom bar. With a fold that runs across and counts,
 the tabs are a bottom bar at every size, since a rail or a side strip would cross it.
