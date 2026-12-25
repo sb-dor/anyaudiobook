@@ -2,6 +2,7 @@ import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/listening/models/listening_book.dart';
 import 'package:anyaudiobook/listening/widgets/book_text_row.dart';
 import 'package:anyaudiobook/listening/widgets/book_text_view.dart';
+import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/ui.dart' show AppColors, AppThemeData;
@@ -272,6 +273,234 @@ void main() {
       await tester.pumpAndSettle();
       expectInUpperThird(tester, 'Sentence $first is');
       expect(back, findsOneWidget);
+    });
+  });
+
+  /// The first sentence whose first line is in sight, under the edge that fades, and where it stands.
+  (int, double) atTop(WidgetTester tester) {
+    final view = tester.getRect(find.byType(BookTextView));
+    for (var s = 0; s < 180; s++) {
+      final top = bookTextRect(tester, 'Sentence $s is')?.top;
+      if (top != null && top >= view.top + 18) return (s, top - view.top);
+    }
+    fail('Nothing is in sight');
+  }
+
+  const platforms = TargetPlatformVariant(<TargetPlatform>{
+    TargetPlatform.android,
+    TargetPlatform.iOS,
+  });
+
+  /// Frames for [time]; the first one only starts what moves.
+  Future<void> run(WidgetTester tester, int time) async {
+    await tester.pump();
+    for (var passed = 0; passed < time; passed += 20) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+  }
+
+  // How the text is moving under the listener's finger, or after it.
+  Future<void> fling(WidgetTester tester, {double by = -300, double speed = 2500}) async {
+    await tester.fling(find.byType(BookTextView), Offset(0, by), speed);
+    await run(tester, 200);
+  }
+
+  Future<void> hold(WidgetTester tester) async {
+    final finger = await tester.startGesture(tester.getCenter(find.byType(BookTextView)));
+    addTearDown(finger.removePointer);
+    for (var i = 0; i < 12; i++) {
+      await finger.moveBy(const Offset(0, -20));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+  }
+
+  group('while the text is moving under the listener', () {
+    for (final (how, move) in [('a fling', fling), ('a held finger', hold)]) {
+      for (final (what, change) in <(String, void Function(WidgetTester))>[
+        ('a rotation', (tester) => setWindow(tester, const Size(844, 324))),
+        ('a lower window', (tester) => setWindow(tester, const Size(390, 540))),
+        ('a new reading size', (tester) => size.value = 28),
+      ]) {
+        for (final reads in [false, true]) {
+          testWidgets('$what keeps the place after $how${reads ? ' as the voice goes on' : ''}', (
+            tester,
+          ) async {
+            sentence.value = 100;
+            await pump(tester, _long());
+            await move(tester);
+            final (seen, below) = atTop(tester);
+            expect(seen, greaterThan(100));
+            change(tester);
+            if (reads) sentence.value = 101;
+            await tester.pump();
+            await tester.pump();
+            await tester.pumpAndSettle();
+            final view = tester.getRect(find.byType(BookTextView));
+            final now = bookTextRect(tester, 'Sentence $seen is');
+            expect(now, isNotNull, reason: 'Sentence $seen is not built');
+            // In place, but for a line or two of a sentence that breaks elsewhere.
+            expect(now!.top - view.top, moreOrLessEquals(below, epsilon: 45));
+            expect(back, findsOneWidget);
+          }, variant: platforms);
+        }
+      }
+    }
+
+    testWidgets('not the place of an earlier scroll', (tester) async {
+      await pump(tester, _long());
+      await tester.drag(find.byType(BookTextView), const Offset(0, -900));
+      await tester.pumpAndSettle();
+      final (before, _) = atTop(tester);
+      await fling(tester);
+      final (seen, _) = atTop(tester);
+      expect(seen, greaterThan(before + 3));
+      size.value = 24;
+      await tester.pumpAndSettle();
+      expect(atTop(tester).$1, seen);
+    }, variant: platforms);
+
+    for (final reads in [false, true]) {
+      for (final towards in [true, false]) {
+        testWidgets('"Back to the voice" leads there at every moment of a fling '
+            '${towards ? 'towards the voice' : 'away from it'}'
+            '${reads ? ' as the voice goes on' : ''}', (tester) async {
+          sentence.value = 60;
+          await pump(tester, _long());
+          for (var wait = 0; wait <= 1600; wait += 40) {
+            if (towards) {
+              await tester.drag(find.byType(BookTextView), const Offset(0, -700));
+              await tester.pumpAndSettle();
+            }
+            await tester.fling(find.byType(BookTextView), Offset(0, towards ? 200 : -200), 6000);
+            await run(tester, wait);
+            await tester.tap(back);
+            if (reads) sentence.value++;
+            await tester.pumpAndSettle();
+            expectInUpperThird(tester, _text(sentence.value));
+            expect(back, findsNothing, reason: 'after $wait ms');
+          }
+        }, variant: platforms);
+      }
+    }
+
+    testWidgets('a sentence that comes on the way back is the one it ends at', (tester) async {
+      await pump(tester, _long());
+      for (var wait = 0; wait <= 320; wait += 20) {
+        sentence.value = 60;
+        await tester.pumpAndSettle();
+        await tester.drag(find.byType(BookTextView), const Offset(0, -500));
+        await tester.pumpAndSettle();
+        await tester.tap(back);
+        await run(tester, wait);
+        sentence.value = 62;
+        await tester.pumpAndSettle();
+        expectInUpperThird(tester, _text(62));
+      }
+    }, variant: platforms);
+
+    testWidgets('a finger that takes the text in the frame of a new sentence keeps it', (
+      tester,
+    ) async {
+      await pump(tester, _long());
+      final finger = await tester.startGesture(tester.getCenter(find.byType(BookTextView)));
+      sentence.value = 150;
+      await finger.moveBy(const Offset(0, -40));
+      await finger.moveBy(const Offset(0, -40));
+      await tester.pump();
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(atTop(tester).$1, lessThan(20));
+      expect(back, findsOneWidget);
+    }, variant: platforms);
+  });
+
+  testWidgets('a finger that takes the text in the middle of a far jump keeps it', (tester) async {
+    await pump(tester, _long());
+    sentence.value = 150;
+    // Laid out around the sentence now, and to be put in place exactly in the next frame.
+    await tester.pump();
+    final finger = await tester.startGesture(tester.getCenter(find.byType(BookTextView)));
+    await finger.moveBy(const Offset(0, -40));
+    await finger.moveBy(const Offset(0, -40));
+    await tester.pump();
+    await tester.pump();
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(back, findsOneWidget);
+    expect(bookTextRect(tester, 'Sentence 150 is')!.top, lessThan(600 * .2 - 20));
+  }, variant: platforms);
+
+  testWidgets('a sentence higher than the view keeps what is read of it', (tester) async {
+    final words = [for (var i = 0; i < 400; i++) 'word$i'];
+    await pump(
+      tester,
+      bookOf([
+        ['One.', words.join(' ')],
+        ['Three.'],
+      ]),
+    );
+    await tester.drag(find.byType(BookTextView), const Offset(0, -1500));
+    await tester.pumpAndSettle();
+    String seen() {
+      final view = tester.getRect(find.byType(BookTextView));
+      return words.firstWhere(
+        (word) => (bookTextRect(tester, '$word ')?.top ?? -1) >= view.top + 18,
+      );
+    }
+
+    int at() => int.parse(seen().substring(4));
+    final before = at();
+    expect(before, greaterThan(50));
+    setWindow(tester, const Size(844, 324));
+    await tester.pumpAndSettle();
+    expect(at(), closeTo(before, 25));
+  });
+
+  group('a screen reader', () {
+    Future<void> goTo(WidgetTester tester, int sentence) async {
+      tester.semantics.performAction(
+        find.semantics.byLabel(RegExp('^Sentence $sentence is')),
+        SemanticsAction.showOnScreen,
+        checkForAction: false,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('that brings a sentence into view ends the following', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pump(tester, _long());
+      final view = tester.getRect(find.byType(BookTextView));
+      // Built already, but under the edge.
+      const next = 14;
+      expect(bookTextRect(tester, 'Sentence $next is'), isNull);
+      await goTo(tester, next);
+      expect(back, findsOneWidget);
+      final there = bookTextRect(tester, 'Sentence $next is')!;
+      expect(there.bottom, lessThanOrEqualTo(view.bottom));
+      final (shown, _) = atTop(tester);
+      await read(tester, 1);
+      expect(bookTextRect(tester, 'Sentence $next is'), there);
+      size.value = 24;
+      await tester.pumpAndSettle();
+      expect(atTop(tester).$1, shown);
+      semantics.dispose();
+    });
+
+    testWidgets('that goes to one in sight changes nothing', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pump(tester, _long());
+      await goTo(tester, 4);
+      expect(back, findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('that scrolls to an offset, as VoiceOver does, ends the following', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pump(tester, _long());
+      tester.state<ScrollableState>(find.byType(Scrollable)).position.jumpTo(400);
+      await tester.pumpAndSettle();
+      expect(back, findsOneWidget);
+      semantics.dispose();
     });
   });
 

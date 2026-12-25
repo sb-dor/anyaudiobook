@@ -334,6 +334,73 @@ void main() {
     }
   });
 
+  group('while the text is moving under the listener, the place is kept', () {
+    Future<void> fling(WidgetTester tester) async {
+      await tester.fling(find.byType(BookTextView), const Offset(0, -300), 2500);
+      await tester.pump();
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+    }
+
+    Future<void> hold(WidgetTester tester) async {
+      final finger = await tester.startGesture(tester.getCenter(find.byType(BookTextView)));
+      addTearDown(finger.removePointer);
+      for (var i = 0; i < 12; i++) {
+        await finger.moveBy(const Offset(0, -20));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    }
+
+    (int, double) atTop(WidgetTester tester) {
+      final edge = tester.getRect(find.byType(BookTextView)).top + 18;
+      for (var s = 0; s < 240; s++) {
+        final top = bookTextRect(tester, 'Sentence $s.')?.top;
+        if (top != null && top >= edge) return (s, top);
+      }
+      fail('Nothing is in sight');
+    }
+
+    const platforms = TargetPlatformVariant(<TargetPlatform>{
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    });
+
+    for (final (how, move) in [('a fling', fling), ('a held finger', hold)]) {
+      testWidgets('when the failure message appears during $how', (tester) async {
+        listening.books[1] = listeningBook(1, chapters: 60, place: 100);
+        await open(tester);
+        await read(tester, 100);
+        await move(tester);
+        final (seen, top) = atTop(tester);
+        expect(seen, greaterThan(100));
+        narrator.show(100, NarrationStatus.failed);
+        await settle(tester);
+        expect(find.textContaining('could not be read aloud'), findsOneWidget);
+        expect(atTop(tester).$1, seen);
+        expect(atTop(tester).$2, moreOrLessEquals(top, epsilon: 40));
+      }, variant: platforms);
+
+      testWidgets('when the download gives way to the buttons during $how', (tester) async {
+        voices.directory = null;
+        listening.books[1] = listeningBook(1, chapters: 60, place: 100);
+        await open(tester);
+        await tester.tap(find.text('Download voices, 145 MB'));
+        await settle(tester);
+        await tester.binding.handlePopRoute();
+        await settle(tester);
+        await move(tester);
+        final (seen, top) = atTop(tester);
+        expect(seen, greaterThan(100));
+        voices.finish();
+        await settleDownload(tester);
+        expect(find.bySemanticsLabel('Play'), findsOneWidget);
+        expect(atTop(tester).$1, seen);
+        expect(atTop(tester).$2, moreOrLessEquals(top, epsilon: 40));
+      }, variant: platforms);
+    }
+  });
+
   testWidgets('another shape of the window keeps the place looked at and an open sheet', (
     tester,
   ) async {

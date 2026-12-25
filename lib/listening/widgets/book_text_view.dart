@@ -56,7 +56,7 @@ class BookTextView extends StatefulWidget {
 }
 
 class _BookTextViewState extends State<BookTextView> {
-  final ScrollController _scroll = ScrollController(keepScrollOffset: false);
+  late final _BookScrollController _scroll = _BookScrollController(onMoved: _leave);
   late final ValueNotifier<BookTextMarks> _marked = ValueNotifier<BookTextMarks>((
     spoken: widget.sentence,
     noted: widget.noted,
@@ -75,11 +75,16 @@ class _BookTextViewState extends State<BookTextView> {
   /// before it, as they grow upwards from here.
   late int _anchor;
 
-  /// What stood at the top when the listener stopped scrolling, and how far below the top.
-  (int, double) _looked = (0, 0);
+  /// Where the listener is while the view does not go with the voice: this part of the sentence
+  /// stands so far below the top. It is as new as the last frame, also while the text is moving.
+  ({int sentence, double part, double below}) _looked = (sentence: 0, part: 0, below: 0);
 
   BoxConstraints? _laidOut;
   bool _arranging = false;
+  bool _looking = false;
+
+  /// Counts what moves the text: a move in two steps is given up when another one comes between.
+  int _moves = 0;
 
   @override
   void initState() {
@@ -104,7 +109,9 @@ class _BookTextViewState extends State<BookTextView> {
     if (widget.textSize != oldWidget.textSize || widget.padding != oldWidget.padding) _arrange();
     _marked.value = (spoken: widget.sentence, noted: widget.noted);
     if (widget.sentence != oldWidget.sentence && _follows.value) {
-      _afterLayout(() => _show(widget.sentence));
+      _afterLayout(() {
+        if (_follows.value) _show(widget.sentence);
+      });
     }
   }
 
@@ -167,8 +174,9 @@ class _BookTextViewState extends State<BookTextView> {
       if (_follows.value) {
         _show(widget.sentence, atOnce: true);
       } else {
-        final (sentence, below) = _looked;
-        _place(sentence, below, atOnce: true);
+        final (:sentence, :part, :below) = _looked;
+        final third = _scroll.position.viewportDimension / 3;
+        _place(sentence, math.min(below, third), part: part, atOnce: true);
       }
     });
   }
@@ -177,46 +185,52 @@ class _BookTextViewState extends State<BookTextView> {
   ({double top, double bottom})? _find(int sentence) =>
       _built[_rowOf(sentence)]?.placeOf(sentence, within: context.findRenderObject());
 
-  /// Brings [sentence] into the upper third, if it is not there in full already.
+  /// Brings [sentence] into the upper third, if it does not stand there in full already.
   void _show(int sentence, {bool atOnce = false}) {
     final height = _scroll.position.viewportDimension;
     final place = _find(sentence);
     final low = height - _bottomFade;
-    if (!atOnce && place != null) {
+    // What is on its way does not stand there.
+    if (!atOnce && place != null && !_scroll.position.isScrollingNotifier.value) {
       if (place.top >= _topFade && place.top <= height / 3 && place.bottom <= low) return;
     }
     final long = place != null && place.bottom - place.top > low - height * .2;
     _place(sentence, long ? _topFade : math.max(_topFade, height * .2), atOnce: atOnce);
   }
 
-  /// Scrolls until [sentence] stands [below] the top of the view.
-  void _place(int sentence, double below, {bool atOnce = false}) {
+  /// Scrolls until [sentence], or what comes after this [part] of it, stands [below] the top of the
+  /// view. This ends any other scrolling.
+  void _place(int sentence, double below, {double part = 0, bool atOnce = false}) {
+    final move = ++_moves;
     final place = _find(sentence);
     final position = _scroll.position;
     if (place == null) {
       // Too far to scroll there: the text is laid out anew around it.
       final row = _rowOf(sentence);
       if (row == _anchor) {
-        position.jumpTo(math.max(-below, position.minScrollExtent));
+        _scroll.move(() => position.jumpTo(math.max(-below, position.minScrollExtent)));
       } else {
         // The offsets change their meaning with the anchor, in the same frame.
-        position
-          ..jumpTo(position.pixels)
-          ..correctPixels(-below);
+        _scroll.move(() => position.jumpTo(position.pixels));
+        position.correctPixels(-below);
         setState(() => _anchor = row);
       }
       _afterLayout(() {
         // Not a second time: a row that is not there now will not be.
-        if (_find(sentence) != null) _place(sentence, below, atOnce: true);
+        if (move != _moves || _find(sentence) == null) return;
+        _place(sentence, below, part: part, atOnce: true);
       });
       return;
     }
-    final target = math.max(position.pixels + place.top - below, position.minScrollExtent);
-    if (atOnce || MediaQuery.disableAnimationsOf(context)) {
-      position.jumpTo(target);
-    } else {
-      unawaited(position.animateTo(target, duration: _followTime, curve: Curves.easeOutCubic));
-    }
+    final top = place.top + (place.bottom - place.top) * part;
+    final target = math.max(position.pixels + top - below, position.minScrollExtent);
+    _scroll.move(() {
+      if (atOnce || MediaQuery.disableAnimationsOf(context)) {
+        position.jumpTo(target);
+      } else {
+        unawaited(position.animateTo(target, duration: _followTime, curve: Curves.easeOutCubic));
+      }
+    });
   }
 
   void _backToVoice() {
@@ -231,30 +245,67 @@ class _BookTextViewState extends State<BookTextView> {
     if (sentence == widget.sentence) _show(sentence);
   }
 
+  /// The listener moves the text, by hand or otherwise.
+  void _leave() {
+    _moves++;
+    if (!_follows.value) return;
+    // The text may get another shape before the next frame.
+    _look();
+    _follows.value = false;
+  }
+
   bool _onScroll(ScrollNotification notification) {
-    if (notification.depth != 0) return false;
+    if (notification.depth != 0 || _scroll.isMoving) return false;
     // The view itself moves without a finger and without a direction.
     final byHand = switch (notification) {
       UserScrollNotification(:final direction) => direction != ScrollDirection.idle,
       ScrollUpdateNotification(:final dragDetails) => dragDetails != null,
       _ => false,
     };
-    if (byHand) _follows.value = false;
-    if (notification is ScrollEndNotification && !_follows.value) _afterLayout(_look);
+    if (byHand) _leave();
+    if (!_follows.value) _lookAfterLayout();
     return false;
   }
 
-  /// Remembers what is at the top.
+  void _lookAfterLayout() {
+    if (_looking) return;
+    _looking = true;
+    _afterLayout(() {
+      _looking = false;
+      // In its new shape the text stands elsewhere, until it is arranged.
+      if (!_arranging && !_follows.value) _look();
+    });
+  }
+
+  /// Remembers what is at the top: the first sentence that begins in the upper third, or else the
+  /// place in the one that began above.
   void _look() {
-    final rows = _built.keys.toList()..sort();
-    for (final index in rows) {
-      final row = _rows[index];
-      for (var sentence = row.first; sentence < row.end; sentence++) {
-        final place = _find(sentence);
-        if (place == null || place.top < _topFade) continue;
-        _looked = (sentence, place.top);
-        return;
+    int? above;
+    int? below;
+    for (final index in _built.keys.toList()..sort()) {
+      final BookTextPiece(:first, :end) = _rows[index];
+      if (first == end || _find(first) == null) continue;
+      var (low, high) = (first, end);
+      while (low < high) {
+        final middle = (low + high) ~/ 2;
+        if (_find(middle)!.top >= _topFade) {
+          high = middle;
+        } else {
+          low = middle + 1;
+        }
       }
+      if (low > first) above = low - 1;
+      if (low == end) continue;
+      below = low;
+      break;
+    }
+    final next = below == null ? null : _find(below);
+    final begun = above == null ? null : _find(above);
+    if (next != null && (begun == null || next.top <= _scroll.position.viewportDimension / 3)) {
+      _looked = (sentence: below!, part: 0, below: next.top);
+    } else if (begun != null) {
+      final part = (_topFade - begun.top) / (begun.bottom - begun.top);
+      _looked = (sentence: above!, part: part.clamp(0, 1), below: _topFade);
     }
   }
 
@@ -306,6 +357,72 @@ class _BookTextViewState extends State<BookTextView> {
       right + spare,
       math.max(bottom, constraints.maxHeight * 2 / 3),
     );
+  }
+}
+
+/// Tells the moves of the view itself from those of a screen reader or a key, which come without the
+/// notifications of a finger.
+class _BookScrollController extends ScrollController {
+  _BookScrollController({required this.onMoved}) : super(keepScrollOffset: false);
+
+  /// Called before anything but the view and a finger moves the text.
+  final VoidCallback onMoved;
+
+  /// Whether the view itself is about to move the text.
+  bool get isMoving => _isMoving;
+  bool _isMoving = false;
+
+  /// Runs [move], a move of the view itself.
+  void move(VoidCallback move) {
+    _isMoving = true;
+    try {
+      move();
+    } finally {
+      _isMoving = false;
+    }
+  }
+
+  void _onMove() {
+    if (!_isMoving) onMoved();
+  }
+
+  @override
+  ScrollPosition createScrollPosition(
+    ScrollPhysics physics,
+    ScrollContext context,
+    ScrollPosition? oldPosition,
+  ) => _BookScrollPosition(
+    onMove: _onMove,
+    physics: physics,
+    context: context,
+    initialPixels: initialScrollOffset,
+    keepScrollOffset: keepScrollOffset,
+    oldPosition: oldPosition,
+  );
+}
+
+class _BookScrollPosition extends ScrollPositionWithSingleContext {
+  _BookScrollPosition({
+    required this._onMove,
+    required super.physics,
+    required super.context,
+    super.initialPixels,
+    super.keepScrollOffset,
+    super.oldPosition,
+  });
+
+  final VoidCallback _onMove;
+
+  @override
+  void jumpTo(double value) {
+    if (value != pixels) _onMove();
+    super.jumpTo(value);
+  }
+
+  @override
+  Future<void> animateTo(double to, {required Duration duration, required Curve curve}) {
+    if (to != pixels) _onMove();
+    return super.animateTo(to, duration: duration, curve: curve);
   }
 }
 
