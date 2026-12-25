@@ -99,6 +99,14 @@ class AppNavigatorState extends State<AppNavigator> {
   /// The stack on screen.
   AppNavigationState get state => _state;
 
+  /// Whether nothing is over this navigator: no page, sheet or dialog of one around it, and no other
+  /// tab. Android tells every page of a back gesture, and only one on top may answer.
+  ///
+  /// This should be used between frames, not during build.
+  bool get isOnTop =>
+      _isOnTop && (context.findAncestorStateOfType<AppNavigatorState>()?.isOnTop ?? true);
+  bool _isOnTop = true;
+
   @override
   void initState() {
     super.initState();
@@ -207,6 +215,7 @@ class AppNavigatorState extends State<AppNavigator> {
     // `false` in a tab an IndexedStack does not show: that stack neither takes the system back
     // nor tells the navigators above whether it can pop.
     final visible = Visibility.of(context);
+    _isOnTop = visible && (ModalRoute.isCurrentOf(context) ?? true);
     return NotificationListener<NavigationNotification>(
       onNotification: (_) => !visible,
       child: NavigatorPopHandler<Object?>(

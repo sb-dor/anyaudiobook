@@ -198,6 +198,14 @@ On Android the system back button reaches the root navigator of `MaterialApp`, n
 a `NavigatorObserver` passed to `observers` exposes the `NavigatorState` as `observer.navigator`
 (`null` before the first build). The same works for any imperative `Navigator`.
 
+Android's back gesture takes another way: Android tells every mounted page of it, and a page that is
+first in its own navigator but covered by a sheet, a dialog, a page above the tabs or another tab
+would answer and be popped. `AppPage.createRoute` therefore returns a route whose
+`popGestureEnabled` also asks `AppNavigatorState.isOnTop`. When no page answers, Flutter treats the
+gesture as the back button, so the sheet or the question closes as with the button, `PopScope`
+included. A route pushed on an inner navigator by hand has to do the same. Tests:
+`test/_core/navigation/back_gesture_test.dart`.
+
 `MaterialApp.builder`'s `child` is the app's root navigator, and an app may return its own
 navigator there instead. Do not do that with `AppNavigator`. With no `home` or `routes`,
 `MaterialApp` builds no navigator of its own, the system back finds nothing to pop, and on Android

@@ -1,3 +1,4 @@
+import 'package:anyaudiobook/_core/navigation/app_navigator.dart';
 import 'package:anyaudiobook/_core/widget/licences_screen.dart';
 import 'package:anyaudiobook/book_adding/bloc/book_adding_bloc.dart';
 import 'package:anyaudiobook/book_adding/widgets/book_adding_config_widget.dart';
@@ -34,10 +35,40 @@ sealed class AppPage extends MaterialPage<void> {
   };
 
   @override
+  Route<void> createRoute(BuildContext context) => _AppPageRoute(this);
+
+  @override
   bool operator ==(Object other) => other is AppPage && other.key == key;
 
   @override
   int get hashCode => key.hashCode;
+}
+
+/// The route of [MaterialPage], but a back gesture leaves the page only while nothing is over its
+/// navigator. Otherwise the gesture is a press of the back button, and closes what is on top.
+final class _AppPageRoute extends PageRoute<void> with MaterialRouteTransitionMixin<void> {
+  _AppPageRoute(AppPage page) : super(settings: page, allowSnapshotting: page.allowSnapshotting);
+
+  AppPage get _page => settings as AppPage;
+
+  @override
+  Widget buildContent(BuildContext context) => _page.child;
+
+  @override
+  bool get maintainState => _page.maintainState;
+
+  @override
+  bool get fullscreenDialog => _page.fullscreenDialog;
+
+  @override
+  bool get includeRouteSemantics => _page.includeRouteSemantics;
+
+  @override
+  String get debugLabel => '${super.debugLabel}(${_page.name})';
+
+  @override
+  bool get popGestureEnabled =>
+      super.popGestureEnabled && (AppNavigator.maybeOf(navigator!.context)?.isOnTop ?? true);
 }
 
 /// The choice of a voice: the first page of the app until it is made.
