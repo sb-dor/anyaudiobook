@@ -4,6 +4,13 @@ An app that reads your own books aloud: PDF, EPUB, FB2, DOCX and TXT. The voices
 sends your books nowhere (the system's own backup may hold your library), and once the voices are downloaded no
 internet is needed. It runs on Android, iOS and macOS.
 
+<p>
+  <img src="docs/images/library.png" width="195" alt="The library: the book to go on with, and the other books below it">
+  <img src="docs/images/voices.png" width="195" alt="The choice of a voice: each one can be heard before the download">
+  <img src="docs/images/player.png" width="195" alt="The player: the sentence being read is yellow, a sentence with a note is blue">
+  <img src="docs/images/notes-dark.png" width="195" alt="The notes of all books, in the dark theme">
+</p>
+
 ## Start
 
 You need Flutter 3.50.4. `pubspec.yaml` refuses anything older than 3.50.3, because 3.50.2 can end the app on
