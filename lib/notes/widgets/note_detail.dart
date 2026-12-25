@@ -1,12 +1,13 @@
 import 'dart:async';
 
 import 'package:anyaudiobook/_core/localization/localization.dart';
+import 'package:anyaudiobook/_core/utils/direction_of_words.dart';
 import 'package:anyaudiobook/_core/widget/voice_button.dart';
-import 'package:anyaudiobook/listening/widgets/text_direction_of.dart';
 import 'package:anyaudiobook/note_deletion/widgets/note_deletion_config_widget.dart';
 import 'package:anyaudiobook/note_editing/widgets/note_editing_config_widget.dart';
 import 'package:anyaudiobook/notes/bloc/note_passage_bloc.dart';
 import 'package:anyaudiobook/notes/models/book_note.dart';
+import 'package:anyaudiobook/notes/models/chapter_title.dart';
 import 'package:anyaudiobook/notes/models/note_passage.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -105,13 +106,12 @@ class _Passage extends StatelessWidget {
   final BookNote note;
   final NotePassage? passage;
 
-  /// The number and the title of the chapter, unless the title has the number itself.
+  /// The number and the title of the chapter, unless the title has a number itself.
   String _chapterOf(BuildContext context) {
     final localization = Localization.of(context);
-    final number = localization.chapterNumber(note.chapter);
     return switch (passage?.chapterTitle.trim()) {
-      null || '' => number,
-      final title when title.toLowerCase().startsWith(number.toLowerCase()) => title,
+      null || '' => localization.chapterNumber(note.chapter),
+      final title when hasOwnNumber(title) => title,
       final title => localization.noteChapterTitle(note.chapter, title),
     };
   }

@@ -1,5 +1,5 @@
 import 'package:anyaudiobook/_core/localization/localization.dart';
-import 'package:anyaudiobook/listening/widgets/text_direction_of.dart';
+import 'package:anyaudiobook/_core/utils/direction_of_words.dart';
 import 'package:anyaudiobook/notes/models/book_note.dart';
 import 'package:anyaudiobook/notes/widgets/note_quote.dart';
 import 'package:material_ui/material_ui.dart';

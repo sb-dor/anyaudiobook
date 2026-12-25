@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:anyaudiobook/narration/data/book_narrator.dart';
 import 'package:anyaudiobook/narration/data/media_controls.dart';
 import 'package:anyaudiobook/note_editing/widgets/note_editing_sheet.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -238,6 +239,20 @@ void main() {
       expect(canSave(tester), isFalse);
     });
 
+    testWidgets('so are characters made of very much, and none is torn', (tester) async {
+      await player.open(tester, _phone);
+      await openNote(tester);
+      String text() => tester.widget<TextField>(_field).controller!.text;
+      // Each is one character of 100 units.
+      final heavy = 'e${'\u0301' * 99}';
+      await write(tester, heavy * 3000);
+      expect(text(), heavy * 500);
+      // One alone that is larger than all that is allowed.
+      await write(tester, 'a thought e${'\u0301' * 200000}');
+      expect(text(), 'a thought ');
+      expect(canSave(tester), isTrue);
+    });
+
     testWidgets('saves once by two quick taps', (tester) async {
       final gate = player.notes.gate = Completer<void>();
       await player.open(tester, _phone);
@@ -385,8 +400,9 @@ void main() {
     ]) {
       testWidgets('on $what leaves the text and Save in reach', (tester) async {
         for (final locale in languages) {
-          for (final scale in const [1.0, 1.5]) {
-            final reason = '$locale $scale';
+          for (final (scale, words) in const [(1.0, 1), (1.5, 1), (1.0, 60), (1.5, 60)]) {
+            final reason = '$locale $scale $words';
+            player.notes.quoteOf = (sentence) => 'Sentence $sentence. ' * words;
             final ru = locale.languageCode == 'ru';
             setLargeText(tester, size, locale, scale: scale);
             await tester.pumpWidget(const SizedBox());
@@ -448,12 +464,73 @@ void main() {
     }
   });
 
-  testWidgets('a very long sentence leaves the text and Save in sight', (tester) async {
-    player.notes.quoteOf = (_) => 'All emotions were abhorrent to his cold mind. ' * 80;
-    await player.open(tester, _phone);
-    await openNote(tester);
-    expectInView(tester, _field);
-    expectInView(tester, save());
+  group('a very long sentence', () {
+    const quote = 'All emotions were abhorrent to his cold mind.';
+    final words = List.filled(20, quote).join(' ');
+    setUp(() => player.notes.quoteOf = (_) => words);
+
+    testWidgets('leaves the text and Save in sight over the keyboard', (tester) async {
+      await player.open(tester, _phone);
+      await openNote(tester);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+      await settle(tester);
+      expectInView(tester, _field);
+      expectInView(tester, save());
+      await write(tester, 'a thought');
+      await settle(tester);
+      expectInView(tester, _field);
+      expectInView(tester, save());
+    });
+
+    testWidgets('can be read to its end, above the text', (tester) async {
+      player.notes.notes.add(bookNote(101, quote: words, content: 'an old thought'));
+      await player.open(tester, _phone);
+      await openNote(tester);
+      final shown = find.descendant(of: _sheet, matching: find.text(words));
+      expect(
+        tester
+            .renderObject<RenderParagraph>(
+              find.descendant(of: shown, matching: find.byType(RichText)),
+            )
+            .didExceedMaxLines,
+        isFalse,
+      );
+      final scroll = find.ancestor(of: shown, matching: find.byType(SingleChildScrollView));
+      await tester.drag(scroll, const Offset(0, 2000));
+      await settle(tester);
+      expect(tester.getTopLeft(shown).dy, greaterThanOrEqualTo(tester.getTopLeft(scroll).dy));
+      expect(tester.getBottomLeft(shown).dy, lessThan(tester.getTopLeft(_field).dy));
+      expectInView(tester, save());
+    });
+  });
+
+  group('the title', () {
+    testWidgets('of a new note is told only once it is known to be new', (tester) async {
+      final gate = player.notes.loadGate = Completer<void>();
+      await player.open(tester, _phone);
+      await openNote(tester);
+      expect(find.text('New note'), findsNothing);
+      expect(find.descendant(of: _sheet, matching: find.text('Note')), findsOneWidget);
+      gate.complete();
+      await settle(tester);
+      expect(find.text('New note'), findsOneWidget);
+    });
+
+    testWidgets('of a note from a list is right from the start, and when reading fails', (
+      tester,
+    ) async {
+      player.notes.notes.add(bookNote(101));
+      final gate = player.notes.loadGate = Completer<void>();
+      await player.open(tester, const Size(1180, 820));
+      await tester.tap(find.text('A thought about 101'));
+      await settle(tester);
+      expect(find.text('Edit note'), findsOneWidget);
+      player.notes.loadFailure = Exception('disk');
+      gate.complete();
+      await settle(tester);
+      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('Edit note'), findsOneWidget);
+    });
   });
 
   testWidgets('a quote and a text from right to left stand at the right', (tester) async {

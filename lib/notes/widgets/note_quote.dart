@@ -1,21 +1,22 @@
-import 'package:anyaudiobook/listening/widgets/text_direction_of.dart';
+import 'package:anyaudiobook/_core/utils/direction_of_words.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/ui.dart' show AppColorsContext, AppFonts;
 
-/// The words of the sentence a note is about, on the blue of the notes, at most [maxLines] of them.
+/// The words of the sentence a note is about, on the blue of the notes.
 class NoteQuote extends StatelessWidget {
-  const NoteQuote(this.quote, {required this.maxLines, super.key});
+  const NoteQuote(this.quote, {this.maxLines, super.key});
 
   final String quote;
 
-  final int maxLines;
+  /// Where a long sentence is cut; `null` for the whole of it.
+  final int? maxLines;
 
   @override
   Widget build(BuildContext context) => Text(
     quote,
     textDirection: directionOfWords(quote),
     maxLines: maxLines,
-    overflow: TextOverflow.ellipsis,
+    overflow: maxLines == null ? null : TextOverflow.ellipsis,
     style: TextStyle(
       fontFamily: AppFonts.reading,
       package: AppFonts.package,

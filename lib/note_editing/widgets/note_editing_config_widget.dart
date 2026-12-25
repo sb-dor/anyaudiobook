@@ -98,6 +98,10 @@ class _NoteEditingConfigWidgetState extends State<NoteEditingConfigWidget> {
   @override
   Widget build(BuildContext context) => BlocProvider.value(
     value: _bloc,
-    child: NoteEditingSheet(bookId: widget.bookId, startsWriting: widget.startsWriting),
+    child: NoteEditingSheet(
+      bookId: widget.bookId,
+      isSaved: widget.id != null,
+      startsWriting: widget.startsWriting,
+    ),
   );
 }

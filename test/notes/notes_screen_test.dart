@@ -203,6 +203,20 @@ void main() {
         ('chapter 1. The Eyrie', 'chapter 1. The Eyrie'),
         ('', 'Chapter 1'),
         ('Loomings', 'Chapter 1, Loomings'),
+        // A title page or a preface counts too, so the book's own number is another.
+        ('Chapter 7', 'Chapter 7'),
+        ('CHAPTER XII. A Biscay Whaler', 'CHAPTER XII. A Biscay Whaler'),
+        ('Chapter Two: The Pier', 'Chapter Two: The Pier'),
+        ('Глава 7', 'Глава 7'),
+        ('Глава IV. Ночь', 'Глава IV. Ночь'),
+        ('ГЛАВА ПЕРВАЯ', 'ГЛАВА ПЕРВАЯ'),
+        ('7. The Pier', '7. The Pier'),
+        ('12', '12'),
+        // No number of a chapter.
+        ('Chapter and Verse', 'Chapter 1, Chapter and Verse'),
+        ('Глава семьи', 'Chapter 1, Глава семьи'),
+        ('I was young', 'Chapter 1, I was young'),
+        ('221B Baker Street', 'Chapter 1, 221B Baker Street'),
       ]) {
         notes.around = NotePassage(chapterTitle: title, before: '', after: '');
         await open(tester, _tablet);

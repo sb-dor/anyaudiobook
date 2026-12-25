@@ -1,24 +1,28 @@
 import 'dart:math' as math;
 
 import 'package:anyaudiobook/_core/localization/localization.dart';
+import 'package:anyaudiobook/_core/utils/direction_of_words.dart';
 import 'package:anyaudiobook/_core/widget/discard_question.dart';
 import 'package:anyaudiobook/_core/widget/not_read.dart';
 import 'package:anyaudiobook/initialization/widget/dependencies_scope.dart';
 import 'package:anyaudiobook/listening/bloc/listening_bloc.dart';
-import 'package:anyaudiobook/listening/widgets/text_direction_of.dart';
 import 'package:anyaudiobook/note_deletion/widgets/note_deletion_config_widget.dart';
 import 'package:anyaudiobook/note_editing/bloc/note_editing_bloc.dart';
 import 'package:anyaudiobook/note_editing/models/note_draft.dart';
 import 'package:anyaudiobook/notes/widgets/note_quote.dart';
 import 'package:anyaudiobook/voices/models/voice.dart';
-import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
+import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter, TextInputFormatter;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/ui.dart' show AppColorsContext, UiButton;
 
-/// More than this is not even typed or pasted: Android ends an app that has a very long text to keep
-/// for it.
+/// More characters than this are not even typed or pasted: Android ends an app that has a very long
+/// text to keep for it.
 const int _typedMaxLength = noteMaxLength * 4;
+
+/// The same in UTF-16 code units, as one character can be made of any number of them. An emoji of a
+/// family has 8.
+const int _typedMaxUnits = noteMaxLength * 10;
 
 /// A sheet lower than this, and by [_minTextHeight] more for text of the usual size, has no room for
 /// Save under the text: it stands beside the title. So it is over most keyboards.
@@ -33,10 +37,18 @@ typedef _Written = ({bool canSave, int? tooLong, bool isUnsaved, TextDirection? 
 
 /// A note about a sentence, being written. What was typed stays until it is saved or given up.
 class NoteEditingSheet extends StatefulWidget {
-  const NoteEditingSheet({required this.bookId, required this.startsWriting, super.key});
+  const NoteEditingSheet({
+    required this.bookId,
+    required this.isSaved,
+    required this.startsWriting,
+    super.key,
+  });
 
   /// The book of the sentence.
   final int bookId;
+
+  /// Whether a note that is there already was opened. Else the sentence may still have one.
+  final bool isSaved;
 
   /// Whether the keyboard comes at once.
   final bool startsWriting;
@@ -139,15 +151,19 @@ class _NoteEditingSheetState extends State<NoteEditingSheet> with RestorationMix
               if (!didPop && !isBusy) _askToDiscard();
             },
             child: _Layout(
-              title: data.note?.id == null
-                  ? Localization.of(context).noteNew
-                  : Localization.of(context).noteEdit,
+              title: switch (data.note) {
+                _ when widget.isSaved => Localization.of(context).noteEdit,
+                null => Localization.of(context).note,
+                NoteDraft(id: null) => Localization.of(context).noteNew,
+                NoteDraft() => Localization.of(context).noteEdit,
+              },
               onClose: isBusy ? null : () => Navigator.maybePop(context),
               onSave: isBusy || data.note == null || !written.canSave ? null : _save,
               hasFailed: data.note != null && data.error != null,
               bookId: widget.bookId,
-              child: switch (data.note) {
+              contentBuilder: (isLow) => switch (data.note) {
                 final NoteDraft note => _Note(
+                  isLow: isLow,
                   quote: note.quote,
                   text: _text.value,
                   written: written,
@@ -173,7 +189,7 @@ class _NoteEditingSheetState extends State<NoteEditingSheet> with RestorationMix
   );
 }
 
-/// The title over [child], which scrolls, and Save under it, or beside the title in a low sheet.
+/// The title over the content, which scrolls, and Save under it, or beside the title in a low sheet.
 class _Layout extends StatelessWidget {
   const _Layout({
     required this.title,
@@ -181,7 +197,7 @@ class _Layout extends StatelessWidget {
     required this.onSave,
     required this.hasFailed,
     required this.bookId,
-    required this.child,
+    required this.contentBuilder,
   });
 
   final String title;
@@ -192,7 +208,10 @@ class _Layout extends StatelessWidget {
   final bool hasFailed;
 
   final int bookId;
-  final Widget child;
+
+  /// Builds the content; `isLow` tells that the sheet is a low one.
+  // ignore: avoid_positional_boolean_parameters
+  final Widget Function(bool isLow) contentBuilder;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -236,7 +255,7 @@ class _Layout extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: 16,
                   children: <Widget>[
-                    child,
+                    contentBuilder(isLow),
                     if (isLow) ...<Widget>[_VoiceWaits(bookId: bookId), ?failure],
                   ],
                 ),
@@ -284,6 +303,7 @@ class _Title extends StatelessWidget {
 /// The words of the sentence, and the field for what is written about it.
 class _Note extends StatelessWidget {
   const _Note({
+    required this.isLow,
     required this.quote,
     required this.text,
     required this.written,
@@ -292,6 +312,7 @@ class _Note extends StatelessWidget {
     required this.onDelete,
   });
 
+  final bool isLow;
   final String quote;
   final TextEditingController text;
   final _Written written;
@@ -305,6 +326,7 @@ class _Note extends StatelessWidget {
   Widget build(BuildContext context) {
     final localization = Localization.of(context);
     final colors = context.colors;
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
     OutlineInputBorder border(Color color, double width) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
       borderSide: BorderSide(color: color, width: width),
@@ -312,8 +334,8 @@ class _Note extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        // A long sentence must not push the field out of sight.
-        NoteQuote(quote, maxLines: 4),
+        // All of it: a list cuts it. A long one scrolls away from the field while that is written in.
+        NoteQuote(quote),
         const SizedBox(height: 16),
         // One thing for a screen reader: a field with its name.
         MergeSemantics(
@@ -331,10 +353,13 @@ class _Note extends StatelessWidget {
                 readOnly: isBusy,
                 minLines: 4,
                 maxLines: null,
+                // Below the cursor in the first line of an empty field there are the others.
+                scrollPadding: EdgeInsets.fromLTRB(20, 20, 20, isLow ? 20 : 20 + 85 * textScale),
                 textCapitalization: TextCapitalization.sentences,
                 textDirection: written.direction,
-                inputFormatters: <LengthLimitingTextInputFormatter>[
+                inputFormatters: <TextInputFormatter>[
                   LengthLimitingTextInputFormatter(_typedMaxLength),
+                  const _UnitsLimit(),
                 ],
                 style: TextStyle(fontSize: 17, height: 1.45, color: colors.ink),
                 decoration: InputDecoration(
@@ -365,6 +390,25 @@ class _Note extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Cuts the end of a text that is larger than [_typedMaxUnits], between two characters.
+class _UnitsLimit extends TextInputFormatter {
+  const _UnitsLimit();
+
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    if (newValue.text.length <= _typedMaxUnits) return newValue;
+    final range = newValue.text.characters.iterator;
+    while (range.moveNext() && range.stringBeforeLength + range.current.length <= _typedMaxUnits) {}
+    final text = range.stringBefore;
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(
+        offset: math.min(newValue.selection.extentOffset, text.length),
+      ),
     );
   }
 }

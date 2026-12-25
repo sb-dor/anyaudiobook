@@ -1,3 +1,4 @@
+import 'package:anyaudiobook/_core/utils/direction_of_words.dart';
 import 'package:anyaudiobook/listening/models/listening_book.dart';
 import 'package:flutter/widgets.dart' show TextDirection;
 import 'package:intl/intl.dart' show Bidi;
@@ -10,7 +11,3 @@ TextDirection textDirectionOf(ListeningBook book) {
   }
   return Bidi.isRtlLanguage(book.language) ? TextDirection.rtl : TextDirection.ltr;
 }
-
-/// The direction most of the words of [text] have.
-TextDirection directionOfWords(String text) =>
-    Bidi.detectRtlDirectionality(text) ? TextDirection.rtl : TextDirection.ltr;

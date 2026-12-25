@@ -309,6 +309,9 @@ events are added in this version. **(call)**
 - Editing and deleting a note: a tap on a note opens it in the sheet of "New note", with "Delete";
   beside the list "Edit" stands between "Play from here" and "Delete", and the chosen note has a
   border of ink. With a fold that runs across, the note stands below it.
+- The sheet shows the whole sentence, which scrolls away from the field while it is written in; the
+  lists cut a long one. Over the passage of a note stands "Chapter 1, A Scandal in Bohemia", or the
+  title alone when it begins with a number of its own ("Chapter IV", «Глава 7», "7. The Pier").
 - Closing the sheet with text that is not saved asks first. Over the keyboard in a low window Save
   stands beside the title, and the rest scrolls.
 
