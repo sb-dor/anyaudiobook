@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:anyaudiobook/initialization/models/dependencies.dart';
 import 'package:anyaudiobook/initialization/widget/app.dart';
+import 'package:anyaudiobook/narration/data/book_narrator.dart';
 import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
 import 'package:anyaudiobook/settings/data/settings_repository.dart';
 import 'package:anyaudiobook/settings/models/app_settings.dart';
@@ -52,7 +53,7 @@ Future<Dependencies> pumpApp(
   FakeVoiceDownloadRepository? voices,
   FakeSamplePlayer? samples,
   FakeListeningRepository? listening,
-  FakeNarrator? narrator,
+  IBookNarrator? narrator,
   FakeMediaControls? controls,
   FakeSoundSession? sound,
 }) async {

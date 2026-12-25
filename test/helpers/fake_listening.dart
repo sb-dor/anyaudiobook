@@ -70,7 +70,7 @@ ListeningBook bookOf(
 /// The bloc between fakes. The caller closes it.
 ListeningBloc fakeListeningBloc({
   FakeListeningRepository? repository,
-  FakeNarrator? narrator,
+  IBookNarrator? narrator,
   FakeMediaControls? controls,
   ISoundSession? sound,
   double speed = 1,
