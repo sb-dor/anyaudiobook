@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+const List<(double, double)> _bookmark = [(7, 4), (17, 4), (17, 20), (12, 16), (7, 20), (7, 4)];
+
 /// The line icons of the player, as the screens draw them.
 enum PlayerIcons {
   previousParagraph([
@@ -31,6 +33,13 @@ enum PlayerIcons {
     [(20, 10.5), (20, 13.5)],
   ]),
   timer([]),
+  chapters([
+    [(4, 6), (20, 6)],
+    [(4, 12), (20, 12)],
+    [(4, 18), (14, 18)],
+  ]),
+  place([_bookmark]),
+  placeSaved([_bookmark]),
   check([
     [(5, 12.5), (9.5, 17), (19, 7.5)],
   ]);
@@ -109,17 +118,17 @@ class _PlayerIconPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas
-      ..scale(size.width / 24)
-      ..drawPath(
-        icon._path,
-        Paint()
-          ..style = icon == PlayerIcons.play ? PaintingStyle.fill : PaintingStyle.stroke
-          ..strokeWidth = strokeWidth
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round
-          ..color = color,
-      );
+    final path = icon._path;
+    final paint = Paint()
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..color = color;
+    canvas.scale(size.width / 24);
+    if (icon == PlayerIcons.play || icon == PlayerIcons.placeSaved) {
+      canvas.drawPath(path, paint..style = PaintingStyle.fill);
+    }
+    if (icon != PlayerIcons.play) canvas.drawPath(path, paint..style = PaintingStyle.stroke);
   }
 
   @override

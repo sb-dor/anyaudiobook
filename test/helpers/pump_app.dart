@@ -19,6 +19,7 @@ import 'fake_library.dart';
 import 'fake_listening.dart';
 import 'fake_preferences.dart';
 import 'fake_sample_player.dart';
+import 'fake_saved_places.dart';
 import 'fake_voice_download.dart';
 import 'sizes.dart';
 
@@ -58,6 +59,7 @@ Future<Dependencies> pumpApp(
   FakeVoiceDownloadRepository? voices,
   FakeSamplePlayer? samples,
   FakeListeningRepository? listening,
+  FakeSavedPlacesRepository? savedPlaces,
   IBookNarrator? narrator,
   FakeMediaControls? controls,
   FakeSoundSession? sound,
@@ -97,6 +99,7 @@ Future<Dependencies> pumpApp(
     ..bookFilePicker = picker ?? FakeBookFilePicker(null)
     ..bookDetailsRepository = details ?? FakeBookDetailsRepository()
     ..bookDeletionRepository = deletion ?? FakeBookDeletionRepository()
+    ..savedPlacesRepository = savedPlaces ?? FakeSavedPlacesRepository()
     ..samplePlayer = samples ?? FakeSamplePlayer();
   final scaler =
       textScaler ??

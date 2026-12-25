@@ -1151,6 +1151,66 @@ abstract class GeneratedLocalization {
   /// **'Paused'**
   String get listeningOnPause;
 
+  /// No description provided for @listeningContents.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapters and saved places'**
+  String get listeningContents;
+
+  /// No description provided for @savedPlaces.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved places'**
+  String get savedPlaces;
+
+  /// No description provided for @savedPlacesInBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved places in this book'**
+  String get savedPlacesInBook;
+
+  /// No description provided for @savedPlaceSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save place'**
+  String get savedPlaceSave;
+
+  /// No description provided for @savedPlaceSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get savedPlaceSaved;
+
+  /// What a screen reader calls the button that marks the current sentence, before savedPlaceSaved or savedPlaceNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Save place'**
+  String get savedPlaceLabel;
+
+  /// No description provided for @savedPlaceNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved'**
+  String get savedPlaceNotSaved;
+
+  /// No description provided for @savedPlaceChapter.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapter {number}'**
+  String savedPlaceChapter(int number);
+
+  /// No description provided for @savedPlacesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved places yet. Press “Save place” while you listen to come back to that sentence later.'**
+  String get savedPlacesEmpty;
+
+  /// No description provided for @savedPlaceNotChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Your saved places were not changed: something went wrong. Try again.'**
+  String get savedPlaceNotChanged;
+
   /// No description provided for @sleepTitle.
   ///
   /// In en, this message translates to:

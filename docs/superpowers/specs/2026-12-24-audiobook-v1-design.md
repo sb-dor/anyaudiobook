@@ -189,7 +189,8 @@ What can go wrong, each with its own screen in the style of screen 11 and "Choos
 - **Time.** "4 min" and "51 min left" are for the chapter, at the current speed, estimated from
   letters and corrected with the lengths actually heard.
 - **Place.** Saved at every new sentence. Opening a book shows it paused at that sentence. "Save
-  place" adds or removes a mark on the current sentence; marks are listed under Saved places.
+  place" adds or removes a mark on the current sentence; marks are listed under Saved places, or
+  under the notes where a pane or a column shows those.
 - **End.** The last sentence finishes, the book is "Finished", and Play starts it from the top.
 - **Outside the app.** Keeps playing with the screen off. Lock screen and headphones: play, pause,
   next and previous sentence. A call pauses and resumes after; unplugged headphones pause.
@@ -256,8 +257,9 @@ or physically separates the screen; a flat, seamless one is ignored:
 | otherwise | text only; chapters and notes open as sheets | phones, tablet upright |
 
 Separately: controls stand in a strip at the right edge when height < 700 and width ≥ 440 (Duo
-closed and open, phone sideways), otherwise at the bottom. No text or button crosses a
-fold that counts. Tabs: right edge when controls would be there; a left rail
+closed and open, phone sideways), otherwise at the bottom. In the half of a small folded window that is
+too narrow for the strip and the pane side by side, the buttons stand under the pane. No text or button
+crosses a fold that counts. Tabs: right edge when controls would be there; a left rail
 when width ≥ 600; otherwise a bottom bar. With a fold that runs across and counts,
 the tabs are a bottom bar at every size, since a rail or a side strip would cross it.
 A bottom bar divides at a fold that runs down: as many tabs on each side as its share of the width has
@@ -300,6 +302,9 @@ events are added in this version. **(call)**
 - New small states the screens do not show: the ring while a sentence is prepared, "Book details",
   reading progress with Cancel, the other four problem
   screens, "Off" in the timer, "Back to the voice", book deletion.
+- Contents, with Chapters and Saved places, is a sheet over the player, not a page of its own.
+- Where a pane or a column shows the notes, all saved places of the book stand under them, each with
+  its chapter, below the title "Saved places in this book".
 
 ## Proof that it works
 

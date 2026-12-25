@@ -22,6 +22,7 @@ import 'package:anyaudiobook/narration/data/media_controls.dart';
 import 'package:anyaudiobook/narration/data/sound_session.dart';
 import 'package:anyaudiobook/narration/data/speech_maker.dart';
 import 'package:anyaudiobook/narration/data/work_activity.dart';
+import 'package:anyaudiobook/saved_places/data/saved_places_repository.dart';
 import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
 import 'package:anyaudiobook/settings/data/settings_repository.dart';
 import 'package:anyaudiobook/voice_download/bloc/voice_download_bloc.dart';
@@ -130,7 +131,8 @@ final Map<String, InitializationStep> _initializationSteps = <String, Initializa
     )
     ..bookFilePicker = BookFilePicker()
     ..bookDetailsRepository = BookDetailsRepositoryImpl(database: dependencies.database)
-    ..bookDeletionRepository = BookDeletionRepositoryImpl(database: dependencies.database),
+    ..bookDeletionRepository = BookDeletionRepositoryImpl(database: dependencies.database)
+    ..savedPlacesRepository = SavedPlacesRepositoryImpl(database: dependencies.database),
   // Constructors only, as above: the voices, the player and the service of the system start with the
   // first book that is played.
   'Listening': _listeningStep,
