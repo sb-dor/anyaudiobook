@@ -73,8 +73,9 @@ const int _noSpaceLeft = 28;
 /// How far the count has to go to be stored: what the user reads is in MB.
 const int _storedStep = 1000000;
 
-/// More than is ever on its way at once, and so lost with a pause or a kill.
-const int _onTheWay = 16000000;
+/// More than a pause or a kill usually costs: six pieces of 2 MB on iOS, and the count between two
+/// stored ones. On iOS it can cost more once the app has left the front.
+const int _usualLoss = 16000000;
 
 const String _markKey = 'voices.download';
 const String _doneKey = 'voices.done';
@@ -328,11 +329,12 @@ final class _DownloadRun {
   bool get isStopped => _stopped.isCompleted;
 
   /// The bytes there are. The count stands still while what was on its way at a pause, a kill or a
-  /// failed try is fetched again; a larger gap means that the files are gone.
+  /// failed try is fetched again. After a larger loss, or when the files are gone, it goes back to
+  /// what is really here: it would stand still for too long.
   int count() {
     final sum = _done.values.fold<int>(0, (sum, done) => sum + (done ?? 0));
-    final isGone = !_done.values.contains(null) && _lastDone - sum > _onTheWay;
-    return _lastDone = isGone ? sum : max(sum, _lastDone);
+    final isTooHigh = !_done.values.contains(null) && _lastDone - sum > _usualLoss;
+    return _lastDone = isTooHigh ? sum : max(sum, _lastDone);
   }
 
   void checked(VoiceFile file) => _done[file] = file.bytes;
