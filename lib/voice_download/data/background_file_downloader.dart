@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:anyaudiobook/voice_download/data/earlier_tasks.dart';
 import 'package:anyaudiobook/voice_download/data/file_downloader.dart';
 import 'package:anyaudiobook/voice_download/data/free_space.dart';
 import 'package:anyaudiobook/voice_download/data/pieced_file.dart';
@@ -40,10 +41,10 @@ const Duration _silence = Duration(seconds: 30);
 /// The package and the systems forget, lose and misreport what they had of a file when the app is
 /// killed, the connection is gone for long or the storage is full. So a file is asked for in pieces
 /// ([PiecedFile]) and only finished ones count. They are asked for all at once, so that the systems
-/// go on without the app; iOS gets most of them as the app leaves the front, see [handOver].
-/// What the package still has after a restart of the app is given up, and what is
-/// not here is asked for anew; on iOS it is taken over, see [_takeOver]. The package also loses
-/// pieces without a word, see [_look].
+/// go on without the app; iOS gets most of them as the app leaves the front, see [handOver]. What
+/// the package still has after a restart of the app is given up, and what is not here is asked for
+/// anew; on iOS it is taken over, see [_takeOver]. The package also loses pieces without a word, see
+/// [_look].
 final class BackgroundFileDownloader implements IFileDownloader {
   /// [folder], below [supportDirectory], is where files stand while they arrive. The others are for
   /// tests.
@@ -69,14 +70,8 @@ final class BackgroundFileDownloader implements IFileDownloader {
   /// Whether the package is set up and has only what it was given since.
   bool _isReady = false;
 
-  /// The tasks of an earlier run of the app that no download has taken over yet.
-  final List<bd.Task> _kept = <bd.Task>[];
-
-  /// The ids of tasks that were over before a download could take them over.
-  final Set<String> _over = <String>{};
-
-  /// The ids of tasks taken over that have not said anything since.
-  final Set<String> _silent = <String>{};
+  /// What iOS still has from an earlier run of the app.
+  final EarlierTasks _earlier = EarlierTasks();
 
   Timer? _untilSilence;
 
@@ -188,10 +183,12 @@ final class BackgroundFileDownloader implements IFileDownloader {
     );
     // What the system told while the app was closed; the disk says it better.
     await _downloads.resumeFromBackground();
-    _kept.clear();
     if (keepsTasks) {
-      _kept.addAll(await _downloads.allTasks(group: _group));
+      _earlier.list(await _downloads.allTasks(group: _group));
+      // By then every download has started and taken over what it wants.
+      Timer(_silence, () => _inTurn(_giveUpRest).ignore());
     } else {
+      _earlier.clear();
       await _downloads.reset(group: _group);
     }
     // Of tasks that were killed.
@@ -226,28 +223,25 @@ final class BackgroundFileDownloader implements IFileDownloader {
   /// has a record of, so the records must not be deleted before. Of tasks that are no more, as after
   /// the app was swiped away, iOS says in the same moment that they are cancelled.
   Future<void> _takeOver(_Arrival arrival) async {
-    final wanted = <String, (int, bd.Task)>{
-      for (var piece = 0; piece < arrival.file.count; piece++)
-        if (_taskOf(arrival, piece) case final task) task.filename: (piece, task),
-    };
-    final useless = <String>[];
-    // The names of the pieces are the name of the file and a number.
-    final name = arrival.place.split('/').last;
-    final kept = _kept.where((task) => task.filename.startsWith('$name.')).toList();
-    for (final task in kept) {
-      _kept.remove(task);
-      if (wanted.remove(task.filename) case (final piece, final same)
-          when task.url == same.url &&
-              task.headers['Range'] == same.headers['Range'] &&
-              !_over.contains(task.taskId)) {
-        _pieces[task.taskId] = (arrival, piece);
-        _silent.add(task.taskId);
-      } else {
-        useless.add(task.taskId);
-      }
+    final pieces = <String, int>{};
+    final wanted = <bd.Task>[];
+    for (var piece = 0; piece < arrival.file.count; piece++) {
+      final task = _taskOf(arrival, piece);
+      pieces[task.filename] = piece;
+      wanted.add(task);
+    }
+    final (taken, useless) = _earlier.takeOver(arrival.place.split('/').last, wanted);
+    for (final task in taken) {
+      _pieces[task.taskId] = (arrival, pieces[task.filename]!);
     }
     if (useless.isNotEmpty) await _downloads.cancelTasksWithIds(useless);
     _awaitWord();
+  }
+
+  /// Gives up what no download wants: of another version of the app, or of a file that is here.
+  Future<void> _giveUpRest() async {
+    final rest = _earlier.takeRest();
+    if (rest.isNotEmpty) await _downloads.cancelTasksWithIds(rest);
   }
 
   /// Puts [arrival] together and ends it if every piece is here.
@@ -294,7 +288,7 @@ final class BackgroundFileDownloader implements IFileDownloader {
     _untilSilence = Timer(_silence, () {
       // Later than that when the app slept: what it was told meanwhile may still be on its way.
       final slept = clock.now().difference(since) > _silence * 2;
-      unawaited(_inTurn(() => _look(replacesSilent: !slept)));
+      unawaited(_inTurn(() => _look(replacesDead: !slept)));
     });
   }
 
@@ -302,17 +296,15 @@ final class BackgroundFileDownloader implements IFileDownloader {
   /// The package may lose a piece without a word when it cannot write its records. A piece that
   /// waits, for a connection or its turn, is not lost: the package has it.
   ///
-  /// A record of an earlier run of the app may have nothing behind it, if the app was killed right
-  /// then. [replacesSilent] asks anew for those that have never said anything.
-  Future<void> _look({bool replacesSilent = false}) async {
+  /// [replacesDead] also asks anew for tasks of an earlier run of the app with nothing behind them.
+  Future<void> _look({bool replacesDead = false}) async {
     if (_pieces.isEmpty) return;
     _awaitWord();
     try {
-      final silent = replacesSilent ? _silent.toList() : const <String>[];
-      if (silent.isNotEmpty) await _downloads.cancelTasksWithIds(silent);
       final tasks = await _downloads.allTasks(group: _group);
-      final has = <String>{for (final task in tasks) task.taskId}..removeAll(silent);
-      _silent.removeAll(silent);
+      final dead = replacesDead ? _earlier.takeDead(_pieces.keys) : const <String>[];
+      if (dead.isNotEmpty) await _downloads.cancelTasksWithIds(dead);
+      final has = <String>{for (final task in tasks) task.taskId}..removeAll(dead);
       for (final arrival in _arrivals.toList()) {
         await _runFor(arrival, () => _recover(arrival, has));
       }
@@ -322,7 +314,8 @@ final class BackgroundFileDownloader implements IFileDownloader {
   }
 
   /// Takes the pieces of [arrival] that are in their place, though nobody said so, and asks anew for
-  /// those that are neither here nor among the tasks the package [has].
+  /// those that are neither here nor among the tasks the package [has]. One that was lost before and
+  /// has brought nothing since ends [arrival]: the package cannot keep its records.
   Future<void> _recover(_Arrival arrival, Set<String> has) async {
     final gone = <int>[];
     for (final MapEntry(key: id, value: piece) in _onTheWayOf(arrival).entries) {
@@ -335,6 +328,11 @@ final class BackgroundFileDownloader implements IFileDownloader {
       } else {
         gone.add(piece);
       }
+    }
+    if (!gone.every(arrival.lost.add)) {
+      // iOS does not say how full its storage is, and nothing else is likely.
+      if (_isIos) throw const FileDownloadNoSpaceException();
+      throw StateError('The package keeps no record of a piece');
     }
     await _ask(arrival, gone);
   }
@@ -350,13 +348,14 @@ final class BackgroundFileDownloader implements IFileDownloader {
     if (update.progress <= 0) return;
     if (_pieces[update.task.taskId] case (final arrival, final piece)) {
       _heard(update.task);
+      arrival.lost.remove(piece);
       arrival.onTheWay[piece] = (arrival.file.lengthOf(piece) * update.progress).floor();
       _tell(arrival);
     }
   }
 
   void _heard(bd.Task task) {
-    _silent.remove(task.taskId);
+    _earlier.heard(task.taskId);
     _awaitWord();
   }
 
@@ -392,7 +391,7 @@ final class BackgroundFileDownloader implements IFileDownloader {
           _end(arrival, _reasonOf(update));
       }
     } else if (status.isFinalState || status == bd.TaskStatus.paused) {
-      _over.add(id);
+      _earlier.ended(id);
     }
   }
 
@@ -409,6 +408,7 @@ final class BackgroundFileDownloader implements IFileDownloader {
       case PieceArrival.wrong:
         throw FileDownloadRefusedException(statusCode ?? HttpStatus.ok);
     }
+    _earlier.arrived(arrival.file.pieceAt(piece).uri.pathSegments.last);
     arrival.onTheWay.remove(piece);
     _tell(arrival);
     await _finish(arrival);
@@ -476,6 +476,9 @@ final class _Arrival {
 
   /// The numbers of the pieces that are not here.
   final Set<int> missing = <int>{};
+
+  /// Those of the [missing] that the package has lost once and that have brought nothing since.
+  final Set<int> lost = <int>{};
 
   /// The bytes that are here of some of the [missing].
   final Map<int, int> onTheWay = <int, int>{};

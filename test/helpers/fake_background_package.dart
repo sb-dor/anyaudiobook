@@ -43,6 +43,9 @@ class FakeBackgroundPackage extends Fake implements bd.FileDownloader {
   /// Whether it takes the tasks it is given.
   bool takes = true;
 
+  /// Whether it can write a record of what it takes. It says "taken" all the same.
+  bool keepsRecords = true;
+
   final Completer<void> _given = Completer<void>();
 
   /// Completes with the first tasks.
@@ -102,7 +105,7 @@ class FakeBackgroundPackage extends Fake implements bd.FileDownloader {
     if (failure case final failure?) throw failure;
     final added = tasks.cast<bd.DownloadTask>().toList();
     asked.addAll(added);
-    if (takes) running.addAll(added);
+    if (takes && keepsRecords) running.addAll(added);
     if (!_given.isCompleted) _given.complete();
     _count();
     await gate?.future;

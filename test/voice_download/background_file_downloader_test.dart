@@ -83,8 +83,8 @@ void main() {
   });
 
   // A server that speaks HTTP/2 sends whatever iOS is given at once: every piece would be half here
-  // when the download is paused. And iOS wakes the app ever more rarely to ask for the next ones, so it needs all of them when
-  // the app goes.
+  // when the download is paused. And iOS wakes the app ever more rarely to ask for the next ones, so
+  // it needs all of them when the app goes.
   test(
     'iOS gets a few pieces at a time while the app is in front, and all when it leaves',
     () async {
@@ -401,29 +401,126 @@ void main() {
       expect(package.asked.single.filename, 'one.bin.1');
     });
 
-    // Killed between the record and the work: iOS has no word for such a task, ever.
-    test('of a task of an earlier run, it is replaced, once', () async {
-      await startIn(open(onIos: true));
-      final dead = package.task('one.bin.1');
-      package
-        ..lose(dead)
-        ..records.add(dead)
-        ..asked.clear();
+    /// The app starts again on iOS, with the three tasks it had left there.
+    Future<List<Object>> startAgain() {
+      package.asked.clear();
       time = FakeAsync();
+      return startIn(open(onIos: true));
+    }
 
+    // Killed between the record and the work: iOS has no word for such a task, ever.
+    test(
+      'of tasks with nothing behind them, one is replaced, and the rest once it is here',
+      () async {
+        await startIn(open(onIos: true));
+        package
+          ..records.addAll(package.running)
+          ..running.clear();
+        final told = await startAgain();
+
+        await pass(const Duration(seconds: 29));
+        expect(package.asked, isEmpty);
+        await pass(const Duration(seconds: 1));
+        expect(package.asked, hasLength(1));
+        expect(package.records, hasLength(2));
+
+        final first = package.asked.single;
+        await tell(() => package.arrive(first, content));
+        await pass(const Duration(seconds: 29));
+        expect(package.asked, hasLength(1));
+        await pass(const Duration(seconds: 1));
+        expect(package.asked, hasLength(3));
+        expect(package.records, isEmpty);
+        for (final task in package.running.toList()) {
+          await tell(() => package.arrive(task, content));
+        }
+        expect(told.last, 'done');
+        expect(place().readAsBytesSync(), content);
+      },
+    );
+
+    // iOS is as silent without a network, and has pieces that are half here.
+    test('of tasks that wait for a network, no more than one is replaced', () async {
       await startIn(open(onIos: true));
-      await tell(() => package.tell(package.task('one.bin.0'), bd.TaskStatus.running));
-      expect(package.asked, isEmpty);
-      await pass(const Duration(seconds: 30));
-      expect(package.records, isEmpty);
-      expect(
-        package.asked.map((task) => task.filename),
-        unorderedEquals(<String>['one.bin.1', 'one.bin.2']),
-        reason: 'the first one has said something',
-      );
-      await pass(const Duration(minutes: 10));
-      expect(package.asked, hasLength(2));
+      final waiting = package.running.toList();
+      final told = await startAgain();
+      for (var minute = 0; minute < 10; minute++) {
+        await pass(const Duration(minutes: 1));
+      }
+      expect(package.asked, hasLength(1));
+      expect(package.running.toSet().intersection(waiting.toSet()), hasLength(2));
+
+      // The network is back.
+      for (final task in package.running.toList()) {
+        await tell(() => package.tellProgress(task, .5));
+      }
+      for (final task in package.running.toList()) {
+        await tell(() => package.arrive(task, content));
+      }
+      expect(package.asked, hasLength(1));
+      expect(told.last, 'done');
     });
+
+    test('of the others after one has said something, no more than one is replaced', () async {
+      await startIn(open(onIos: true));
+      await startAgain();
+      await tell(() => package.tellProgress(package.task('one.bin.0'), .5));
+      for (var minute = 0; minute < 10; minute++) {
+        await pass(const Duration(minutes: 1));
+      }
+      expect(package.asked, hasLength(1));
+      expect(package.asked.single.filename, isNot('one.bin.0'));
+    });
+
+    // The package says so by itself, and iOS of a try that failed.
+    test('that the replaced one is asked for or tried again proves no network', () async {
+      await startIn(open(onIos: true));
+      await startAgain();
+      await pass(const Duration(seconds: 30));
+      final first = package.asked.single;
+      for (final status in <bd.TaskStatus>[
+        bd.TaskStatus.enqueued,
+        bd.TaskStatus.running,
+        bd.TaskStatus.waitingToRetry,
+      ]) {
+        await tell(() => package.tell(first, status));
+        await pass(const Duration(minutes: 1));
+      }
+      expect(package.asked, hasLength(1));
+    });
+
+    test('tasks of an earlier run that nobody wants are given up, and only those', () async {
+      await startIn(open(onIos: true));
+      final wanted = package.running.toList();
+      final others = <bd.DownloadTask>[
+        for (final name in <String>['one.bin', 'other.bin.0'])
+          bd.DownloadTask(url: 'https://voices.test/$name', filename: name),
+      ];
+      package.running.addAll(others);
+      await startAgain();
+      // The connection is a good one: there is no silence.
+      for (var i = 1; i < 5; i++) {
+        await pass(const Duration(seconds: 10));
+        await tell(() => package.tellProgress(wanted.first, i / 5));
+      }
+      expect(package.running, wanted);
+    });
+
+    // As on a disk with no byte left.
+    for (final onIos in <bool>[true, false]) {
+      test('a piece that is lost twice in a row ends the download, on iOS: $onIos', () async {
+        package.keepsRecords = false;
+        final told = await startIn(open(onIos: onIos));
+        await pass(const Duration(seconds: 30));
+        expect(told, <Object>[0]);
+        await pass(const Duration(seconds: 30));
+        expect(told, <Object>[
+          0,
+          if (onIos) isA<FileDownloadNoSpaceException>() else isA<StateError>(),
+          'done',
+        ]);
+      });
+    }
 
     // The package has put the piece in its place but could not write that down.
     test('of a task of an earlier run whose piece is here, it is given up', () async {
