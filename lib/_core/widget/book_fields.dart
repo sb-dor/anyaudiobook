@@ -326,7 +326,7 @@ class _Row extends StatelessWidget {
     // By the window and not by a LayoutBuilder, as in PageHeading.
     final beside =
         MediaQuery.sizeOf(context).width >=
-        MediaQuery.textScalerOf(context).scale(_besideMinWidth);
+        _besideMinWidth * MediaQuery.textScalerOf(context).scale(1);
     final name = Text(label, style: TextStyle(fontSize: 15, color: colors.muted));
     final content = Row(
       mainAxisAlignment: beside ? MainAxisAlignment.end : MainAxisAlignment.spaceBetween,

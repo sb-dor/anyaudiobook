@@ -50,7 +50,7 @@ class ContinueCard extends StatelessWidget {
               final width = math.min(coverWidth, (constraints.maxWidth * .4).floorToDouble());
               final words = constraints.maxWidth - width - _gap;
               // Under the cover and the words the button has all of the width.
-              final narrow = words < MediaQuery.textScalerOf(context).scale(_wordsMinWidth);
+              final narrow = words < _wordsMinWidth * MediaQuery.textScalerOf(context).scale(1);
               final label = Text(
                 opened ? localization.continueButton : localization.bookStartListening,
               );

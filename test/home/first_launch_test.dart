@@ -36,7 +36,11 @@ void main() {
   }
 
   /// A launch of the app: the first one, and each later one over what the earlier ones stored.
-  Future<AppSettings Function()> launch(WidgetTester tester, {Size? size = _phone}) async {
+  Future<AppSettings Function()> launch(
+    WidgetTester tester, {
+    Size? size = _phone,
+    TextScaler? textScaler,
+  }) async {
     if (size != null) setWindow(tester, size);
     // Another start, not a rebuild of the same app.
     await tester.pumpWidget(const SizedBox.shrink());
@@ -45,6 +49,7 @@ void main() {
       voices: voices,
       samples: samples,
       preferences: preferences,
+      textScaler: textScaler,
     );
     return () => dependencies.settingsBloc.state.data;
   }
@@ -246,28 +251,31 @@ void main() {
         ('a window', FakeViewPadding.zero),
         ('a phone on its side', FakeViewPadding(left: 48, top: 24, bottom: 24)),
       ]) {
-        testWidgets('a voice can be heard at once in $where of 640x360 in $locale', (tester) async {
-          setLargeText(tester, const Size(640, 360), locale);
-          tester.view
-            ..padding = insets
-            ..viewPadding = insets;
-          await launch(tester, size: null);
+        for (final textScaler in const [null, AndroidLargeText()]) {
+          testWidgets('a voice can be heard at once in $where of 640x360 in $locale'
+              '${textScaler == null ? '' : ', with the text of Android'}', (tester) async {
+            setLargeText(tester, const Size(640, 360), locale);
+            tester.view
+              ..padding = insets
+              ..viewPadding = insets;
+            await launch(tester, size: null, textScaler: textScaler);
 
-          final russian = locale.languageCode == 'ru';
-          expectInView(tester, find.text(russian ? 'Нора' : 'Nora'));
-          expectInView(tester, find.byTooltip(russian ? 'Послушать голос: Нора' : 'Hear Nora'));
-          expectInView(
-            tester,
-            find.text(russian ? 'Скачать голоса, 145\u00a0МБ' : 'Download voices, 145\u00a0MB'),
-          );
-          // The terms are not lost: they stand under the voices.
-          final terms = find.textContaining(
-            russian ? 'условия использования' : 'their terms of use',
-          );
-          await tester.ensureVisible(terms);
-          await tester.pump();
-          expectInView(tester, terms);
-        });
+            final russian = locale.languageCode == 'ru';
+            expectInView(tester, find.text(russian ? 'Нора' : 'Nora'));
+            expectInView(tester, find.byTooltip(russian ? 'Послушать голос: Нора' : 'Hear Nora'));
+            expectInView(
+              tester,
+              find.text(russian ? 'Скачать голоса, 145\u00a0МБ' : 'Download voices, 145\u00a0MB'),
+            );
+            // The terms are not lost: they stand under the voices.
+            final terms = find.textContaining(
+              russian ? 'условия использования' : 'their terms of use',
+            );
+            await tester.ensureVisible(terms);
+            await tester.pump();
+            expectInView(tester, terms);
+          });
+        }
       }
     }
 

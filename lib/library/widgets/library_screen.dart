@@ -106,7 +106,7 @@ class _Books extends StatelessWidget {
           // A small window has no room for the two parts beside the fold.
           return fold == null ||
                   fitsBesideFold(left, scaler) &&
-                      right >= _coversMinWidth + scaler.scale(_coversMinTextWidth)
+                      right >= _coversMinWidth + _coversMinTextWidth * scaler.scale(1)
               ? _Halves(books: books, onAdd: onAdd, fold: fold)
               : BesideFold(child: list);
         },

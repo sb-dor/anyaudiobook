@@ -10,8 +10,11 @@ const double _minTextWidth = 120;
 const double _minHeight = 240;
 
 /// Whether a page fits into [width], beside a fold that runs down.
+///
+/// `scale(1)` tells how much small text grows. A width is no size of text: Android lets large sizes
+/// grow less, and would leave the width as it is.
 bool fitsBesideFold(double width, TextScaler textScaler) =>
-    width >= _minWidth + textScaler.scale(_minTextWidth);
+    width >= _minWidth + _minTextWidth * textScaler.scale(1);
 
 /// Whether what stands on one side of a fold that runs down takes the left one: it does, unless
 /// only the right one, or neither but the right one more, has the room.

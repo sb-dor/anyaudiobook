@@ -126,7 +126,7 @@ class _TabContent extends StatelessWidget {
         final inset = MediaQuery.paddingOf(context);
         final fold = context.listeningLayout.fold;
         final barHeight =
-            _barPadding + math.max(48, MediaQuery.textScalerOf(context).scale(_barTextHeight));
+            _barPadding + math.max(48, _barTextHeight * MediaQuery.textScalerOf(context).scale(1));
         return LayoutBuilder(
           builder: (context, constraints) {
             // Under a fold that runs across low in the window there may be no room for the bar

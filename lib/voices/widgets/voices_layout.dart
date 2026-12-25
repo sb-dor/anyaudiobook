@@ -98,7 +98,7 @@ class VoicesLayout extends StatelessWidget {
   /// The halves of a low page, where they are wide enough for the text.
   ({double left, double gap})? _lowHalves(BuildContext context, BoxConstraints constraints) {
     final half = constraints.maxWidth / 2;
-    final needed = _halfMinWidth + MediaQuery.textScalerOf(context).scale(_halfMinTextWidth);
+    final needed = _halfMinWidth + _halfMinTextWidth * MediaQuery.textScalerOf(context).scale(1);
     return constraints.maxHeight < _lowHeight && half >= needed ? (left: half, gap: 0) : null;
   }
 
@@ -152,7 +152,8 @@ class VoicesLayout extends StatelessWidget {
   }
 
   Widget _buildOneColumn(BuildContext context, BoxConstraints constraints) {
-    final needed = _shortMinHeight + MediaQuery.textScalerOf(context).scale(_shortMinTextHeight);
+    final needed =
+        _shortMinHeight + _shortMinTextHeight * MediaQuery.textScalerOf(context).scale(1);
     return _buildColumn(
       context,
       constraints,
@@ -172,8 +173,8 @@ class VoicesLayout extends StatelessWidget {
   /// All of it one under another, with the [footer] at the bottom.
   Widget _buildColumn(BuildContext context, BoxConstraints constraints, {required _Footer footer}) {
     final height = constraints.maxHeight;
-    final scaler = MediaQuery.textScalerOf(context);
-    final short = height < _shortMinHeight + scaler.scale(_shortMinTextHeight);
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final short = height < _shortMinHeight + _shortMinTextHeight * textScale;
     final header = _Centered(
       padding: short
           ? const EdgeInsets.fromLTRB(24, 12, 24, 8)
@@ -184,7 +185,7 @@ class VoicesLayout extends StatelessWidget {
         selected: selected,
         sampleSize: short ? 17 : 21,
         spacing: short ? 8 : 16,
-        sideBySide: short && constraints.maxWidth >= scaler.scale(_sideBySideMinWidth),
+        sideBySide: short && constraints.maxWidth >= _sideBySideMinWidth * textScale,
       ),
     );
     final list = _Centered(
@@ -200,7 +201,7 @@ class VoicesLayout extends StatelessWidget {
         ],
       ),
     );
-    final pinned = height >= scaler.scale(_pinnedMinHeight);
+    final pinned = height >= _pinnedMinHeight * textScale;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[

@@ -20,6 +20,7 @@ import 'fake_listening.dart';
 import 'fake_preferences.dart';
 import 'fake_sample_player.dart';
 import 'fake_voice_download.dart';
+import 'sizes.dart';
 
 /// Gives the test window a size in logical pixels, on a screen of the same size.
 void setWindow(WidgetTester tester, Size size) {
@@ -38,8 +39,12 @@ void setWindow(WidgetTester tester, Size size) {
 /// end, and hide the failure and every test after it.
 void _closeAfterTest(BlocBase<Object?> bloc) => addTearDown(() => unawaited(bloc.close()));
 
+/// Draws text at 1.5 as Android does in every test: `--dart-define=ANDROID_TEXT=true`.
+const bool _androidText = bool.fromEnvironment('ANDROID_TEXT');
+
 /// Starts the whole app over in-memory preferences that hold [settings], past the choice of a voice
 /// unless it is the [firstLaunch]; or over [preferences], with what an earlier start left in them.
+/// [textScaler] is for text that does not grow evenly.
 Future<Dependencies> pumpApp(
   WidgetTester tester, {
   AppSettings settings = const AppSettings.defaults(),
@@ -56,6 +61,7 @@ Future<Dependencies> pumpApp(
   IBookNarrator? narrator,
   FakeMediaControls? controls,
   FakeSoundSession? sound,
+  TextScaler? textScaler,
 }) async {
   // The queue of the app: one event at a time in each bloc.
   final transformer = Bloc.transformer;
@@ -92,7 +98,23 @@ Future<Dependencies> pumpApp(
     ..bookDetailsRepository = details ?? FakeBookDetailsRepository()
     ..bookDeletionRepository = deletion ?? FakeBookDeletionRepository()
     ..samplePlayer = samples ?? FakeSamplePlayer();
-  await tester.pumpWidget(dependencies.inject(child: const App()));
+  final scaler =
+      textScaler ??
+      (_androidText && tester.platformDispatcher.textScaleFactor == 1.5
+          ? const AndroidLargeText()
+          : null);
+  await tester.pumpWidget(
+    dependencies.inject(
+      child: scaler == null
+          ? const App()
+          : Builder(
+              builder: (context) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(textScaler: scaler),
+                child: const App(),
+              ),
+            ),
+    ),
+  );
   await tester.pumpAndSettle();
   return dependencies;
 }
