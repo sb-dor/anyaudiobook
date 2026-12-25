@@ -1,3 +1,4 @@
+import 'package:anyaudiobook/_core/layout/fold_side.dart';
 import 'package:anyaudiobook/book_deletion/bloc/book_deletion_bloc.dart';
 import 'package:anyaudiobook/book_deletion/widgets/book_deletion_dialog.dart';
 import 'package:anyaudiobook/initialization/widget/dependencies_scope.dart';
@@ -14,6 +15,7 @@ class BookDeletionConfigWidget extends StatefulWidget {
   static Future<void> show(BuildContext context, {required int bookId, required String title}) =>
       showDialog<void>(
         context: context,
+        anchorPoint: foldAnchorOf(context),
         builder: (context) => BookDeletionConfigWidget(bookId: bookId, title: title),
       );
 

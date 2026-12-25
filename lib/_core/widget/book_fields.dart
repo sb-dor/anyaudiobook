@@ -1,3 +1,4 @@
+import 'package:anyaudiobook/_core/layout/fold_side.dart';
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/_core/widget/language_names.dart';
 import 'package:anyaudiobook/book_adding/models/book_draft.dart';
@@ -81,6 +82,7 @@ class BookFields extends StatelessWidget {
   Future<void> _chooseVoice(BuildContext context) async {
     final voice = await showModalBottomSheet<int>(
       context: context,
+      anchorPoint: foldAnchorOf(context),
       useRootNavigator: true,
       showDragHandle: true,
       isScrollControlled: true,
@@ -101,6 +103,7 @@ class BookFields extends StatelessWidget {
 
   Future<void> _showChapters(BuildContext context) => showModalBottomSheet<void>(
     context: context,
+    anchorPoint: foldAnchorOf(context),
     useRootNavigator: true,
     showDragHandle: true,
     builder: (context) => _Sheet(
@@ -207,6 +210,7 @@ Future<T?> _choose<T>(
   required String Function(T value) label,
 }) => showModalBottomSheet<T>(
   context: context,
+  anchorPoint: foldAnchorOf(context),
   useRootNavigator: true,
   showDragHandle: true,
   isScrollControlled: true,
@@ -374,6 +378,7 @@ class _TextDialog extends StatefulWidget {
     required String text,
   }) => showDialog<String>(
     context: context,
+    anchorPoint: foldAnchorOf(context),
     builder: (context) => _TextDialog(label: label, text: text),
   );
 
@@ -399,7 +404,12 @@ class _TextDialogState extends State<_TextDialog> {
   Widget build(BuildContext context) {
     final localization = Localization.of(context);
     return AlertDialog(
-      title: Text(widget.label),
+      // One word, which large text would break beside a fold in a small window.
+      title: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(widget.label),
+      ),
       scrollable: true,
       content: TextField(
         controller: _text,

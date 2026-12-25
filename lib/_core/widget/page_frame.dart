@@ -1,3 +1,4 @@
+import 'package:anyaudiobook/_core/widget/beside_fold.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/ui.dart' show UiButton;
 
@@ -38,7 +39,7 @@ class PageFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: DisplayFeatureSubScreen(
+    body: PageSide(
       child: SafeArea(
         // The content scrolls behind the system's bar at the bottom, and ends above it.
         bottom: false,
