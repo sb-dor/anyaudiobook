@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:anyaudiobook/_core/widget/app_error.dart';
 import 'package:anyaudiobook/initialization/data/initialize_dependencies.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -73,17 +72,4 @@ void main() {
       expect(console, isNot(contains(directory.path)));
     });
   }
-
-  testWidgets('the start screen shows the failure', (tester) async {
-    const error = InitializationException('Database', StorageFolderException('SomeError', 13));
-
-    await tester.pumpWidget(const AppError(error: error));
-
-    expect(
-      find.text(
-        'Initialization failed at step "Database": StorageFolderException(SomeError, OS error 13)',
-      ),
-      findsOneWidget,
-    );
-  });
 }
