@@ -95,7 +95,9 @@ to the owner with the screens as "ten free voices, English and Russian".
   Total 145,295,768 bytes, shown as "145 MB". **(call)** Separate files instead of the 129 MB
   archive: no slow unpacking on the phone, and each file is checked on its own.
 - A file is fetched in pieces of 2 MB. Finished pieces are kept whatever happens to the app, the
-  connection or the disk; only those on their way are fetched again.
+  connection or the disk; only those on their way are fetched again: up to 3 on Android, 6 on iOS.
+  iOS gets all that are left when the app leaves the front, or it would hardly go on without it.
+  Until the end of that download a pause or a swipe-away on iOS can cost more.
 - A file counts as present only after its size and SHA-256 match. A mismatch deletes that file and
   downloads it again once; a second mismatch is an error with "Try again".
 - Stored in `<application support>/voices/supertonic-3/`, left out of iCloud and Android backups.
