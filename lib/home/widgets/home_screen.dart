@@ -118,6 +118,11 @@ class _TabContent extends StatelessWidget {
       builder: (context, now) {
         final book = hasPlayer ? now.$1 : null;
         final inset = MediaQuery.paddingOf(context);
+        // Beside a fold that runs down it stands at the right, as the buttons of the player do.
+        final before = switch (context.listeningLayout.fold) {
+          final Rect fold when fold.height > fold.width => leftHalfWidthOf(context) + fold.width,
+          _ => 0.0,
+        };
         return Column(
           children: <Widget>[
             Expanded(
@@ -130,7 +135,7 @@ class _TabContent extends StatelessWidget {
             if (book != null)
               Padding(
                 padding: EdgeInsets.fromLTRB(
-                  12 + inset.left,
+                  12 + inset.left + before,
                   0,
                   12 + inset.right,
                   math.max(10, inset.bottom),
