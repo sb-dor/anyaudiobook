@@ -10,6 +10,7 @@ import 'package:anyaudiobook/listening/widgets/listening_layout_view.dart';
 import 'package:anyaudiobook/listening/widgets/notes_pane.dart';
 import 'package:anyaudiobook/listening/widgets/player_icon.dart';
 import 'package:anyaudiobook/listening/widgets/reading_look_sheet.dart';
+import 'package:anyaudiobook/listening/widgets/text_direction_of.dart';
 import 'package:anyaudiobook/narration/data/book_narrator.dart';
 import 'package:anyaudiobook/saved_places/bloc/saved_places_bloc.dart';
 import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
@@ -98,7 +99,11 @@ class _ListeningScreenState extends State<ListeningScreen> {
               },
               notes: (padding) => switch (book) {
                 null => const SizedBox.shrink(),
-                _ => NotesPane(padding: padding, onPlaceOpened: _text.goTo),
+                _ => NotesPane(
+                  padding: padding,
+                  textDirection: textDirectionOf(book),
+                  onPlaceOpened: _text.goTo,
+                ),
               },
               download: now.hasVoices ? null : const VoiceDownloadStatus(),
               pane: _pane,

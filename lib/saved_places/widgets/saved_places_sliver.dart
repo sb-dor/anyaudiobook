@@ -17,9 +17,17 @@ enum SavedPlaceLook {
 
 /// The saved places of the book in its order, or how to make one. They have no colour of their own.
 class SavedPlacesSliver extends StatelessWidget {
-  const SavedPlacesSliver({required this.look, required this.onOpened, super.key});
+  const SavedPlacesSliver({
+    required this.look,
+    required this.direction,
+    required this.onOpened,
+    super.key,
+  });
 
   final SavedPlaceLook look;
+
+  /// The direction of the words of the book.
+  final TextDirection direction;
 
   /// Called with the place that was tapped.
   final ValueChanged<SavedPlace> onOpened;
@@ -39,8 +47,8 @@ class SavedPlacesSliver extends StatelessWidget {
           final place = places[index];
           void open() => onOpened(place);
           return switch (look) {
-            SavedPlaceLook.card => _PlaceCard(place: place, onTap: open),
-            SavedPlaceLook.line => _PlaceLine(place: place, onTap: open),
+            SavedPlaceLook.card => _PlaceCard(place: place, direction: direction, onTap: open),
+            SavedPlaceLook.line => _PlaceLine(place: place, direction: direction, onTap: open),
           };
         },
       ),
@@ -49,9 +57,10 @@ class SavedPlacesSliver extends StatelessWidget {
 }
 
 class _PlaceCard extends StatelessWidget {
-  const _PlaceCard({required this.place, required this.onTap});
+  const _PlaceCard({required this.place, required this.direction, required this.onTap});
 
   final SavedPlace place;
+  final TextDirection direction;
   final VoidCallback onTap;
 
   @override
@@ -78,11 +87,12 @@ class _PlaceCard extends StatelessWidget {
                   PlayerIcon(PlayerIcons.place, size: 22, color: colors.ink),
                   Expanded(
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       spacing: 4,
                       children: <Widget>[
                         Text(
                           place.quote,
+                          textDirection: direction,
                           maxLines: 5,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -108,9 +118,10 @@ class _PlaceCard extends StatelessWidget {
 }
 
 class _PlaceLine extends StatelessWidget {
-  const _PlaceLine({required this.place, required this.onTap});
+  const _PlaceLine({required this.place, required this.direction, required this.onTap});
 
   final SavedPlace place;
+  final TextDirection direction;
   final VoidCallback onTap;
 
   @override
@@ -135,11 +146,12 @@ class _PlaceLine extends StatelessWidget {
                     PlayerIcon(PlayerIcons.place, size: 20, color: muted),
                     Expanded(
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         spacing: 2,
                         children: <Widget>[
                           Text(
-                            Localization.of(context).savedPlaceQuote(place.quote),
+                            place.quote,
+                            textDirection: direction,
                             maxLines: 3,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(fontSize: 14, height: 1.4, color: muted),

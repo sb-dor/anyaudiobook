@@ -1,10 +1,15 @@
+import 'dart:async';
+
 import 'package:anyaudiobook/listening/widgets/listening_tools.dart';
+import 'package:anyaudiobook/listening/widgets/player_icon.dart';
 import 'package:anyaudiobook/narration/data/book_narrator.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/semantics.dart' show SemanticsData;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/ui.dart' show AppColors;
 
+import '../helpers/fake_listening.dart';
 import '../helpers/fake_saved_places.dart';
 import '../helpers/fonts.dart';
 import '../helpers/in_view.dart';
@@ -16,6 +21,11 @@ const Size _phone = Size(390, 844);
 
 // Found by semantics, which there are only within a test.
 Finder get _button => find.bySemanticsLabel('Save place');
+final Finder _placeIcon = find.byWidgetPredicate(
+  (widget) =>
+      widget is PlayerIcon &&
+      const [PlayerIcons.place, PlayerIcons.placeSaved].contains(widget.icon),
+);
 Finder get _contents => find.bySemanticsLabel('Chapters and saved places');
 
 void main() {
@@ -126,6 +136,48 @@ void main() {
       expect(player.places.toggled, ['1: 102']);
     });
 
+    testWidgets('a second tap while the first is being saved does not undo it', (tester) async {
+      await player.open(tester, _phone);
+      final gate = player.places.gate = Completer<void>();
+      Color? color() => tester.widget<PlayerIcon>(_placeIcon).color;
+      final before = color();
+      await tester.tap(_button);
+      await settle(tester);
+      await tester.tap(_button);
+      await settle(tester);
+      // It is no greyer for that.
+      expect(color(), before);
+      expect(
+        tester
+            .widget<InkWell>(find.ancestor(of: _placeIcon, matching: find.byType(InkWell)).first)
+            .onTap,
+        isNotNull,
+      );
+      gate.complete();
+      await settle(tester);
+      expect(player.places.places.keys, [101]);
+      expect(find.text('Saved'), findsOneWidget);
+    });
+
+    testWidgets('nor does one before the button shows what was saved', (tester) async {
+      await player.open(tester, _phone);
+      final first = player.places.gate = Completer<void>();
+      await tester.tap(_button);
+      await read(tester, 102);
+      await tester.tap(_button);
+      // The change of the next sentence is slow and keeps the news of the first one waiting.
+      final second = player.places.gate = Completer<void>();
+      first.complete();
+      await read(tester, 101);
+      expect(player.places.places.keys, [101]);
+      expect(find.text('Save place'), findsOneWidget);
+      await tester.tap(_button);
+      second.complete();
+      await settle(tester);
+      expect(player.places.places.keys, [101, 102]);
+      expect(find.text('Saved'), findsOneWidget);
+    });
+
     testWidgets('says when the mark could not be changed, until the next try', (tester) async {
       await player.open(tester, _phone);
       player.places.failure = Exception('disk');
@@ -139,6 +191,69 @@ void main() {
       await settle(tester);
       expect(find.textContaining('were not changed'), findsNothing);
       expect(find.text('Saved'), findsOneWidget);
+    });
+  });
+
+  group('the message that a mark was not changed', () {
+    final message = find.textContaining('were not changed');
+
+    Future<void> fail(WidgetTester tester) async {
+      player.places.failure = Exception('disk');
+      await tester.tap(_button);
+      await tester.pump();
+      await tester.pump();
+      expect(message, findsOneWidget);
+    }
+
+    testWidgets('while the voice reads on it can be read, and then goes', (tester) async {
+      await player.open(tester, _phone);
+      await read(tester, 101);
+      await fail(tester);
+      for (var sentence = 102; sentence < 109; sentence++) {
+        player.narrator.show(sentence, NarrationStatus.playing);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(message, findsOneWidget, reason: '$sentence');
+      }
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(message, findsNothing);
+    });
+
+    testWidgets('stays for all of a long sentence', (tester) async {
+      await player.open(tester, _phone);
+      await read(tester, 101);
+      await fail(tester);
+      await tester.pump(const Duration(seconds: 30));
+      expect(message, findsOneWidget);
+      player.narrator.show(102, NarrationStatus.playing);
+      await tester.pump();
+      await tester.pump();
+      expect(message, findsNothing);
+    });
+
+    testWidgets('stays while paused, until the listener goes on', (tester) async {
+      await player.open(tester, _phone);
+      await fail(tester);
+      await tester.pump(const Duration(minutes: 5));
+      expect(message, findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Next sentence'));
+      await settle(tester);
+      expect(message, findsNothing);
+    });
+
+    testWidgets('of a second failure has its own time', (tester) async {
+      await player.open(tester, _phone);
+      await fail(tester);
+      await tester.pump(const Duration(seconds: 7));
+      await fail(tester);
+      player.narrator.show(102, NarrationStatus.playing);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 7));
+      expect(message, findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(message, findsNothing);
     });
   });
 
@@ -312,11 +427,14 @@ void main() {
       await settle(tester);
       final places = [
         for (final sentence in const [7, 101])
-          find.descendant(
-            of: playerNotes,
-            matching: find.text('Saved place: “Sentence $sentence.”'),
-          ),
+          find.descendant(of: playerNotes, matching: find.text('Sentence $sentence.')),
       ];
+      final heading = find.descendant(
+        of: playerNotes,
+        matching: find.text('Saved places in this book'),
+      );
+      expect(tester.getSemantics(heading).flagsCollection.isHeader, isTrue);
+      expect(tester.getTopLeft(heading).dy, lessThan(tester.getTopLeft(places[0]).dy));
       expect(tester.getTopLeft(places[0]).dy, lessThan(tester.getTopLeft(places[1]).dy));
       expect(find.descendant(of: playerNotes, matching: find.text('Chapter 26')), findsOneWidget);
 
@@ -334,6 +452,53 @@ void main() {
       find.descendant(of: playerNotes, matching: find.textContaining('Press “Save place”')),
       findsOneWidget,
     );
+    expect(find.text('Saved places in this book'), findsOneWidget);
+  });
+
+  testWidgets('quotes run in the direction of the text of the book', (tester) async {
+    for (final (language, words, direction) in const [
+      ('ar', 'مرحبا بالعالم.', TextDirection.rtl),
+      // The language is not known: the words tell.
+      ('na', 'مرحبا بالعالم.', TextDirection.rtl),
+      ('en', 'Good morning.', TextDirection.ltr),
+    ]) {
+      player = PlayerHarness(
+        book: bookOf([
+          [words, words],
+        ], language: language),
+      );
+      player.places.places[0] = savedPlace(0, quote: words);
+      void expectDirection(Finder around) {
+        final quote = find.descendant(of: around, matching: find.text(words));
+        expect(tester.widget<Text>(quote).textDirection, direction, reason: language);
+        // A short one starts at the side it is read from.
+        final lines = tester.renderObject<RenderParagraph>(
+          find.descendant(of: quote, matching: find.byType(RichText)),
+        );
+        final box = lines
+            .getBoxesForSelection(TextSelection(baseOffset: 0, extentOffset: words.length))
+            .first;
+        final start = tester.getRect(quote).left + box.left;
+        final chapter = tester.getRect(
+          find.descendant(of: around, matching: find.text('Chapter 1')),
+        );
+        expect(
+          start,
+          direction == TextDirection.rtl
+              ? greaterThan(chapter.left + 50)
+              : closeTo(chapter.left, 1),
+          reason: language,
+        );
+      }
+
+      await player.open(tester, const Size(1180, 820));
+      expectDirection(playerNotes);
+      setWindow(tester, _phone);
+      await settle(tester);
+      await openSaved(tester);
+      expectDirection(sheet);
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('thousands of saved places build only what is seen', (tester) async {

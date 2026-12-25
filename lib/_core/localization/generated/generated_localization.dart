@@ -1163,6 +1163,12 @@ abstract class GeneratedLocalization {
   /// **'Saved places'**
   String get savedPlaces;
 
+  /// No description provided for @savedPlacesInBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved places in this book'**
+  String get savedPlacesInBook;
+
   /// No description provided for @savedPlaceSave.
   ///
   /// In en, this message translates to:
@@ -1186,12 +1192,6 @@ abstract class GeneratedLocalization {
   /// In en, this message translates to:
   /// **'Not saved'**
   String get savedPlaceNotSaved;
-
-  /// No description provided for @savedPlaceQuote.
-  ///
-  /// In en, this message translates to:
-  /// **'Saved place: “{quote}”'**
-  String savedPlaceQuote(String quote);
 
   /// No description provided for @savedPlaceChapter.
   ///

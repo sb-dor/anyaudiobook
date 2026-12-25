@@ -3,6 +3,7 @@ import 'package:anyaudiobook/listening/bloc/listening_bloc.dart';
 import 'package:anyaudiobook/listening/models/listening_book.dart';
 import 'package:anyaudiobook/listening/widgets/chapters_pane.dart';
 import 'package:anyaudiobook/listening/widgets/listening_sheet.dart';
+import 'package:anyaudiobook/listening/widgets/text_direction_of.dart';
 import 'package:anyaudiobook/saved_places/bloc/saved_places_bloc.dart';
 import 'package:anyaudiobook/saved_places/widgets/saved_places_sliver.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -76,6 +77,7 @@ class _ContentsSheetState extends State<_ContentsSheet> {
               padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
               sliver: SavedPlacesSliver(
                 look: SavedPlaceLook.card,
+                direction: textDirectionOf(widget.book),
                 onOpened: (place) => widget.onOpened(place.sentence),
               ),
             ),

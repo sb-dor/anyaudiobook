@@ -8,6 +8,7 @@ import 'package:anyaudiobook/listening/widgets/listening_fold_panel.dart';
 import 'package:anyaudiobook/listening/widgets/listening_right_strip.dart';
 import 'package:anyaudiobook/listening/widgets/listening_surface.dart';
 import 'package:anyaudiobook/listening/widgets/listening_tools.dart';
+import 'package:anyaudiobook/listening/widgets/pane_title.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ui/ui.dart' show AppColorsContext, SegmentedSwitch;
 
@@ -397,7 +398,7 @@ class _Columns extends StatelessWidget {
                       spacing: 4,
                       children: <Widget>[
                         parts.back,
-                        Expanded(child: _ColumnTitle(localization.bookChapters)),
+                        Expanded(child: PaneTitle(localization.bookChapters)),
                       ],
                     ),
                   ),
@@ -452,7 +453,7 @@ class _Columns extends StatelessWidget {
                       wide ? 24 : 20,
                       14,
                     ),
-                    child: _ColumnTitle(localization.listeningChapterNotes),
+                    child: PaneTitle(localization.listeningChapterNotes),
                   ),
                   Expanded(
                     child: parts.notes(EdgeInsets.fromLTRB(wide ? 24 : 20, 0, wide ? 24 : 20, 32)),
@@ -465,18 +466,6 @@ class _Columns extends StatelessWidget {
       ],
     );
   }
-}
-
-class _ColumnTitle extends StatelessWidget {
-  const _ColumnTitle(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    header: true,
-    child: Text(text, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-  );
 }
 
 /// The text above a fold that runs across, the buttons on all of what is below it.

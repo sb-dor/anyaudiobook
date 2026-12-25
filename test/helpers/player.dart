@@ -5,6 +5,7 @@ import 'package:anyaudiobook/_core/navigation/app_pages.dart';
 import 'package:anyaudiobook/initialization/models/dependencies.dart';
 import 'package:anyaudiobook/library/widgets/library_screen.dart';
 import 'package:anyaudiobook/listening/bloc/listening_bloc.dart';
+import 'package:anyaudiobook/listening/models/listening_book.dart';
 import 'package:anyaudiobook/listening/widgets/book_text_view.dart';
 import 'package:anyaudiobook/listening/widgets/chapter_time_bar.dart';
 import 'package:anyaudiobook/listening/widgets/chapters_pane.dart';
@@ -26,10 +27,12 @@ import 'sizes.dart';
 
 /// The page of the player in the whole app, between fakes, with a book of 60 chapters at sentence 101.
 class PlayerHarness {
+  /// With another [book], which has the id 1.
+  PlayerHarness({ListeningBook? book})
+    : listening = FakeListeningRepository([book ?? listeningBook(1, chapters: 60, place: 101)]);
+
   final FakeNarrator narrator = FakeNarrator();
-  final FakeListeningRepository listening = FakeListeningRepository([
-    listeningBook(1, chapters: 60, place: 101),
-  ]);
+  final FakeListeningRepository listening;
   final FakeVoiceDownloadRepository voices = FakeVoiceDownloadRepository(directory: '/voices');
   final FakeSavedPlacesRepository places = FakeSavedPlacesRepository();
   late Dependencies dependencies;

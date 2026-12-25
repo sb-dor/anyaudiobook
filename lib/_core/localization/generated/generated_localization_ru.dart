@@ -574,6 +574,9 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
   String get savedPlaces => 'Сохранённые места';
 
   @override
+  String get savedPlacesInBook => 'Сохранённые места в книге';
+
+  @override
   String get savedPlaceSave => 'Сохранить';
 
   @override
@@ -584,11 +587,6 @@ class GeneratedLocalizationRu extends GeneratedLocalization {
 
   @override
   String get savedPlaceNotSaved => 'Не сохранено';
-
-  @override
-  String savedPlaceQuote(String quote) {
-    return 'Сохранённое место: «$quote»';
-  }
 
   @override
   String savedPlaceChapter(int number) {
