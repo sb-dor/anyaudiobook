@@ -616,6 +616,33 @@ void main() {
     expect(back, findsNothing);
   }, variant: platforms);
 
+  testWidgets('a tapped sentence stays where it is until the voice comes there', (tester) async {
+    sentence.value = 10;
+    await pump(tester, _long());
+    for (var step = 0; step < 3; step++) {
+      await tester.drag(find.byType(BookTextView), const Offset(0, -500));
+      await tester.pumpAndSettle();
+    }
+    // The first one of a paragraph, which begins at the left edge.
+    final there = _text(
+      Iterable<int>.generate(
+        60,
+        (p) => p * 3,
+      ).firstWhere((s) => (bookTextRect(tester, _text(s))?.top ?? 0) > 200),
+    );
+    final at = bookTextRect(tester, there)!.top;
+    await tapBookText(tester, there);
+    // The one who decides is busy, and answers late.
+    for (var frame = 0; frame < 12; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(bookTextRect(tester, there)?.top, at, reason: 'frame $frame');
+    }
+    await read(tester, tapped.single);
+    expect(there, _text(tapped.single));
+    expectInUpperThird(tester, there);
+    expect(back, findsNothing);
+  }, variant: platforms);
+
   testWidgets('a finger that takes the text in the middle of a far jump keeps it', (tester) async {
     await pump(tester, _long());
     sentence.value = 150;

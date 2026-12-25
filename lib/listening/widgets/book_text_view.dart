@@ -396,7 +396,7 @@ class _BookScrollController extends ScrollController {
   /// Called before anything but the view and a finger moves the text.
   final VoidCallback onMoved;
 
-  /// Called when a finger that has stopped or moved the text is lifted.
+  /// Called when a finger that has stopped a move of the view itself is lifted.
   final VoidCallback onReleased;
 
   /// Whether the view itself is about to move the text.
@@ -447,11 +447,24 @@ class _BookScrollPosition extends ScrollPositionWithSingleContext {
   final VoidCallback _onMove;
   final VoidCallback _onRelease;
 
+  /// Whether the finger on the text has stopped it on its way.
+  bool _isStopped = false;
+
+  @override
+  ScrollHoldController hold(VoidCallback holdCancelCallback) {
+    // A fling goes on by itself too, but as another activity.
+    _isStopped = activity is DrivenScrollActivity;
+    return super.hold(holdCancelCallback);
+  }
+
   @override
   void goBallistic(double velocity) {
     final held = activity is HoldScrollActivity || activity is DragScrollActivity;
     super.goBallistic(velocity);
-    if (held) _onRelease();
+    if (held && _isStopped) {
+      _isStopped = false;
+      _onRelease();
+    }
   }
 
   @override
