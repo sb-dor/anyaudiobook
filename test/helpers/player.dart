@@ -19,6 +19,7 @@ import 'package:ui/ui.dart' show SegmentedSwitch;
 import 'book_text.dart';
 import 'fake_library.dart';
 import 'fake_listening.dart';
+import 'fake_notes.dart';
 import 'fake_saved_places.dart';
 import 'fake_voice_download.dart';
 import 'in_view.dart';
@@ -35,6 +36,8 @@ class PlayerHarness {
   final FakeListeningRepository listening;
   final FakeVoiceDownloadRepository voices = FakeVoiceDownloadRepository(directory: '/voices');
   final FakeSavedPlacesRepository places = FakeSavedPlacesRepository();
+  final FakeNotes notes = FakeNotes();
+  final FakeMediaControls controls = FakeMediaControls();
   late Dependencies dependencies;
 
   Future<void> open(WidgetTester tester, Size window, {DisplayFeature? fold}) async {
@@ -47,6 +50,8 @@ class PlayerHarness {
       narrator: narrator,
       listening: listening,
       savedPlaces: places,
+      notes: notes,
+      controls: controls,
     );
     AppNavigator.rootOf(tester.element(find.byType(LibraryScreen, skipOffstage: false)))!
         .show(ListeningPage(1));
