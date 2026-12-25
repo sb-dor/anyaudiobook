@@ -457,7 +457,7 @@ void main() {
               final reason = '$pane, the fold at $percent %';
               expect(tester.takeException(), isNull, reason: reason);
               // A heading of the book in a column of 150 px goes on in the next line.
-              expectWholeWords(tester, except: text);
+              expectWholeWords(tester, exceptIn: text);
               expectClearOf(tester, bounds);
               await expectLater(tester, meetsGuideline(androidTapTargetGuideline), reason: reason);
               for (final label

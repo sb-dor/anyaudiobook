@@ -2,6 +2,7 @@ import 'package:anyaudiobook/_core/layout/device_kind.dart';
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/_core/navigation/app_navigator.dart';
 import 'package:anyaudiobook/_core/widget/page_frame.dart';
+import 'package:anyaudiobook/_core/widget/page_heading.dart';
 import 'package:anyaudiobook/voice_download/bloc/voice_download_bloc.dart';
 import 'package:anyaudiobook/voice_download/models/voice_download_problem.dart';
 import 'package:anyaudiobook/voice_download/models/voice_files.dart';
@@ -242,13 +243,7 @@ class _Problem extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 20),
-        Semantics(
-          header: true,
-          child: Text(
-            title,
-            style: const TextStyle(fontSize: 28, height: 1.18, fontWeight: FontWeight.w700),
-          ),
-        ),
+        PageHeading(title),
         const SizedBox(height: 20),
         Text(text, style: TextStyle(fontSize: 17, height: 1.5, color: colors.muted)),
       ],

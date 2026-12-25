@@ -3,7 +3,9 @@ import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/_core/navigation/app_navigator.dart';
 import 'package:anyaudiobook/_core/navigation/app_pages.dart';
 import 'package:anyaudiobook/_core/widget/book_fields.dart';
+import 'package:anyaudiobook/_core/widget/message_bar.dart';
 import 'package:anyaudiobook/_core/widget/page_frame.dart';
+import 'package:anyaudiobook/_core/widget/page_heading.dart';
 import 'package:anyaudiobook/book_adding/bloc/book_adding_bloc.dart';
 import 'package:anyaudiobook/book_adding/models/book_draft.dart';
 import 'package:anyaudiobook/book_adding/models/prepared_book.dart';
@@ -61,8 +63,7 @@ class _BookAddingScreenState extends State<BookAddingScreen> {
       page = BookProblemPage(data.problem, noSpace: data.noSpace, colorIndex: widget.colorIndex);
     } else if (data.addedId case final int id) {
       if (data.alreadyAdded) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(Localization.of(context).bookAlreadyAdded)));
+        showMessage(context, Localization.of(context).bookAlreadyAdded);
         page = ListeningPage(id);
       } else {
         page = _listen ? ListeningPage(id, play: true) : null;
@@ -208,13 +209,7 @@ class _Reading extends StatelessWidget {
       children: <Widget>[
         const FileMark(),
         const SizedBox(height: 20),
-        Semantics(
-          header: true,
-          child: Text(
-            localization.bookReading,
-            style: const TextStyle(fontSize: 28, height: 1.18, fontWeight: FontWeight.w700),
-          ),
-        ),
+        PageHeading(localization.bookReading),
         const SizedBox(height: 8),
         if (data.fileName case final String name)
           Text(

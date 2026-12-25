@@ -64,6 +64,7 @@ class VoiceSampleLanguage extends StatelessWidget {
     child: BlocSelector<VoiceSampleBloc, VoiceSampleState, bool>(
       selector: (state) => state.data.russian,
       builder: (context, russian) => SegmentedSwitch<bool>(
+        shrinksLabels: true,
         // Each language by its own name, in both languages of the app.
         segments: const <bool, String>{false: 'English', true: 'Русский'},
         selected: russian,

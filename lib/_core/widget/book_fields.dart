@@ -1,3 +1,4 @@
+import 'package:anyaudiobook/_core/layout/fold_side.dart';
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/_core/widget/language_names.dart';
 import 'package:anyaudiobook/book_adding/models/book_draft.dart';
@@ -81,7 +82,9 @@ class BookFields extends StatelessWidget {
   Future<void> _chooseVoice(BuildContext context) async {
     final voice = await showModalBottomSheet<int>(
       context: context,
+      anchorPoint: foldAnchorOf(context),
       useRootNavigator: true,
+      useSafeArea: true,
       showDragHandle: true,
       isScrollControlled: true,
       builder: (context) => _Sheet(
@@ -101,7 +104,9 @@ class BookFields extends StatelessWidget {
 
   Future<void> _showChapters(BuildContext context) => showModalBottomSheet<void>(
     context: context,
+    anchorPoint: foldAnchorOf(context),
     useRootNavigator: true,
+    useSafeArea: true,
     showDragHandle: true,
     builder: (context) => _Sheet(
       title: Localization.of(context).bookChapters,
@@ -207,7 +212,9 @@ Future<T?> _choose<T>(
   required String Function(T value) label,
 }) => showModalBottomSheet<T>(
   context: context,
+  anchorPoint: foldAnchorOf(context),
   useRootNavigator: true,
+  useSafeArea: true,
   showDragHandle: true,
   isScrollControlled: true,
   builder: (context) => _Sheet(
@@ -228,7 +235,8 @@ Future<T?> _choose<T>(
   ),
 );
 
-/// A titled sheet at the bottom of the window, at most most of its height; [child] scrolls.
+/// A titled sheet at the bottom of the window, at most most of its height; [child] scrolls, and keeps
+/// its end clear of the system's bar at the bottom.
 class _Sheet extends StatelessWidget {
   const _Sheet({required this.title, required this.child});
 
@@ -237,6 +245,7 @@ class _Sheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SafeArea(
+    bottom: false,
     child: ConstrainedBox(
       constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .75),
       child: Column(
@@ -267,7 +276,7 @@ class _SheetList extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListView.builder(
     shrinkWrap: true,
-    padding: const EdgeInsets.only(bottom: 16),
+    padding: EdgeInsets.only(bottom: 16 + MediaQuery.paddingOf(context).bottom),
     itemCount: itemCount,
     itemBuilder: itemBuilder,
   );
@@ -298,7 +307,12 @@ class _Editable extends StatelessWidget {
   );
 }
 
-/// One field: its name at the left, its value at the right.
+/// A window narrower than this, for text of the usual size, has no room for the longest value beside
+/// the name of its field.
+const double _besideMinWidth = 230;
+
+/// One field: its name at the left, its value at the right, or under the name where large text
+/// leaves no room beside it.
 class _Row extends StatelessWidget {
   const _Row({required this.label, required this.value, required this.onTap});
 
@@ -309,6 +323,25 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    // By the window and not by a LayoutBuilder, as in PageHeading.
+    final beside =
+        MediaQuery.sizeOf(context).width >=
+        _besideMinWidth * MediaQuery.textScalerOf(context).scale(1);
+    final name = Text(label, style: TextStyle(fontSize: 15, color: colors.muted));
+    final content = Row(
+      mainAxisAlignment: beside ? MainAxisAlignment.end : MainAxisAlignment.spaceBetween,
+      spacing: 4,
+      children: <Widget>[
+        Flexible(
+          child: Text(
+            value,
+            textAlign: beside ? TextAlign.end : TextAlign.start,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          ),
+        ),
+        const ExcludeSemantics(child: Icon(Icons.chevron_right, size: 18)),
+      ],
+    );
     return MergeSemantics(
       child: Semantics(
         button: true,
@@ -320,32 +353,18 @@ class _Row extends StatelessWidget {
               border: Border(bottom: BorderSide(color: colors.line)),
             ),
             padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Row(
-              // Both shrink when they must; the value stays at the edge when they need not.
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              spacing: 16,
-              children: <Widget>[
-                Flexible(
-                  child: Text(label, style: TextStyle(fontSize: 15, color: colors.muted)),
-                ),
-                Flexible(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 4,
+            child: beside
+                ? Row(
+                    spacing: 16,
                     children: <Widget>[
-                      Flexible(
-                        child: Text(
-                          value,
-                          textAlign: TextAlign.end,
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                      const ExcludeSemantics(child: Icon(Icons.chevron_right, size: 18)),
+                      name,
+                      Expanded(child: content),
                     ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[name, content],
                   ),
-                ),
-              ],
-            ),
           ),
         ),
       ),
@@ -363,6 +382,7 @@ class _TextDialog extends StatefulWidget {
     required String text,
   }) => showDialog<String>(
     context: context,
+    anchorPoint: foldAnchorOf(context),
     builder: (context) => _TextDialog(label: label, text: text),
   );
 
@@ -388,7 +408,12 @@ class _TextDialogState extends State<_TextDialog> {
   Widget build(BuildContext context) {
     final localization = Localization.of(context);
     return AlertDialog(
-      title: Text(widget.label),
+      // One word, which large text would break beside a fold in a small window.
+      title: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(widget.label),
+      ),
       scrollable: true,
       content: TextField(
         controller: _text,

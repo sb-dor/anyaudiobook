@@ -48,6 +48,13 @@ changed for them, not which files changed. See `docs/rules/configuration.md`, "C
 - On a Mac Space plays and pauses in the player, the left and right arrows move by a sentence, and
   with Shift by a paragraph.
 - On Notes and Voices a small bar shows the book being read, and pauses it.
+- On a phone folded halfway nothing stands on the fold on any page: the books and the voices are on
+  the upper half with their buttons below, or each half has its own part.
+- On a low screen with large text a voice can be seen and heard before the voices are downloaded.
+- On a phone held sideways the pages reach the edges of the screen, also beside the camera, and lists
+  scroll behind the bar at the bottom.
+- In small windows with large text no button is cut off and no word of the app is broken.
+- On a Mac the window can be made no smaller than the pages need.
 
 ## [1.0.0] - 2026-12-24
 

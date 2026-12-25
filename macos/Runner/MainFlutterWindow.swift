@@ -9,6 +9,8 @@ class MainFlutterWindow: NSWindow {
     let windowFrame = self.frame
     self.contentViewController = flutterViewController
     self.setFrame(windowFrame, display: true)
+    // The smallest window the pages are laid out for on a computer.
+    self.contentMinSize = NSSize(width: 360, height: 480)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
     workActivity = WorkActivity(messenger: flutterViewController.engine.binaryMessenger)

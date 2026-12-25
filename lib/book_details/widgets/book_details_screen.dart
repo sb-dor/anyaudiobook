@@ -1,3 +1,4 @@
+import 'package:anyaudiobook/_core/layout/fold_side.dart';
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/_core/navigation/app_navigator.dart';
 import 'package:anyaudiobook/_core/navigation/app_pages.dart';
@@ -81,6 +82,7 @@ class _BookState extends State<_Book> {
     final localization = Localization.of(context);
     final discard = await showDialog<bool>(
       context: context,
+      anchorPoint: foldAnchorOf(context),
       builder: (context) => AlertDialog(
         title: Text(localization.discardTitle),
         scrollable: true,

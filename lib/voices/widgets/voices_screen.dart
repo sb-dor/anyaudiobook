@@ -1,6 +1,8 @@
+import 'package:anyaudiobook/_core/layout/fold_side.dart';
 import 'package:anyaudiobook/_core/layout/listening_layout.dart';
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/_core/widget/link_line.dart';
+import 'package:anyaudiobook/_core/widget/message_bar.dart';
 import 'package:anyaudiobook/initialization/widget/dependencies_scope.dart';
 import 'package:anyaudiobook/settings/bloc/settings_bloc.dart';
 import 'package:anyaudiobook/voice_download/bloc/voice_download_bloc.dart';
@@ -29,25 +31,23 @@ class VoicesScreen extends StatelessWidget {
     };
     return Scaffold(
       body: VoiceSampleConfigWidget(
-        child: SafeArea(
-          bottom: false,
-          child: BlocSelector<SettingsBloc, SettingsState, int>(
-            bloc: settings,
-            selector: (state) => state.data.defaultVoice,
-            builder: (context, voice) => VoicesLayout(
-              title: Localization.of(context).voicesTitle,
-              titleStyle: TextStyle(
-                fontSize: layout.tabs == TabsPlace.leftRail ? 34 : 30,
-                height: 1.15,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -.3,
-              ),
-              selected: voice,
-              onSelected: (voice) => settings.add(SettingsEvent.defaultVoiceChanged(voice)),
-              footer: const _OnDevice(),
-              listEnd: const _Terms(),
-              halves: halves ? (left: leftHalfWidthOf(context), gap: fold?.width ?? 0) : null,
+        child: BlocSelector<SettingsBloc, SettingsState, int>(
+          bloc: settings,
+          selector: (state) => state.data.defaultVoice,
+          builder: (context, voice) => VoicesLayout(
+            title: Localization.of(context).voicesTitle,
+            titleStyle: TextStyle(
+              fontSize: layout.tabs == TabsPlace.leftRail ? 34 : 30,
+              height: 1.15,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -.3,
             ),
+            selected: voice,
+            onSelected: (voice) => settings.add(SettingsEvent.defaultVoiceChanged(voice)),
+            footerBuilder: (context, hasTerms) => _OnDevice(hasTerms: hasTerms),
+            listEndBuilder: (context, hasTerms) => _Terms(hasOffer: hasTerms),
+            fold: fold,
+            halves: halves ? (left: leftHalfWidthOf(context), gap: fold?.width ?? 0) : null,
           ),
         ),
       ),
@@ -55,34 +55,41 @@ class VoicesScreen extends StatelessWidget {
   }
 }
 
-/// The terms of the voices, where the offer to download them, which has its own, is not shown.
+/// The terms of the voices. Where the offer to download them is shown, it has its own with it, unless
+/// they are left to stand here.
 class _Terms extends StatelessWidget {
-  const _Terms();
+  const _Terms({required this.hasOffer});
+
+  /// Whether the terms of the offer stand here.
+  final bool hasOffer;
 
   @override
   Widget build(BuildContext context) => BlocSelector<VoiceDownloadBloc, VoiceDownloadState, bool>(
     bloc: DependenciesScope.of(context).voiceDownloadBloc,
     selector: (state) => state.data is VoicesMissing,
-    builder: (context, missing) => missing
-        ? const SizedBox.shrink()
-        : Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: LinkLine(
-              Localization.of(context).voicesTermsAgain,
-              onTap: () => showVoiceTerms(context),
-            ),
-          ),
+    builder: (context, missing) => switch (missing) {
+      true when hasOffer => const VoiceDownloadTerms(),
+      true => const SizedBox.shrink(),
+      false => LinkLine(
+        Localization.of(context).voicesTermsAgain,
+        onTap: () => showVoiceTerms(context),
+      ),
+    },
   );
 }
 
 /// What there is of the voices on this device, and what can be done about it.
 class _OnDevice extends StatelessWidget {
-  const _OnDevice();
+  const _OnDevice({required this.hasTerms});
+
+  /// Whether an offer to download them has its terms with it.
+  final bool hasTerms;
 
   Future<void> _remove(BuildContext context) async {
     final bloc = DependenciesScope.of(context).voiceDownloadBloc;
     final confirmed = await showDialog<bool>(
       context: context,
+      anchorPoint: foldAnchorOf(context),
       builder: (context) => const _RemovalDialog(),
     );
     if (confirmed ?? false) bloc.add(const VoiceDownloadEvent.remove());
@@ -96,9 +103,7 @@ class _OnDevice extends StatelessWidget {
       bloc: bloc,
       // Of what is there, only the removal can fail.
       listenWhen: (_, state) => state is VoiceDownload$ErrorState && state.data is VoicesReady,
-      listener: (context, _) =>
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(localization.voicesNotRemoved))),
+      listener: (context, _) => showMessage(context, localization.voicesNotRemoved),
       builder: (context, state) => switch (state.data) {
         VoicesReady() => VoiceStatusRow(
           text: localization.voicesUse(voiceMegabytes),
@@ -108,7 +113,7 @@ class _OnDevice extends StatelessWidget {
             onPressed: state is VoiceDownload$ProcessingState ? null : () => _remove(context),
           ),
         ),
-        _ => const VoiceDownloadStatus(),
+        _ => VoiceDownloadStatus(hasTerms: hasTerms),
       },
     );
   }

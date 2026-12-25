@@ -8,13 +8,12 @@ const double _drawingMinHeight = 560;
 
 /// The library before its first book.
 class EmptyLibrary extends StatelessWidget {
-  const EmptyLibrary({required this.title, required this.onAdd, this.fold, super.key});
+  const EmptyLibrary({required this.title, required this.onAdd, super.key});
 
   final String title;
-  final VoidCallback onAdd;
 
-  /// The fold that may run down the screen: everything stays on one side of it.
-  final Rect? fold;
+  /// Null where the button that adds a book stands elsewhere.
+  final VoidCallback? onAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +27,7 @@ class EmptyLibrary extends StatelessWidget {
       ),
       DeviceKind.mac => (localization.libraryEmptyTitleMac, localization.libraryEmptyTextMac),
     };
-    final content = Column(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Padding(
@@ -39,13 +38,17 @@ class EmptyLibrary extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: Semantics(
                 header: true,
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 30,
-                    height: 1.15,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -.3,
+                // One word, which large text would break in a narrow window.
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 30,
+                      height: 1.15,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -.3,
+                    ),
                   ),
                 ),
               ),
@@ -56,7 +59,7 @@ class EmptyLibrary extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, constraints) => Center(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+                padding: EdgeInsets.fromLTRB(24, 16, 24, 24 + MediaQuery.paddingOf(context).bottom),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 420),
                   child: Column(
@@ -86,11 +89,7 @@ class EmptyLibrary extends StatelessWidget {
                           ),
                         ],
                       ),
-                      UiButton.primary(
-                        label: localization.libraryChooseFile,
-                        icon: Icons.insert_drive_file_outlined,
-                        onPressed: onAdd,
-                      ),
+                      if (onAdd case final VoidCallback onAdd) ChooseFileButton(onAdd: onAdd),
                     ],
                   ),
                 ),
@@ -100,20 +99,21 @@ class EmptyLibrary extends StatelessWidget {
         ),
       ],
     );
-    return switch (fold) {
-      final Rect fold when fold.height > fold.width => Align(
-        alignment: Alignment.centerLeft,
-        child: LayoutBuilder(
-          builder: (context, constraints) => SizedBox(
-            // What the content has to the left of the fold, whatever stands at its sides.
-            width: fold.left - (MediaQuery.sizeOf(context).width - constraints.maxWidth),
-            child: content,
-          ),
-        ),
-      ),
-      _ => content,
-    };
   }
+}
+
+/// The button of a library without books.
+class ChooseFileButton extends StatelessWidget {
+  const ChooseFileButton({required this.onAdd, super.key});
+
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) => UiButton.primary(
+    label: Localization.of(context).libraryChooseFile,
+    icon: Icons.insert_drive_file_outlined,
+    onPressed: onAdd,
+  );
 }
 
 /// A book not there yet: an outline with lines, one of them the voice's.

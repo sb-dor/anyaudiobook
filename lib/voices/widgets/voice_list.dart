@@ -70,7 +70,6 @@ class _VoiceRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final localization = Localization.of(context);
     final colors = context.colors;
-    final note = TextStyle(fontSize: 13, color: colors.muted);
     return Material(
       color: colors.surface,
       shape: RoundedRectangleBorder(
@@ -117,13 +116,12 @@ class _VoiceRow extends StatelessWidget {
                                   Wrap(
                                     spacing: 8,
                                     children: <Widget>[
-                                      Text(
+                                      _Note(
                                         voice.female
                                             ? localization.voiceFemale
                                             : localization.voiceMale,
-                                        style: note,
                                       ),
-                                      if (isDefault) Text(localization.voiceDefault, style: note),
+                                      if (isDefault) _Note(localization.voiceDefault),
                                     ],
                                   ),
                                 ],
@@ -143,6 +141,20 @@ class _VoiceRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// What is said of a voice under its name. Beside a fold in a small window large text shrinks to the
+/// width instead of breaking a word.
+class _Note extends StatelessWidget {
+  const _Note(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Text(text, style: TextStyle(fontSize: 13, color: context.colors.muted)),
+  );
 }
 
 /// Plays the sample of a voice, and stops it.

@@ -1,7 +1,10 @@
+import 'package:anyaudiobook/_core/layout/fold_side.dart';
 import 'package:anyaudiobook/_core/layout/listening_layout.dart';
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/_core/navigation/app_navigator.dart';
 import 'package:anyaudiobook/_core/navigation/app_pages.dart';
+import 'package:anyaudiobook/_core/widget/above_fold.dart';
+import 'package:anyaudiobook/_core/widget/beside_fold.dart';
 import 'package:anyaudiobook/library/bloc/library_bloc.dart';
 import 'package:anyaudiobook/library/models/library_book.dart';
 import 'package:anyaudiobook/library/widgets/continue_card.dart';
@@ -21,6 +24,11 @@ const double _readingWidth = 560;
 /// A narrower window has no room for a grid of covers.
 const double _gridMinWidth = 600;
 
+/// The half with the other books holds two covers beside each other from this width on, and by
+/// [_coversMinTextWidth] more for the words below them, for text of the usual size.
+const double _coversMinWidth = 100;
+const double _coversMinTextWidth = 120;
+
 /// The Library tab.
 class LibraryScreen extends StatelessWidget {
   const LibraryScreen({required this.onAdd, super.key});
@@ -29,53 +37,131 @@ class LibraryScreen extends StatelessWidget {
   final VoidCallback onAdd;
 
   @override
+  Widget build(BuildContext context) => Scaffold(
+    body: BlocBuilder<LibraryBloc, LibraryState>(
+      builder: (context, state) {
+        final layout = context.listeningLayout;
+        if (layout.panes == ListeningPanes.foldAcross) {
+          return _AcrossFold(data: state.data, onAdd: onAdd, fold: layout.fold!);
+        }
+        // The books scroll behind the system's bar at the bottom, and end above it.
+        return SafeArea(
+          bottom: false,
+          child: _Books(data: state.data, onAdd: onAdd, layout: layout),
+        );
+      },
+    ),
+  );
+}
+
+/// The book opened last: the first one, once any was opened.
+LibraryBook? _currentOf(List<LibraryBook> books) => switch (books) {
+  [final book, ...] when book.openedAt != null => book,
+  _ => null,
+};
+
+/// What there is of the library, in a window without a fold that runs across.
+class _Books extends StatelessWidget {
+  const _Books({required this.data, required this.onAdd, required this.layout});
+
+  final LibraryData data;
+  final VoidCallback onAdd;
+  final ListeningLayout layout;
+
+  @override
   Widget build(BuildContext context) {
-    final layout = context.listeningLayout;
-    final window = MediaQuery.sizeOf(context);
-    return Scaffold(
-      body: SafeArea(
-        child: BlocBuilder<LibraryBloc, LibraryState>(
-          builder: (context, state) {
-            final data = state.data;
-            final title = Localization.of(context).libraryTitle;
-            if (data.error != null) return _LoadError(title: title);
-            final books = data.books;
-            // The first answer comes within a frame or two: nothing to wait for on screen.
-            if (books == null) return _Header(title: title);
-            final current = switch (books) {
-              [final book, ...] when book.openedAt != null => book,
-              _ => null,
-            };
-            final fold = layout.fold;
-            final form = switch (layout.panes) {
-              _ when fold != null && fold.height > fold.width => _Form.halves,
-              ListeningPanes.textAndPane when fold == null && current != null => _Form.halves,
-              ListeningPanes.foldAcross => _Form.list,
-              _ when window.width >= _gridMinWidth => _Form.grid,
-              _ => _Form.list,
-            };
-            if (books.isEmpty) {
-              return EmptyLibrary(title: title, onAdd: onAdd, fold: fold);
-            }
-            return switch (form) {
-              _Form.list => _List(
-                books: books,
-                current: current,
-                onAdd: onAdd,
-                short: layout.controls == ControlsPlace.rightEdge,
-              ),
-              _Form.grid => _Grid(books: books, current: current, onAdd: onAdd),
-              _Form.halves => _Halves(books: books, current: current, onAdd: onAdd, fold: fold),
-            };
-          },
-        ),
+    final title = Localization.of(context).libraryTitle;
+    // A fold that counts runs down here.
+    final fold = layout.fold;
+    if (data.error != null) return BesideFold(child: _LoadError(title: title));
+    final books = data.books;
+    // The first answer comes within a frame or two: nothing to wait for on screen.
+    if (books == null) return BesideFold(child: _Header(title: title));
+    if (books.isEmpty) {
+      return BesideFold(
+        child: EmptyLibrary(title: title, onAdd: onAdd),
+      );
+    }
+    final current = _currentOf(books);
+    final form = switch (layout.panes) {
+      _ when fold != null => _Form.halves,
+      ListeningPanes.textAndPane when current != null => _Form.halves,
+      _ when MediaQuery.sizeOf(context).width >= _gridMinWidth => _Form.grid,
+      _ => _Form.list,
+    };
+    final list = _List(
+      books: books,
+      current: current,
+      onAdd: onAdd,
+      short: layout.controls == ControlsPlace.rightEdge,
+    );
+    return switch (form) {
+      _Form.list => list,
+      _Form.grid => _Grid(books: books, current: current, onAdd: onAdd),
+      _Form.halves => LayoutBuilder(
+        builder: (context, constraints) {
+          final scaler = MediaQuery.textScalerOf(context);
+          final left = leftHalfWidthOf(context);
+          final right = constraints.maxWidth - left - (fold?.width ?? 0);
+          // A small window has no room for the two parts beside the fold.
+          return fold == null ||
+                  fitsBesideFold(left, scaler) &&
+                      right >= _coversMinWidth + _coversMinTextWidth * scaler.scale(1)
+              ? _Halves(books: books, onAdd: onAdd, fold: fold)
+              : BesideFold(child: list);
+        },
       ),
+    };
+  }
+}
+
+/// The library over a [fold] that runs across: the books above it, and below it the button of the
+/// page, by the tabs and the thumbs.
+class _AcrossFold extends StatelessWidget {
+  const _AcrossFold({required this.data, required this.onAdd, required this.fold});
+
+  final LibraryData data;
+  final VoidCallback onAdd;
+  final Rect fold;
+
+  @override
+  Widget build(BuildContext context) {
+    final localization = Localization.of(context);
+    final title = localization.libraryTitle;
+    final books = data.books;
+    return AboveFold(
+      fold: fold,
+      actions: switch (books) {
+        _ when data.error != null => const _LoadAgain(),
+        null => const SizedBox.shrink(),
+        [] => ChooseFileButton(onAdd: onAdd),
+        _ => UiButton.primary(
+          label: localization.libraryAddBook,
+          icon: Icons.add,
+          onPressed: onAdd,
+        ),
+      },
+      contentBuilder: (context, hasActions) => switch (books) {
+        _ when data.error != null => _LoadError(title: title, hasButton: hasActions),
+        null => _Header(title: title),
+        [] => EmptyLibrary(title: title, onAdd: hasActions ? onAdd : null),
+        final books => _List(
+          books: books,
+          current: _currentOf(books),
+          onAdd: onAdd,
+          hasAdd: hasActions,
+          short: true,
+        ),
+      },
     );
   }
 }
 
 void _open(BuildContext context, LibraryBook book, {bool play = false}) =>
     AppNavigator.rootOf(context)?.show(ListeningPage(book.id, play: play));
+
+/// What the end of a list keeps clear of: the system's bar at the bottom of the window.
+double _bottomInset(BuildContext context) => MediaQuery.paddingOf(context).bottom;
 
 /// The title of the screen with what stands at its right.
 class _Header extends StatelessWidget {
@@ -110,13 +196,18 @@ class _Header extends StatelessWidget {
                 ? _Heading(title)
                 : Semantics(
                     header: true,
-                    child: Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: large ? 34 : 30,
-                        height: 1.15,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -.3,
+                    // One word, which large text would break in a narrow window.
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        title,
+                        style: TextStyle(
+                          fontSize: large ? 34 : 30,
+                          height: 1.15,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -.3,
+                        ),
                       ),
                     ),
                   ),
@@ -160,6 +251,7 @@ class _List extends StatelessWidget {
     required this.current,
     required this.onAdd,
     required this.short,
+    this.hasAdd = true,
   });
 
   final List<LibraryBook> books;
@@ -168,6 +260,9 @@ class _List extends StatelessWidget {
 
   /// A low window has a smaller Continue card.
   final bool short;
+
+  /// Whether the button that adds a book is in the header.
+  final bool hasAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -180,7 +275,7 @@ class _List extends StatelessWidget {
           children: <Widget>[
             _Header(
               title: Localization.of(context).libraryTitle,
-              action: _AddIcon(onAdd: onAdd),
+              action: hasAdd ? _AddIcon(onAdd: onAdd) : null,
             ),
             Expanded(
               child: CustomScrollView(
@@ -198,7 +293,7 @@ class _List extends StatelessWidget {
                       ),
                     ),
                   SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+                    padding: EdgeInsets.fromLTRB(24, 0, 24, 20 + _bottomInset(context)),
                     sliver: SliverList.builder(
                       itemCount: others.length,
                       itemBuilder: (context, index) => LibraryBookRow(
@@ -272,7 +367,7 @@ class _Grid extends StatelessWidget {
                 sliver: SliverToBoxAdapter(child: _Heading(localization.libraryAllBooks)),
               ),
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(40, 0, 40, 32),
+                padding: EdgeInsets.fromLTRB(40, 0, 40, 32 + _bottomInset(context)),
                 sliver: LibraryBookGrid(
                   books: books,
                   coverWidth: 172,
@@ -287,16 +382,12 @@ class _Grid extends StatelessWidget {
   }
 }
 
+/// The book opened last at the left, or else the one added last, and the others at the right.
 class _Halves extends StatelessWidget {
-  const _Halves({
-    required this.books,
-    required this.current,
-    required this.onAdd,
-    required this.fold,
-  });
+  const _Halves({required this.books, required this.onAdd, required this.fold});
 
+  /// At least one.
   final List<LibraryBook> books;
-  final LibraryBook? current;
   final VoidCallback onAdd;
 
   /// The fold that runs down the screen, if there is one: nothing crosses it.
@@ -305,8 +396,8 @@ class _Halves extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final localization = Localization.of(context);
-    final current = this.current;
-    final others = current == null ? books : books.sublist(1);
+    final first = books.first;
+    final others = books.sublist(1);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -320,17 +411,16 @@ class _Halves extends StatelessWidget {
                 // In line with the card below.
                 padding: const EdgeInsets.fromLTRB(32, 12, 28, 8),
               ),
-              if (current != null)
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(32, 8, 28, 24),
-                    child: ContinueCard(
-                      book: current,
-                      coverWidth: 152,
-                      onContinue: () => _open(context, current, play: true),
-                    ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(32, 8, 28, 24 + _bottomInset(context)),
+                  child: ContinueCard(
+                    book: first,
+                    coverWidth: 152,
+                    onContinue: () => _open(context, first, play: true),
                   ),
                 ),
+              ),
             ],
           ),
         ),
@@ -339,11 +429,7 @@ class _Halves extends StatelessWidget {
           child: Column(
             children: <Widget>[
               _Header(
-                title: others.isEmpty
-                    ? ''
-                    : current == null
-                    ? localization.libraryAllBooks
-                    : localization.libraryOtherBooks,
+                title: others.isEmpty ? '' : localization.libraryOtherBooks,
                 small: true,
                 padding: const EdgeInsets.fromLTRB(28, 12, 12, 8),
                 action: _AddIcon(onAdd: onAdd),
@@ -353,7 +439,7 @@ class _Halves extends StatelessWidget {
                   key: const PageStorageKey<String>('library-halves'),
                   slivers: <Widget>[
                     SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(28, 0, 24, 24),
+                      padding: EdgeInsets.fromLTRB(28, 0, 24, 24 + _bottomInset(context)),
                       sliver: LibraryBookGrid(
                         books: others,
                         coverWidth: 136,
@@ -373,9 +459,12 @@ class _Halves extends StatelessWidget {
 
 /// The library could not be read.
 class _LoadError extends StatelessWidget {
-  const _LoadError({required this.title});
+  const _LoadError({required this.title, this.hasButton = true});
 
   final String title;
+
+  /// Whether the button that tries again is here.
+  final bool hasButton;
 
   @override
   Widget build(BuildContext context) {
@@ -387,7 +476,7 @@ class _LoadError extends StatelessWidget {
         Expanded(
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(24) + EdgeInsets.only(bottom: _bottomInset(context)),
               child: Column(
                 spacing: 16,
                 children: <Widget>[
@@ -396,10 +485,7 @@ class _LoadError extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 17, color: context.colors.muted),
                   ),
-                  UiButton.secondary(
-                    label: localization.tryAgainButton,
-                    onPressed: () => context.read<LibraryBloc>().add(const LibraryEvent.load()),
-                  ),
+                  if (hasButton) const _LoadAgain(),
                 ],
               ),
             ),
@@ -408,4 +494,14 @@ class _LoadError extends StatelessWidget {
       ],
     );
   }
+}
+
+class _LoadAgain extends StatelessWidget {
+  const _LoadAgain();
+
+  @override
+  Widget build(BuildContext context) => UiButton.secondary(
+    label: Localization.of(context).tryAgainButton,
+    onPressed: () => context.read<LibraryBloc>().add(const LibraryEvent.load()),
+  );
 }

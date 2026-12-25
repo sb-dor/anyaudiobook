@@ -27,3 +27,36 @@ Future<void> settle(WidgetTester tester) async {
   await tester.pump(const Duration(seconds: 1));
   await tester.pump(const Duration(seconds: 1));
 }
+
+/// Text half as large again, as Android 14 and later draws it: small text grows by all of the
+/// setting, large text less, and from 30 on not at all.
+class AndroidLargeText extends TextScaler {
+  const AndroidLargeText();
+
+  static const List<(double, double)> _sizes = <(double, double)>[
+    (0, 0),
+    (8, 12),
+    (10, 15),
+    (12, 18),
+    (14, 22),
+    (18, 24),
+    (20, 26),
+    (24, 28),
+    (30, 30),
+  ];
+
+  @override
+  double scale(double fontSize) {
+    for (var i = 1; i < _sizes.length; i++) {
+      final (from, drawnFrom) = _sizes[i - 1];
+      final (to, drawnTo) = _sizes[i];
+      if (fontSize <= to) {
+        return drawnFrom + (drawnTo - drawnFrom) * (fontSize - from) / (to - from);
+      }
+    }
+    return fontSize;
+  }
+
+  @override
+  double get textScaleFactor => 1.5;
+}

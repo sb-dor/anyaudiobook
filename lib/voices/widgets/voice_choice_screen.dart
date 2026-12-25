@@ -1,3 +1,4 @@
+import 'package:anyaudiobook/_core/layout/listening_layout.dart';
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/_core/navigation/app_navigator.dart';
 import 'package:anyaudiobook/_core/navigation/app_pages.dart';
@@ -32,27 +33,31 @@ class VoiceChoiceScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settings = DependenciesScope.of(context).settingsBloc;
+    final fold = context.listeningLayout.fold;
+    final left = MediaQuery.paddingOf(context).left;
     return Scaffold(
-      body: DisplayFeatureSubScreen(
-        child: VoiceSampleConfigWidget(
-          child: SafeArea(
-            bottom: false,
-            child: BlocSelector<SettingsBloc, SettingsState, int>(
-              bloc: settings,
-              selector: (state) => state.data.defaultVoice,
-              builder: (context, voice) => VoicesLayout(
-                title: Localization.of(context).voiceChoiceTitle,
-                titleStyle: const TextStyle(
-                  fontSize: 32,
-                  height: 1.12,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -.48,
-                ),
-                selected: voice,
-                onSelected: (voice) => settings.add(SettingsEvent.defaultVoiceChanged(voice)),
-                footer: VoiceDownloadOffer(onDownload: () => _download(context)),
-              ),
+      body: VoiceSampleConfigWidget(
+        child: BlocSelector<SettingsBloc, SettingsState, int>(
+          bloc: settings,
+          selector: (state) => state.data.defaultVoice,
+          builder: (context, voice) => VoicesLayout(
+            title: Localization.of(context).voiceChoiceTitle,
+            titleStyle: const TextStyle(
+              fontSize: 32,
+              height: 1.12,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -.48,
             ),
+            selected: voice,
+            onSelected: (voice) => settings.add(SettingsEvent.defaultVoiceChanged(voice)),
+            footerBuilder: (context, hasTerms) =>
+                VoiceDownloadOffer(hasTerms: hasTerms, onDownload: () => _download(context)),
+            listEndBuilder: (context, hasTerms) => hasTerms ? const VoiceDownloadTerms() : null,
+            fold: fold,
+            // No tabs stand beside this page.
+            halves: fold != null && fold.height > fold.width
+                ? (left: fold.left - left, gap: fold.width)
+                : null,
           ),
         ),
       ),
