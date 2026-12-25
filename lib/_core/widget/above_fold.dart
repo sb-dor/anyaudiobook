@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:anyaudiobook/_core/layout/fold_side.dart';
+import 'package:anyaudiobook/_core/widget/beside_fold.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Less than this below the fold has no room for a button.
@@ -12,20 +13,30 @@ const double _minActionsHeight = 72;
 ///
 /// It fills the page from the top of the window, and keeps clear of the system's insets.
 class AboveFold extends StatelessWidget {
-  const AboveFold({
+  /// With [actions] below the fold, which scroll where there is little room.
+  AboveFold({required this.fold, required Widget actions, required this.contentBuilder, super.key})
+    : _below = _Actions(child: actions),
+      _minBelowHeight = _minActionsHeight;
+
+  /// With a [part] of the page below the fold, which scrolls by itself and keeps clear of the inset at
+  /// the bottom. It needs [minPartHeight] there; without a part nothing stands below.
+  AboveFold.part({
     required this.fold,
-    required this.actions,
+    required Widget? part,
+    required double minPartHeight,
     required this.contentBuilder,
     super.key,
-  });
+  }) : _below = part == null
+           ? null
+           : SafeArea(top: false, bottom: false, child: PageHalf(child: part)),
+       _minBelowHeight = minPartHeight;
 
   final Rect fold;
+  final Widget? _below;
+  final double _minBelowHeight;
 
-  /// Stands below the fold, and scrolls where there is little room.
-  final Widget actions;
-
-  /// Builds the content. Where the [actions] do not stand below the fold, `hasActions` tells that the
-  /// content has to offer them itself.
+  /// Builds the content. Where the actions or the part do not stand below the fold, `hasActions` tells
+  /// that the content has to offer them itself.
   // ignore: avoid_positional_boolean_parameters
   final Widget Function(BuildContext context, bool hasActions) contentBuilder;
 
@@ -48,7 +59,8 @@ class AboveFold extends StatelessWidget {
           ),
         );
       }
-      final hasRoom = height - bottom - MediaQuery.paddingOf(context).bottom >= _minActionsHeight;
+      final hasRoom = height - bottom - MediaQuery.paddingOf(context).bottom >= _minBelowHeight;
+      final below = hasRoom ? _below : null;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -58,28 +70,35 @@ class AboveFold extends StatelessWidget {
               context: context,
               removeBottom: true,
               child: SafeArea(
-                child: Builder(builder: (context) => contentBuilder(context, !hasRoom)),
+                child: Builder(builder: (context) => contentBuilder(context, below == null)),
               ),
             ),
           ),
           SizedBox(height: bottom - top),
-          if (hasRoom)
-            Expanded(
-              child: SafeArea(
-                top: false,
-                child: Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 420),
-                      child: SizedBox(width: double.infinity, child: actions),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+          if (below != null) Expanded(child: below),
         ],
       );
     },
+  );
+}
+
+/// Buttons in the middle of the part below the fold.
+class _Actions extends StatelessWidget {
+  const _Actions({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: SizedBox(width: double.infinity, child: child),
+        ),
+      ),
+    ),
   );
 }

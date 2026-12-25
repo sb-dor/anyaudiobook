@@ -5,6 +5,7 @@ import 'package:anyaudiobook/_core/layout/listening_layout.dart';
 import 'package:anyaudiobook/_core/localization/localization.dart';
 import 'package:anyaudiobook/_core/navigation/app_navigator.dart';
 import 'package:anyaudiobook/_core/navigation/app_pages.dart';
+import 'package:anyaudiobook/_core/widget/above_fold.dart';
 import 'package:anyaudiobook/_core/widget/beside_fold.dart';
 import 'package:anyaudiobook/_core/widget/not_read.dart';
 import 'package:anyaudiobook/note_editing/widgets/note_editing_config_widget.dart';
@@ -85,12 +86,14 @@ class _NotesScreenState extends State<NotesScreen> {
         final notes = state.data.notes ?? const <BookNote>[];
         final layout = context.listeningLayout;
         if (layout.panes == ListeningPanes.foldAcross) {
-          return _AcrossFold(
+          return AboveFold.part(
             fold: layout.fold!,
-            above: (hasDetail) => notes.isEmpty
+            part: notes.isEmpty ? null : _buildDetail(context, notes),
+            minPartHeight:
+                _detailMinHeight + _detailMinTextHeight * MediaQuery.textScalerOf(context).scale(1),
+            contentBuilder: (context, isAlone) => notes.isEmpty
                 ? _WithoutNotes(data: state.data)
-                : _buildList(context, notes, hasDetail: hasDetail),
-            below: notes.isEmpty ? null : _buildDetail(context, notes),
+                : PageHalf(child: _buildList(context, notes, hasDetail: !isAlone)),
           );
         }
         return SafeArea(
@@ -118,11 +121,11 @@ class _NotesScreenState extends State<NotesScreen> {
                       decoration: BoxDecoration(
                         border: Border(right: BorderSide(color: context.colors.line)),
                       ),
-                      child: _buildList(context, notes, hasDetail: true),
+                      child: PageHalf(child: _buildList(context, notes, hasDetail: true)),
                     ),
                   ),
                   SizedBox(width: gap),
-                  Expanded(child: _buildDetail(context, notes)),
+                  Expanded(child: PageHalf(child: _buildDetail(context, notes))),
                 ],
               );
             },
@@ -130,49 +133,6 @@ class _NotesScreenState extends State<NotesScreen> {
         );
       },
     ),
-  );
-}
-
-/// The tab over a [fold] that runs across: [above] it the list, and [below] it the note, where there
-/// is room.
-class _AcrossFold extends StatelessWidget {
-  const _AcrossFold({required this.fold, required this.above, required this.below});
-
-  final Rect fold;
-
-  /// Builds what stands above the fold; `hasDetail` tells that the note stands below it.
-  // ignore: avoid_positional_boolean_parameters
-  final Widget Function(bool hasDetail) above;
-
-  /// `null` when there is no note.
-  final Widget? below;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final height = constraints.maxHeight;
-      final top = math.min(fold.top, height);
-      final bottom = math.min(fold.bottom, height);
-      final hasDetail =
-          below != null &&
-          height - bottom - MediaQuery.paddingOf(context).bottom >=
-              _detailMinHeight + _detailMinTextHeight * MediaQuery.textScalerOf(context).scale(1);
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          SizedBox(
-            height: top,
-            child: MediaQuery.removePadding(
-              context: context,
-              removeBottom: true,
-              child: SafeArea(child: above(hasDetail)),
-            ),
-          ),
-          SizedBox(height: bottom - top),
-          if (hasDetail) Expanded(child: SafeArea(top: false, bottom: false, child: below!)),
-        ],
-      );
-    },
   );
 }
 
