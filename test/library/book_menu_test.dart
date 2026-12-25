@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../helpers/back_gesture.dart';
 import '../helpers/fake_book_deletion.dart';
 import '../helpers/fake_library.dart';
 import '../helpers/pump_app.dart';
@@ -264,6 +265,54 @@ void main() {
     expect(item('Delete book'), findsNothing);
     expect(find.byType(ListeningScreen), findsNothing);
   });
+
+  for (final (how, back) in <(String, Future<void> Function(WidgetTester))>[
+    ('gesture', swipeBack),
+    (
+      'key',
+      (tester) async {
+        await tester.binding.handlePopRoute();
+        await settle(tester);
+      },
+    ),
+  ]) {
+    for (final (what, status) in const [('row', _other), ('Continue card', _current)]) {
+      testWidgets("Android's back $how closes the menu of a $what, and only the next one leaves", (
+        tester,
+      ) async {
+        var left = 0;
+        // Android asks before the gesture begins: it shows then where that leads.
+        var isOurs = false;
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (
+          call,
+        ) async {
+          if (call.method == 'SystemNavigator.pop') left++;
+          if (call.method == 'SystemNavigator.setFrameworkHandlesBack') {
+            isOurs = call.arguments as bool;
+          }
+          return null;
+        });
+        // Flutter tells it to Android only then.
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await open(tester, _phone);
+        expect(isOurs, isFalse);
+        await tester.longPress(find.text(status));
+        await settle(tester);
+        expect(item('Delete book'), findsOneWidget);
+        expect(isOurs, isTrue);
+
+        await back(tester);
+        expect(item('Delete book'), findsNothing);
+        expect(find.byType(LibraryScreen), findsOneWidget);
+        expect(left, 0);
+        await tester.pumpAndSettle(); // from navigator to navigator, a frame each
+        expect(isOurs, isFalse);
+
+        await back(tester);
+        expect(left, 1);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+    }
+  }
 
   for (final size in const [Size(360, 640), Size(466, 678), Size(951, 669), _wide]) {
     for (final locale in languages) {

@@ -19,9 +19,9 @@ typedef BookMenuBuilder = Widget Function(
 );
 
 /// What can be done with a book, from its row, cover or card. A long press, a right click or a
-/// Mac's Control-click opens the menu; so do the Menu key, Shift+F10 and Control+Return (the
-/// Mac's) while the book has the focus. A screen reader has the same as actions of the book itself. Nothing is added to the
-/// screen.
+/// Mac's Control-click opens the menu; so do the Menu key, Shift+F10 and Control+Return (the Mac's)
+/// while the book has the focus. A screen reader has the same as actions of the book itself.
+/// Nothing is added to the screen.
 class BookMenu extends StatefulWidget {
   const BookMenu({required this.book, required this.builder, super.key});
 
@@ -38,6 +38,8 @@ class _BookMenuState extends State<BookMenu> {
   /// What the menu keeps clear of beside a fold: the part of the window where the book is not. Null
   /// without a fold.
   Rect? _otherSide;
+
+  bool _isOpen = false;
 
   /// Opens the menu at [position] within the book, or below it.
   void _open([Offset? position]) {
@@ -67,6 +69,11 @@ class _BookMenuState extends State<BookMenu> {
     null => window,
   };
 
+  /// The menu is no route, so back would go past it. Android has to know that before the gesture.
+  void _onBack(bool didPop, Object? result) {
+    if (!didPop) _menu.close();
+  }
+
   void _showDetails() => AppNavigator.rootOf(context)?.show(BookDetailsPage(widget.book.id));
 
   void _delete() => unawaited(
@@ -80,52 +87,58 @@ class _BookMenuState extends State<BookMenu> {
       (localization.bookDetails, Icons.info_outline, _showDetails),
       (localization.bookDelete, Icons.delete_outline, _delete),
     ];
-    return MediaQuery(
-      data: _menuWindow(MediaQuery.of(context)),
-      child: MenuAnchor(
-        controller: _menu,
-        // A tap that closes the menu does not open the book under it.
-        consumeOutsideTap: true,
-        menuChildren: <Widget>[
-          for (final (index, (label, icon, onPressed)) in items.indexed)
-            MenuItemButton(
-              autofocus: index == 0,
-              style: MenuItemButton.styleFrom(
-                minimumSize: const Size(200, 48),
-                visualDensity: VisualDensity.standard,
+    return PopScope(
+      canPop: !_isOpen,
+      onPopInvokedWithResult: _onBack,
+      child: MediaQuery(
+        data: _menuWindow(MediaQuery.of(context)),
+        child: MenuAnchor(
+          controller: _menu,
+          onOpen: () => setState(() => _isOpen = true),
+          onClose: () => setState(() => _isOpen = false),
+          // A tap that closes the menu does not open the book under it.
+          consumeOutsideTap: true,
+          menuChildren: <Widget>[
+            for (final (index, (label, icon, onPressed)) in items.indexed)
+              MenuItemButton(
+                autofocus: index == 0,
+                style: MenuItemButton.styleFrom(
+                  minimumSize: const Size(200, 48),
+                  visualDensity: VisualDensity.standard,
+                ),
+                leadingIcon: Icon(icon),
+                onPressed: onPressed,
+                child: Text(label),
               ),
-              leadingIcon: Icon(icon),
-              onPressed: onPressed,
-              child: Text(label),
-            ),
-        ],
-        child: CallbackShortcuts(
-          bindings: <ShortcutActivator, VoidCallback>{
-            const SingleActivator(LogicalKeyboardKey.contextMenu): _open,
-            const SingleActivator(LogicalKeyboardKey.f10, shift: true): _open,
-            const SingleActivator(LogicalKeyboardKey.enter, control: true): _open,
-          },
-          child: RawGestureDetector(
-            gestures: <Type, GestureRecognizerFactory>{
-              _ControlClickRecognizer:
-                  GestureRecognizerFactoryWithHandlers<_ControlClickRecognizer>(
-                    _ControlClickRecognizer.new,
-                    (recognizer) => recognizer.onClick = _open,
-                  ),
+          ],
+          child: CallbackShortcuts(
+            bindings: <ShortcutActivator, VoidCallback>{
+              const SingleActivator(LogicalKeyboardKey.contextMenu): _open,
+              const SingleActivator(LogicalKeyboardKey.f10, shift: true): _open,
+              const SingleActivator(LogicalKeyboardKey.enter, control: true): _open,
             },
-            // A screen reader has the actions themselves, and needs no menu.
-            excludeFromSemantics: true,
-            child: GestureDetector(
-              excludeFromSemantics: true,
-              onLongPressStart: (details) {
-                Feedback.forLongPress(context);
-                _open(details.localPosition);
+            child: RawGestureDetector(
+              gestures: <Type, GestureRecognizerFactory>{
+                _ControlClickRecognizer:
+                    GestureRecognizerFactoryWithHandlers<_ControlClickRecognizer>(
+                      _ControlClickRecognizer.new,
+                      (recognizer) => recognizer.onClick = _open,
+                    ),
               },
-              onSecondaryTapUp: (details) => _open(details.localPosition),
-              child: widget.builder(context, <CustomSemanticsAction, VoidCallback>{
-                for (final (label, _, onPressed) in items)
-                  CustomSemanticsAction(label: label): onPressed,
-              }),
+              // A screen reader has the actions themselves, and needs no menu.
+              excludeFromSemantics: true,
+              child: GestureDetector(
+                excludeFromSemantics: true,
+                onLongPressStart: (details) {
+                  Feedback.forLongPress(context);
+                  _open(details.localPosition);
+                },
+                onSecondaryTapUp: (details) => _open(details.localPosition),
+                child: widget.builder(context, <CustomSemanticsAction, VoidCallback>{
+                  for (final (label, _, onPressed) in items)
+                    CustomSemanticsAction(label: label): onPressed,
+                }),
+              ),
             ),
           ),
         ),
