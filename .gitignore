@@ -49,5 +49,12 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
+# Generated Dart code: `make generate` writes it (docs/rules/generated-files.md)
+*.freezed.dart
+*.g.dart
+*.gen.dart
+*.generated.dart
+/lib/_core/localization/generated/
+
 # The Sentry DSN (docs/rules/configuration.md)
 config/sentry.local.json

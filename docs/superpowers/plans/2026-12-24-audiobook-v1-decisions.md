@@ -115,8 +115,7 @@ Small points that are known and were not cured.
 **Code and tests**
 - Settings are saved one by one, so a failure can save some of them.
 - Two blocs keep a little data beside their states, against `docs/rules/bloc.md`.
-- `make ci` rewrites `packages/telemetry/lib/src/telemetry_database.g.dart` (line breaks only), and `make format` skips
-  `integration_test/`.
+- `make format` skips `integration_test/`.
 - `docs/rules/controllers.md` does not exist, but 27 lines in 11 files name it.
 - Unused code of the template is still there, among it about 90 texts.
 

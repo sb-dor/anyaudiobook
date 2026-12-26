@@ -42,9 +42,12 @@ Android phones with OpenGL ES on the way back from the file picker
 ([flutter#197137](https://github.com/flutter/flutter/issues/197137)).
 
 ```bash
-make get    # the packages
-make run    # the app, on a connected device or simulator
+make generate   # the packages and the generated code
+make run        # the app, on a connected device or simulator
 ```
+
+The generated code (`*.freezed.dart`, `*.g.dart` and the translations) is not in git, so the app does not build
+before the first `make generate`. Run it again after you pull changes or switch branches.
 
 The app downloads the voices itself, about 145 MB, when you ask it to. It runs without any keys; without a
 Sentry address it sends no crash reports.
