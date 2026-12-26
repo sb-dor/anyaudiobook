@@ -31,6 +31,6 @@ How the app itself works. Read the one that fits before changing that part, and 
 | What the first version should do, and why | `docs/superpowers/specs/2026-12-24-audiobook-v1-design.md` |
 | How the project is run: the Notion boards, sprints and their meetings, the roles, the path of a task, releases (in Russian). Change it when the setup in Notion changes | `docs/project-process.md` |
 
-The Scrum team is in `.claude/agents/`: `product-owner`, `developer`, `code-reviewer`, `tester`. Avaz is the
-Scrum Master and leads the meetings; the main session prepares them, passes the subagents what they need from
-Notion, and writes the results down.
+The Scrum team is in `.claude/agents/`: `product-owner`, `designer`, `developer`, `code-reviewer`, `tester`.
+Avaz is the Scrum Master and leads the meetings; the main session prepares them, passes the subagents what they
+need from Notion, and writes the results down. Mockups of screens are in `docs/design/`.
