@@ -19,7 +19,7 @@ Numbers 5 and 29 are the owner's own.
 | 22 | The size of a PDF's type is worked out from its letters | Some extra code |
 | 24 | The app says "this phone", "this tablet" or "this Mac", as fits | Two texts |
 | 26 | The iPhone Duo's side strip follows our own rule, without Apple's guide | One part to adjust |
-| 28 | Books show no "⋮" button; the menu opens by a long press or a Control-click. **The owner has not answered yet** | A small button on each book |
+| 28 | Books show no "⋮" button; the menu opens by a long press or a Control-click. **The owner decided otherwise on 2026-12-26: each book gets the button**, as drawn in `docs/design/library-book-menu.png`; not built yet | A small button on each book |
 | 30 | The ten names of the voices are placeholders until the owner has listened | The 20 samples are made again with one command |
 | 37 | After "Next" the voice waits 0.3 s, so that quick taps let nothing in between be heard | One number |
 | 39 | One sentence may take up to 60 s to be made before the voice is started again | A hung voice is replaced later than it could be |
