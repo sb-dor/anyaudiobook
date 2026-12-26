@@ -41,8 +41,11 @@ left out in silence.
   the ones that are there and concern the task, add what is missing, and leave good ones for the next run.
 
   ```bash
+  export PATH="$PATH:$HOME/.maestro/bin" MAESTRO_CLI_NO_ANALYTICS=1
   maestro --device <id> test .maestro/<flow>.yaml
   ```
+
+  Never use `--analyze` or `maestro cloud`: they send screenshots to a server.
 
   Maestro sees what a screen reader sees: choose an element by its text or label, not by coordinates. Wait for
   something to be visible instead of for a time. An element it cannot find by name may be a bug of access: check
@@ -54,7 +57,7 @@ left out in silence.
 - **A real phone**: sound, background work, calls, headphones and real files. Write numbered steps for Avaz, each
   with the result to expect.
 
-Use only emulators and simulators. Never clear, reinstall or change anything on a real phone: a listener's books
+Run one emulator or simulator at a time: two are too much for this computer. Use only those. Never clear, reinstall or change anything on a real phone: a listener's books
 are there. Shut down what you started.
 
 ## Rules
