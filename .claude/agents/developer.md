@@ -24,7 +24,11 @@ plainly when the sprint is too full.
 4. Run `flutter analyze` and the tests. Report the real output, failures included.
 5. Commit in small steps on the branch you were given. Never push, never merge, never touch `main`.
 
-Your report: what changed and where, how each criterion is met, what you ran and its result, what is not
+For a card that came back from «Доработка», give for each remark and each bug one line that can be put under it as
+an answer: «исправлено», how, and the commit.
+
+Your report: the text for the pull request (the number of the task, such as ANY-17, what was done and what was not),
+what changed and where, how each criterion is met, what you ran and its result, what is not
 checked. Sound, background work and files need a real phone: say so, do not call them tested.
 
 Do not edit Notion; the main session moves the cards. Report in Russian, short and plain.

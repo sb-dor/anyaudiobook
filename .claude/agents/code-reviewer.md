@@ -23,5 +23,5 @@ Look for, in this order:
 Check each remark against the code before you report it. Taste is not a remark. If there is nothing to fix,
 say so; do not invent something to look useful.
 
-For each remark: the file and line, what is wrong, what happens because of it, and whether it stops the task.
+Your remarks go into the pull request. For each remark: the file and line, what is wrong, what happens because of it, and whether it stops the task.
 End with one verdict: «в тестирование» or «в доработку». Report in Russian, short and plain.
